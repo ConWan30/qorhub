@@ -1,0 +1,48 @@
+name: "QorHub Offline Verify"
+description: "Independently check a qorhub.log.v0.6 chain or qortrio.sidecar.v1 artifact offline using a caller-pinned Ed25519 public key."
+inputs:
+  mode:
+    description: "Artifact mode: 'log' (qorhub.log.v0.6) or 'sidecar' (qortrio.sidecar.v1)."
+    required: true
+  artifact_path:
+    description: "Path to the .jsonl log or .json sidecar file to check."
+    required: true
+  pinned_pubkey_hex:
+    description: "Caller-supplied 64-character lowercase hex Ed25519 public key. Fails closed if missing or malformed."
+    required: true
+  expected_receipt_sha256:
+    description: "Expected 64-character lowercase hex qor-receipt/v0 JCS SHA-256 digest (required when mode is 'sidecar')."
+    required: false
+    default: ""
+  pinned_role:
+    description: "Expected signer role for 'log' mode (default: RUNNER)."
+    required: false
+    default: "RUNNER"
+outputs:
+  result:
+    description: "Cryptographic check result: PASS, ABSTAIN_UNCERTAIN, PARTIAL, or FAIL CLOSED."
+    value: ${{ steps.qorhub-check.outputs.result }}
+  verdict:
+    description: "Normalized verdict: PASS, ABSTAIN_UNCERTAIN, PARTIAL, or FAIL."
+    value: ${{ steps.qorhub-check.outputs.verdict }}
+  error_code:
+    description: "Exact fail-closed error code on failure, or empty string on cryptographic pass."
+    value: ${{ steps.qorhub-check.outputs.error_code }}
+  key_fingerprint_sha256:
+    description: "SHA-256 hex digest of the raw 32-byte caller-pinned Ed25519 public key."
+    value: ${{ steps.qorhub-check.outputs.key_fingerprint_sha256 }}
+runs:
+  using: "composite"
+  steps:
+    - name: Run QorHub offline check
+      id: qorhub-check
+      shell: bash
+      env:
+        QORHUB_MODE: ${{ inputs.mode }}
+        QORHUB_ARTIFACT_PATH: ${{ inputs.artifact_path }}
+        QORHUB_PINNED_PUBKEY_HEX: ${{ inputs.pinned_pubkey_hex }}
+        QORHUB_EXPECTED_RECEIPT_SHA256: ${{ inputs.expected_receipt_sha256 }}
+        QORHUB_PINNED_ROLE: ${{ inputs.pinned_role }}
+      run: |
+        set -euo pipefail
+        "${GITHUB_ACTION_PATH}/../../scripts/qorhub_check.sh"
