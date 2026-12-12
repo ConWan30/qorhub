@@ -4,6 +4,8 @@
   <a href="https://qortime.com">QorTime</a> ·
   <a href="web/check/index.html">Browser verifier</a> ·
   <a href="ideas/agent-hub-console/index.html">Offline console</a> ·
+  <a href="https://conwan30.github.io/qorhub/">QorHub home</a> ·
+  <a href="https://conwan30.github.io/qorhub/check/">Try the verifier</a> (runs entirely in your browser, no uploads or telemetry)<br>
   <a href="#quickstart">Quickstart</a>
 </p>
 
@@ -56,7 +58,7 @@ The initial build needs locally available dependencies or access to the package 
 
 ## Repository guide
 
-- License: Apache-2.0 (see [LICENSE](LICENSE))
+- Visibility: prepared for public release; publication requires owner approval.
 - Commit identity: `ConWan30 <218774523+ConWan30@users.noreply.github.com>` only
 
 <details>
@@ -81,6 +83,8 @@ This repository was split out of `ConWan30/qor-loop` at commit `cba117f`.
 | `ideas/agent-hub-pq/` | Post-quantum transition draft `qorhub_pq` (v0.7 draft, vectors) |
 | `ideas/agent-hub-ui/`, `ideas/agent-hub-console/` | Offline browser hash-chain viewer and replay console (open from `file://`) |
 | `ideas/agent-hub-v0.1/` to `ideas/agent-hub-v0.4/` | Earlier log-format prototypes; `agent-hub-v0.4` supplies the example keys used by fixtures |
+| `ideas/agent-hub/` | Design notes, loop prompts, reviews, and repro scripts (including `t0091-repro`) |
+| `ideas/2026-*-agent-hub-*.md` | Design documents for the log formats, writer, checker, and post-quantum transition |
 
 ### Layout note
 
@@ -153,7 +157,7 @@ Exports the committed `HEAD` with `git archive` into a fresh temporary directory
 
 ## Contributing
 
-Open an issue or pull request against `main` with tests and conformance checks passing.
+Read [AGENTS.md](AGENTS.md) before opening a Draft PR, and copy [tasks/TASK-TEMPLATE.md](tasks/TASK-TEMPLATE.md) for each unit of work.
 
 ## License
 

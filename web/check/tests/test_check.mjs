@@ -523,6 +523,9 @@ for (const track of ["pr", "match"]) test(`Stage 01 ${track}: files, fingerprint
   const key = match ? sample.pub : JSON.parse(sample.pins)[0].key_id.slice(8);
   assert.equal(sample.fp, sha(Buffer.from(key, "hex")));
   const card = read(`${track}-key-fingerprint.txt`);
+  const handoff = fs.readFileSync(path.join(CHECK, "../../docs/pilot/stage01", `track-${match ? "b" : "a"}-handoff.txt`));
+  const expected = Buffer.from(card);
+  assert.deepEqual(handoff.subarray(0, expected.length), expected);
   assert.ok(card.includes(key) && card.includes(sample.fp));
   if (match) {
     assert.equal(sample.parent, "75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad");

@@ -32,7 +32,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; color: var(--muted); }
 .brand { display: inline-block; width: 164px; height: 44px; background: url("qorhub-logo.svg") center / contain no-repeat; vertical-align: middle; }
 .top h1 { color: var(--accent); font-weight: 500; }
-.eyebrow { font: bold .8rem/1.5 monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--pass); margin: 22px 0 6px; }
+.eyebrow { font: bold .8rem/1.5 monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 22px 0 6px; }
 .tracks { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
 .track strong { display: block; }
 .track button { background: #272c51; color: var(--ink); border-color: var(--line); font-size: .92rem; }
@@ -72,7 +72,7 @@ nav a:hover { color: var(--pass); }
 .layer { fill: #211f48; animation: assemble .85s ease-out backwards; }
 .layer:nth-of-type(3) { fill: #383171; animation-delay: .14s; }
 .layer:nth-of-type(4) { fill: #192d48; stroke: var(--pass); animation-delay: .28s; }
-.tick { stroke: var(--pass); stroke-dasharray: 180; animation: trace .65s .8s ease-out backwards; }
+.lens { stroke: var(--muted); stroke-dasharray: 280; animation: trace .65s .8s ease-out backwards; }
 @keyframes assemble { from { opacity: 0; transform: translateY(-32px); } }
 @keyframes trace { from { stroke-dashoffset: 180; } }
 @media (min-width: 820px) { .welcome { grid-template-columns: 1.2fr 1fr; } }

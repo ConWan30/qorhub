@@ -1,0 +1,5 @@
+Stage 01 / pr / synthetic example only
+Ed25519 public key: eb2cf13bf7ae3a5f614168a1fb09272d39771ec4b8523727815e466caf8ee163
+SHA-256 (raw key bytes): 0cc42263abfb754678ab60fc3511210608a4b3a64b996170d96b4c21eb3cecbc
+
+Can you try both Track A examples at https://conwan30.github.io/qorhub/check/ on your own? Take up to five minutes from opening the page, without help. Let me know when you’re finished.
