@@ -1,0 +1,47 @@
+name: Publish static verifier
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ConWan30/qorhub' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test the local Wasm bundle
+        run: |
+          rustup target add wasm32-unknown-unknown
+          bash scripts/build_check_page.sh
+          node --test web/check/tests/test_check.mjs
+      - name: Stage only the verifier and public samples
+        run: |
+          mkdir -p _site/check/generated _site/check/samples
+          cp web/check/{index.html,styles.css,app.js,check-core.js} _site/check/
+          cp web/check/generated/{qor-verify-wasm.js,conformance-vectors.js} _site/check/generated/
+          cp -R web/check/samples/stage01 _site/check/samples/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}check/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

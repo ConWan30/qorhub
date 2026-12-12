@@ -184,7 +184,7 @@ test("4c loader refuses a module without the qor-verify-wasm exports", () => {
 
 test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wording, CSP, LF only", () => {
   const banned = /\b(proven|proves|anti-cheat|verified skill|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold)\b|is Con\b/i;
-  const files = ["index.html", "app.js", "check-core.js", "styles.css"];
+  const files = ["index.html", "app.js", "check-core.js", "styles.css", "samples/stage01/samples.js"];
   for (const f of files) {
     const raw = fs.readFileSync(path.join(CHECK, f));
     const text = raw.toString("utf8");
@@ -204,7 +204,7 @@ test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wordi
   assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*connect-src 'none'/);
   assert.match(html, /name="viewport" content="width=device-width, initial-scale=1"/);
   const srcs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ["styles.css", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "app.js"]);
+  assert.deepEqual(srcs, ["styles.css", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "samples/stage01/samples.js", "app.js"]);
   const css = fs.readFileSync(path.join(CHECK, "styles.css"), "utf8");
   assert.match(css, /@media \(min-width: 820px\)/);
   assert.ok(!/#(ffd700|d4af37|c9a227)/i.test(css), "gold color");
@@ -257,6 +257,7 @@ function pageHarness(opts = {}) {
     };
   }
   const page = sandbox({ document: { getElementById: get }, FileReader: FileReaderFake });
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "samples/stage01/samples.js"), "utf8"), page);
   if (opts.mutate) opts.mutate(page);
   vm.runInContext(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), page, { filename: "app.js" });
   const load = (id, text) => { els[id].listeners.change({ target: { files: [{ bytes: Buffer.from(text, "utf8") }] } }); };
@@ -511,6 +512,57 @@ test("superseded FileReader cannot populate a pending selection or replace its v
   assert.equal(get("verdict").textContent, "QorTrio: FAIL (caller-pinned)");
   get("side-run").listeners.click();
   assert.equal(JSON.parse(get("raw").textContent).verdict, "FAIL");
+});
+
+for (const track of ["pr", "match"]) test(`Stage 01 ${track}: files, fingerprints and signed vs edited examples`, () => {
+  const { page, get } = pageHarness();
+  const sample = page.QOR_STAGE01[track];
+  const match = track === "match";
+  const read = name => fs.readFileSync(path.join(CHECK, "samples/stage01", name), "utf8");
+  const key = match ? sample.pub : JSON.parse(sample.pins)[0].key_id.slice(8);
+  assert.equal(sample.fp, sha(Buffer.from(key, "hex")));
+  const card = read(`${track}-key-fingerprint.txt`);
+  assert.ok(card.includes(key) && card.includes(sample.fp));
+  if (match) {
+    assert.equal(sample.parent, "75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad");
+    assert.ok(card.includes(sample.parent));
+  }
+  for (const variant of ["valid", "tampered", "valid"]) {
+    const id = `${track}-${variant}`;
+    const input = read(id + (match ? "-sidecar.json" : ".jsonl"));
+    assert.equal(sample[variant], input);
+    assert.equal(get(id).disabled, false);
+    get(id).listeners.click();
+    assert.equal(get("pilot-input").textContent, input);
+    assert.ok(get("pilot-key").textContent.includes(sample.fp));
+    const raw = JSON.parse(get("pilot-raw").textContent);
+    const label = get("pilot-verdict").textContent;
+    assert.match(get("pilot-explain").textContent, match ? /not the parent receipt or the match winner/ : /not operational approval/);
+    if (variant === "tampered") {
+      assert.equal(raw.ok, false);
+      assert.equal(match ? raw.error_code : raw.code, "BAD_SIGNATURE");
+      assert.equal(label, "FAIL CLOSED: BAD_SIGNATURE");
+    } else if (match) {
+      assert.equal(raw.ok, true);
+      assert.equal(raw.summary.abstain_count, 1);
+      assert.equal(label, "QorTrio: ABSTAIN_UNCERTAIN (caller-pinned)");
+    } else {
+      assert.equal(raw.ok, true);
+      assert.equal(raw.entries, 3);
+      assert.equal(label, Q.PINNED_PASS_LABEL);
+    }
+  }
+});
+
+test("Stage 01 buttons stay disabled on Wasm digest mismatch", () => {
+  const { get } = pageHarness({ mutate: p => { p.QOR_WASM_SHA256 = ZERO; } });
+  assert.match(get("engine").textContent, /WASM_DIGEST_MISMATCH/);
+  const html = fs.readFileSync(path.join(CHECK, "index.html"), "utf8");
+  for (const id of ["pr-valid", "pr-tampered", "match-valid", "match-tampered"]) {
+    assert.ok(html.includes(`disabled id="${id}"`));
+    assert.equal(get(id).disabled, true);
+    assert.equal(get(id).listeners.click, undefined);
+  }
 });
 
 console.log(results.join("\n"));

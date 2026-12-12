@@ -77,6 +77,31 @@
     $("engine").className = "engine bad";
   }
 
+  // Keep example output separate so trying a sample never replaces a user's files or pins.
+  if (verifier && globalThis.QOR_STAGE01) {
+    ["pr", "match"].forEach(function (track) {
+      var sample = globalThis.QOR_STAGE01[track];
+      var match = track === "match";
+      ["valid", "tampered"].forEach(function (variant) {
+        var button = $(track + "-" + variant);
+        button.disabled = false;
+        button.addEventListener("click", function () {
+          var input = sample[variant];
+          var result = match
+            ? Q.sidecarVerdict(verifier, input, sample.parent, sample.pub)
+            : Q.pinnedVerdict(verifier, input, sample.pins);
+          show($("pilot-verdict"), $("pilot-explain"), $("pilot-raw"), result);
+          $("pilot-explain").textContent += match
+            ? " This checks the sidecar, not the parent receipt or the match winner."
+            : " This checks the chain, not operational approval or whether tests ran.";
+          $("pilot-key").textContent = "Example key SHA-256: " + sample.fp +
+            (match ? "\nExpected receipt SHA-256: " + sample.parent : "");
+          $("pilot-input").textContent = input;
+        });
+      });
+    });
+  }
+
   $("log-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "log", $("log-text")); });
   $("pin-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "pins", $("pin-text")); });
   $("mode").addEventListener("change", function () {
