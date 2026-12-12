@@ -24,10 +24,11 @@ jobs:
           rustup target add wasm32-unknown-unknown
           bash scripts/build_check_page.sh
           node --test web/check/tests/test_check.mjs
-      - name: Stage only the verifier and public samples
+      - name: Stage the landing page, verifier and public samples
         run: |
           mkdir -p _site/check/generated _site/check/samples
-          cp web/check/{index.html,styles.css,app.js,check-core.js} _site/check/
+          cp web/index.html _site/index.html
+          cp web/check/{index.html,styles.css,app.js,check-core.js,qorhub-logo.svg} _site/check/
           cp web/check/generated/{qor-verify-wasm.js,conformance-vectors.js} _site/check/generated/
           cp -R web/check/samples/stage01 _site/check/samples/
       - uses: actions/upload-pages-artifact@v3
@@ -41,7 +42,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}check/
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -204,7 +204,7 @@ test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wordi
   assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*connect-src 'none'/);
   assert.match(html, /name="viewport" content="width=device-width, initial-scale=1"/);
   const srcs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ["styles.css", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "samples/stage01/samples.js", "app.js"]);
+  assert.deepEqual(srcs, ["styles.css", "qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "samples/stage01/samples.js", "app.js"]);
   const css = fs.readFileSync(path.join(CHECK, "styles.css"), "utf8");
   assert.match(css, /@media \(min-width: 820px\)/);
   assert.ok(!/#(ffd700|d4af37|c9a227)/i.test(css), "gold color");
@@ -212,7 +212,7 @@ test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wordi
 
 test("6 page wiring: app.js shows the shared gate's verdict in the DOM", () => {
   const els = {};
-  const el = () => ({ value: "", textContent: "", className: "", disabled: true, listeners: {},
+  const el = () => ({ value: "", textContent: "", className: "", disabled: true, listeners: {}, dataset: {},
     classList: { add() {}, remove() {} }, addEventListener(t, f) { this.listeners[t] = f; } });
   const get = (id) => (els[id] ||= el());
   const doc = { getElementById: get };
@@ -239,7 +239,8 @@ function pageHarness(opts = {}) {
   const els = {};
   const mk = (id) => {
     let v = "";
-    const o = { textContent: "", className: "", disabled: true, listeners: {}, files: [],
+    const o = { textContent: "", className: "", disabled: true, listeners: {}, files: [], dataset: {},
+      setAttribute(name, value) { this[name] = value; },
       classList: { add() {}, remove() {} }, addEventListener(t, f) { this.listeners[t] = f; } };
     // Real textareas normalize CRLF and lone CR to LF in .value (HTML API value); model that.
     Object.defineProperty(o, "value", {
@@ -563,6 +564,45 @@ test("Stage 01 buttons stay disabled on Wasm digest mismatch", () => {
     assert.equal(get(id).disabled, true);
     assert.equal(get(id).listeners.click, undefined);
   }
+});
+
+test("Pages root is script-free, local by default and linked relative to the project", () => {
+  const html = fs.readFileSync(path.join(CHECK, "../index.html"), "utf8");
+  assert.match(html, /default-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'/);
+  assert.doesNotMatch(html, /<script|<iframe|<form|<base |\son\w+\s*=|unsafe-inline|@import|\bLIVE\b|attest(ed|ation)/i);
+  assert.deepEqual([...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1]),
+    ["check/styles.css", "check/qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "https://github.com/ConWan30/qorhub", "https://qortime.com", "check/"]);
+  const workflow = fs.readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
+  assert.ok(workflow.includes("cp web/index.html _site/index.html"));
+  assert.ok(workflow.includes("qorhub-logo.svg"));
+  assert.ok(workflow.includes("github.repository == 'ConWan30/qorhub' && github.ref == 'refs/heads/main' && github.event.repository.private == false"));
+});
+
+test("Pages shares the original offline logo and disables motion including pseudo-elements", () => {
+  const css = fs.readFileSync(path.join(CHECK, "styles.css"), "utf8");
+  assert.deepEqual([...css.matchAll(/url\((.*?)\)/g)].map(m => m[1]), ['"qorhub-logo.svg"']);
+  const logo = fs.readFileSync(path.join(CHECK, "qorhub-logo.svg"), "utf8");
+  assert.equal(logo, fs.readFileSync(path.join(ROOT, "docs/assets/qorhub-logo.svg"), "utf8"));
+  assert.doesNotMatch(logo, /<script|href=|url\(/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*{\s*\*, \*::before, \*::after\s*{\s*animation: none !important; transition: none !important;/);
+  assert.doesNotMatch(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), /innerHTML|\beval\s*\(|\.animate\(/);
+});
+
+test("pilot transitions highlight exactly one selection and reset motion on manual edit", () => {
+  const { get } = pageHarness();
+  for (const [id, tone, pulse] of [["pr-valid", "pass", "a"], ["match-valid", "idle", "b"],
+    ["match-tampered", "fail", "a"], ["pr-tampered", "fail", "b"]]) {
+    get(id).listeners.click();
+    assert.equal(get("pilot-verdict").className, `verdict ${tone}`);
+    assert.equal(get("pilot-verdict").dataset.pulse, pulse);
+    assert.ok(get("selection").textContent.startsWith(id.startsWith("pr") ? "Track A" : "Track B"));
+    for (const button of ["pr-valid", "match-valid", "match-tampered", "pr-tampered"])
+      assert.equal(get(button)["aria-pressed"], String(id === button));
+  }
+  get("run").listeners.click();
+  assert.equal(get("verdict").dataset.pulse, "a");
+  get("log-text").listeners.input();
+  assert.equal(get("verdict").dataset.pulse, undefined);
 });
 
 console.log(results.join("\n"));

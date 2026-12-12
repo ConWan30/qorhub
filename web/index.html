@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>QorHub · Offline verification</title>
+  <link rel="stylesheet" href="check/styles.css">
+  <link rel="icon" href="check/qorhub-logo.svg#svgView(viewBox(0,0,88,88))">
+</head>
+<body class="landing">
+  <header class="top">
+    <span class="brand" role="img" aria-label="QorHub"></span>
+    <nav><a href="https://github.com/ConWan30/qorhub">GitHub ↗</a><a href="https://qortime.com">QorTime ↗</a></nav>
+  </header>
+  <main class="welcome">
+    <div>
+      <p class="eyebrow">Ed25519 &nbsp; / &nbsp; SHA-256</p>
+      <h1>Replay the<br><em>evidence.</em></h1>
+      <p class="sub">Check a signed agent log or match sidecar in your browser. Compare an original with an edit, or bring your own files and trusted keys.</p>
+      <a class="launch" href="check/">Open verifier <span>→</span></a>
+      <p class="hint">No account. No uploads. No analytics.</p>
+    </div>
+    <svg class="stack" viewBox="0 0 400 390" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path stroke-dasharray="4 7" d="M200 50V360M20 140V54H100M380 140V326H300"/>
+        <path class="layer" d="M20 240 200 146 380 240 200 334Z"/>
+        <path class="layer" d="M20 190 200 96 380 190 200 284Z"/>
+        <path class="layer" d="M20 140 200 46 380 140 200 234Z"/>
+        <path class="tick" d="M135 139 187 166 272 116" stroke-width="13" stroke-linecap="round"/>
+        <circle cx="100" cy="54" r="5"/><circle cx="300" cy="326" r="5"/>
+      </g>
+    </svg>
+  </main>
+  <footer class="foot">A valid signature checks signed bytes. It does not decide a match or approve a change.</footer>
+</body>
+</html>

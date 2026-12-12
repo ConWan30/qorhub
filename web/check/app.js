@@ -12,6 +12,8 @@
   function show(box, detail, rawEl, v) {
     box.textContent = v.label;
     box.className = "verdict " + (v.tone || (v.pass ? "pass" : "fail"));
+    // Alternate animation names so successive checks of the same kind replay.
+    box.dataset.pulse = box.dataset.pulse === "a" ? "b" : "a";
     detail.textContent = v.explanation || "";
     if (rawEl) rawEl.textContent = v.raw || "";
   }
@@ -20,6 +22,7 @@
     var v = $("verdict");
     v.textContent = IDLE_TEXT;
     v.className = "verdict idle";
+    delete v.dataset.pulse;
     $("explain").textContent = "";
     $("raw").textContent = "";
   }
@@ -79,13 +82,20 @@
 
   // Keep example output separate so trying a sample never replaces a user's files or pins.
   if (verifier && globalThis.QOR_STAGE01) {
+    var previous = null;
     ["pr", "match"].forEach(function (track) {
       var sample = globalThis.QOR_STAGE01[track];
       var match = track === "match";
       ["valid", "tampered"].forEach(function (variant) {
         var button = $(track + "-" + variant);
         button.disabled = false;
+        button.setAttribute("aria-pressed", "false");
         button.addEventListener("click", function () {
+          $("selection").textContent = (match ? "Track B · Match" : "Track A · Agent review") +
+            (variant === "valid" ? " / Original" : " / Edited");
+          if (previous) previous.setAttribute("aria-pressed", "false");
+          button.setAttribute("aria-pressed", "true");
+          previous = button;
           var input = sample[variant];
           var result = match
             ? Q.sidecarVerdict(verifier, input, sample.parent, sample.pub)

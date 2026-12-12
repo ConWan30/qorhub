@@ -7,10 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <title>QorHub /check: local log and sidecar checks</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="icon" href="qorhub-logo.svg#svgView(viewBox(0,0,88,88))">
 </head>
 <body>
 <header class="top">
-  <h1>QorHub /check</h1>
+  <h1><span class="brand" role="img" aria-label="QorHub"></span> /check</h1>
   <p class="sub">Check a log or sidecar in this browser tab with the <code>qor-verify-wasm</code> kernel. After the page loads, checks run locally. No uploads or analytics.</p>
   <p id="engine" class="engine" role="status">Kernel: loading…</p>
 </header>
@@ -18,14 +19,17 @@
   <section class="card wide" aria-labelledby="pilot-h">
     <h2 id="pilot-h">Stage 01 · Try a signed example</h2>
     <p class="hint">Compare both records with the fingerprint supplied separately. These bundled example keys are not independent evidence of identity.</p>
-    <div>Track A · Agent review
+    <div class="tracks">
+    <div class="track"><strong>Track A · Agent review</strong>
       <button type="button" disabled id="pr-valid">Check original log</button>
       <button type="button" disabled id="pr-tampered">Check edited log</button>
     </div>
-    <div>Track B · Match
+    <div class="track"><strong>Track B · Match sidecar</strong>
       <button type="button" disabled id="match-valid">Check original sidecar</button>
       <button type="button" disabled id="match-tampered">Check edited sidecar</button>
     </div>
+    </div>
+    <p class="eyebrow" id="selection">Sample result</p>
     <div id="pilot-verdict" class="verdict idle" role="status">Select an example above.</div>
     <p class="explain" id="pilot-explain"></p>
     <pre id="pilot-key"></pre>
