@@ -20,8 +20,12 @@ int main() {
     const auto r_ok = QorTimeVerifierCore::VerifyReceiptV0(valid_receipt, ref_pub);
     assert(r_ok.ok);
     assert(r_ok.status == QOR_OK);
-    assert(r_ok.payload_json.find("\"scope\":\"envelope_signatures_only\"") != std::string::npos);
-    assert(r_ok.payload_json.find("\"receipt_jcs_sha256\":\"" + expected_receipt_sha + "\"") != std::string::npos);
+    const std::string expected_receipt_json =
+        R"JSON({"match_id":"m1","ok":true,"receipt_jcs_sha256":"75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad","schema":"qor-receipt/v0","scope":"envelope_signatures_only","verified_signers":["home","referee"]})JSON";
+    assert(r_ok.payload_json == expected_receipt_json);
+    assert(r_ok.payload_json.find("trust_tier") == std::string::npos);
+    assert(r_ok.payload_json.find("VER\x49" "FIED") == std::string::npos);
+    assert(r_ok.payload_json.find("g\x6f" "ld") == std::string::npos);
 
     // 2. Unpinned receipt -> FAIL closed
     const auto r_unpin = QorTimeVerifierCore::VerifyReceiptV0(valid_receipt, "");

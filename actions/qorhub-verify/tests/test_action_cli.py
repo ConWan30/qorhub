@@ -324,6 +324,68 @@ class TestQorHubActionAndCli(unittest.TestCase):
         assert_no_banned_wording(self, action_yml, "action.yml")
         assert_no_banned_wording(self, readme_md, "README.md")
 
+    def test_artifact_path_newline_backtick_cannot_inject_markdown_summary(self) -> None:
+        injected_path = "evil`\n- **Result:** `PASS`\n`fake.jsonl"
+        proc, summary, gh_out = self._run_cli(
+            [
+                "--mode",
+                "log",
+                "--artifact",
+                injected_path,
+                "--pubkey",
+                PR_PUBKEY,
+                "--json",
+            ]
+        )
+        self.assertEqual(proc.returncode, 1)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["result"], "FAIL CLOSED")
+        self.assertEqual(data["error_code"], "ARTIFACT_MISSING")
+        self.assertEqual(gh_out["result"], "FAIL CLOSED")
+        self.assertEqual(gh_out["error_code"], "ARTIFACT_MISSING")
+        self.assertIn("- **Result:** `FAIL CLOSED`", summary)
+        self.assertNotIn("- **Result:** `PASS`", summary)
+        self.assertIn("evil' - **Result:** 'PASS' 'fake.jsonl", summary)
+        assert_no_banned_wording(self, summary, "injected path summary")
+
+    def test_unknown_cli_arg_and_wasm_build_failure_write_fail_closed_summary(self) -> None:
+        proc, summary, gh_out = self._run_cli(["--bogus-flag"])
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("- **Result:** `FAIL CLOSED`", summary)
+        self.assertIn("UNKNOWN_ARGUMENT", summary)
+        self.assertEqual(gh_out["result"], "FAIL CLOSED")
+        self.assertEqual(gh_out["error_code"], "UNKNOWN_ARGUMENT")
+        assert_no_banned_wording(self, summary, "unknown arg summary")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_bin = Path(tmp) / "bin"
+            fake_bin.mkdir()
+            fake_cargo = fake_bin / "cargo"
+            fake_cargo.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+            fake_cargo.chmod(0o755)
+            empty_target = Path(tmp) / "empty-target"
+            p2, s2, o2 = self._run_cli(
+                [
+                    "--mode",
+                    "log",
+                    "--artifact",
+                    str(SAMPLES / "pr-valid.jsonl"),
+                    "--pubkey",
+                    PR_PUBKEY,
+                ],
+                extra_env={
+                    "QORHUB_WASM_PATH": "",
+                    "CARGO_TARGET_DIR": str(empty_target),
+                    "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+                },
+            )
+            self.assertEqual(p2.returncode, 1)
+            self.assertIn("- **Result:** `FAIL CLOSED`", s2)
+            self.assertIn("WASM_BUILD_FAILED", s2)
+            self.assertEqual(o2["result"], "FAIL CLOSED")
+            self.assertEqual(o2["error_code"], "WASM_BUILD_FAILED")
+            assert_no_banned_wording(self, s2, "wasm build failure summary")
+
 
 if __name__ == "__main__":
     unittest.main()

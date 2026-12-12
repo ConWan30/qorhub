@@ -273,31 +273,48 @@ export function evaluateArtifact({
   };
 }
 
+export function sanitizeMarkdownInline(value) {
+  return String(value ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\x00-\x1f\x7f]/g, "")
+    .replace(/`/g, "'");
+}
+
 export function formatStepSummary(report) {
+  const safeResult = sanitizeMarkdownInline(report.result);
+  const safeMode = sanitizeMarkdownInline(report.mode || "unknown");
+  const safeArtifact = sanitizeMarkdownInline(report.artifact_path || "(none)");
+  const safeError = sanitizeMarkdownInline(report.error_code);
+  const safeDetail = sanitizeMarkdownInline(report.detail);
+  const safeKeyFp = sanitizeMarkdownInline(report.key_fingerprint_sha256 || "NONE (invalid or missing pin)");
+  const safeParent = sanitizeMarkdownInline(report.expected_receipt_sha256 || "NONE (invalid or missing digest)");
+
   const lines = [
     "### QorHub Offline Check",
     "",
     "#### 1. Cryptographic check result",
-    `- **Result:** \`${report.result}\``,
-    `- **Mode:** \`${report.mode || "unknown"}\``,
-    `- **Artifact:** \`${report.artifact_path || "(none)"}\``,
+    `- **Result:** \`${safeResult}\``,
+    `- **Mode:** \`${safeMode}\``,
+    `- **Artifact:** \`${safeArtifact}\``,
   ];
   if (report.error_code) {
-    lines.push(`- **Error code:** \`${report.error_code}\``);
+    lines.push(`- **Error code:** \`${safeError}\``);
   }
   if (report.result === "ABSTAIN_UNCERTAIN" || report.result === "PARTIAL") {
     lines.push("- **Operational note:** Cryptographic signature and parent digest match caller pins, but this is **NOT** an operational PASS.");
+  } else if (report.mode === "sidecar" && report.result === "PASS") {
+    lines.push("- **Operational note:** Cryptographic signature, parent digest, and correlation thresholds passed, but this does not imply operational or controller certainty.");
   }
   if (report.detail) {
-    lines.push(`- **Detail:** ${report.detail}`);
+    lines.push(`- **Detail:** ${safeDetail}`);
   }
   lines.push(
     "",
     "#### 2. Caller-pinned key fingerprint",
-    `- **Ed25519 raw pubkey SHA-256:** \`${report.key_fingerprint_sha256 || "NONE (invalid or missing pin)"}\``,
+    `- **Ed25519 raw pubkey SHA-256:** \`${safeKeyFp}\``,
   );
   if (report.mode === "sidecar") {
-    lines.push(`- **Expected parent receipt SHA-256:** \`${report.expected_receipt_sha256 || "NONE (invalid or missing digest)"}\``);
+    lines.push(`- **Expected parent receipt SHA-256:** \`${safeParent}\``);
   }
   lines.push(
     "",
@@ -360,7 +377,21 @@ if (isMainModule()) {
   try {
     opts = parseArgs(process.argv.slice(2), process.env);
   } catch (err) {
-    console.error(err.message);
+    const failReport = makeFailure({
+      mode: process.env.QORHUB_MODE || "",
+      artifactPath: process.env.QORHUB_ARTIFACT_PATH || "",
+      keyFingerprint: "",
+      expectedReceiptSha256: "",
+      errorCode: "UNKNOWN_ARGUMENT",
+      detail: err && err.message ? err.message : "Unknown CLI argument.",
+    });
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatStepSummary(failReport), "utf8");
+    }
+    if (process.env.GITHUB_OUTPUT) {
+      writeGitHubOutputs(failReport, process.env.GITHUB_OUTPUT);
+    }
+    console.error(failReport.detail);
     process.exit(1);
   }
   if (opts.help) {

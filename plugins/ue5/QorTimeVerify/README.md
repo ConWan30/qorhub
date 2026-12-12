@@ -24,7 +24,9 @@ subsystem in Blueprint and call `VerifyReceiptV0Json` or `VerifySidecarV1Json`.
   string fails closed with `QOR_ERR_VERIFY_FAILED` (`PINNED_PUBKEY_REQUIRED`).
 - **Receipt scope:** `VerifyReceiptV0Json` verifies envelope signatures only
   (`"scope":"envelope_signatures_only"`). It does NOT replay match evidence or award a
-  match-level trust status.
+  match-level trust status. Caller-pinned Ed25519 signers (`pinned_signers`, passed via the
+  referee key pin) are separate from unpinned receipt-body player keys listed in
+  `verified_signers`.
 - **Sidecar parent binding:** `VerifySidecarV1Json` has no separate expected-parent
   parameter. Callers MUST compare `summary.parent_receipt_jcs_sha256` from the returned
   JSON against the verified receipt's `receipt_jcs_sha256` and inspect `verdict`.

@@ -132,14 +132,13 @@ fn receipt_v0_pinned_verify_and_adversarial_rejections() {
     assert_eq!(st, QorStatus::Ok);
     assert_eq!(st as i32, 0);
     let out_str = take_and_free(out_ptr, out_len);
-    assert!(out_str.contains("\"ok\":true"));
-    assert!(out_str.contains("\"scope\":\"envelope_signatures_only\""));
-    assert!(out_str.contains("\"schema\":\"qor-receipt/v0\""));
-    assert!(out_str.contains("\"match_id\":\"m1\""));
-    assert!(out_str.contains("\"verified_signers\":[\"home\",\"referee\"]"));
-    assert!(out_str.contains(
-        "\"receipt_jcs_sha256\":\"75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad\""
-    ));
+    assert_eq!(
+        out_str,
+        r#"{"match_id":"m1","ok":true,"receipt_jcs_sha256":"75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad","schema":"qor-receipt/v0","scope":"envelope_signatures_only","verified_signers":["home","referee"]}"#
+    );
+    assert!(!out_str.contains("trust_tier"));
+    assert!(!out_str.contains("VER\u{49}FIED"));
+    assert!(!out_str.to_ascii_lowercase().contains("g\u{6f}ld"));
 
     // 2. Unpinned (NULL / "") -> QOR_ERR_VERIFY_FAILED (4) + PINNED_PUBKEY_REQUIRED
     for bad in [ptr::null(), empty_pin.as_ptr()] {

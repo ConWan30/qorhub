@@ -104,6 +104,12 @@ unsafe fn read_optional_cstr<'a>(ptr: *const c_char) -> Result<Option<&'a str>, 
     }
 }
 
+/// Verify a `qor-receipt/v0` envelope against a caller-pinned referee Ed25519 pubkey.
+///
+/// Caller-pinned Ed25519 signers (`pinned_signers`, supplied here via `expected_pubkey_hex` for
+/// the referee) are distinct from unpinned receipt-body player keys: `verified_signers` lists
+/// every receipt role whose signature checked against the receipt payload, whereas only the
+/// caller-pinned referee key establishes caller trust.
 fn verify_receipt_v0_inner(
     json_str: &str,
     expected_pubkey_hex: Option<&str>,
