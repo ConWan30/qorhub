@@ -1,0 +1,6 @@
+root=C:\Users\<user>\qor-loop-wintest-src-2\qor-loop
+PASS B1 retry refused a checker-rejected head (TornTailError: complete log rejected by pinned checker); log and stale sidecar unchanged
+PASS B2 ordinary lease_expire refused on a tripwire-held task (SelfCheckError: ordinary append on held task); log unchanged
+PASS B3 long_string refused before sign sign_calls=0 log_unchanged=True (UsageError)
+PASS B3 bad_shape refused before sign sign_calls=0 log_unchanged=True (UsageError)
+PASS B3 over_depth refused before sign sign_calls=0 log_unchanged=True (UsageError)

@@ -1,0 +1,24 @@
+{
+  "checker_exit": 20,
+  "checker_verdict": "REJECT",
+  "entry_count": 18,
+  "first_bad_seq": 16,
+  "last_entry_type": "advance",
+  "log_head": "15:4dafe8db1d0f3812205aa0f0f54c8326a1ce028892f4db69491da5dd69e50c08",
+  "log_relpath": "log.jsonl",
+  "note": "Generated from offline replay check of ideas/agent-hub-ui/samples/tampered-happy/log.jsonl (tampered copy; upstream directory has no summary.json).",
+  "refusal_reason": "BAD_SIGNATURE at seq 16 (/sig)",
+  "reject": {
+    "code": "BAD_SIGNATURE",
+    "field_path": "/sig",
+    "seq": 16
+  },
+  "scenario": "tampered-happy",
+  "steps_relpath": null,
+  "task_codes": [
+    []
+  ],
+  "task_id": "TASK-EX4",
+  "trust_root_sha256": "eb773a891b8ac10aaccb9ef52fd16adb464aead2e10de41e856e23f65c5f78bd",
+  "writer_refused": false
+}

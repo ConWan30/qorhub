@@ -1,0 +1,2 @@
+PASS N1: kind=TornTailError exit=20 same_inode=True path_len=3033 sidecar_unchanged=True checker=12 None
+PASS valid-append: seq=3 sign_calls=1 head=3:b214b9839d4e48d5eadbf92f3f203633053fe80470f198634a0a5622bc4f9978

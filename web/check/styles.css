@@ -1,0 +1,32 @@
+:root { --bg: #0f1419; --card: #182029; --ink: #e6edf3; --muted: #9aa7b4; --line: #2b3742; --pass: #3fb950; --fail: #f85149; --accent: #58a6ff; }
+* { box-sizing: border-box; }
+body { overflow-wrap: anywhere; }
+select, input[type="text"] { display: block; width: 100%; margin: 4px 0 10px; padding: 10px; font-size: 1rem; background: #0b1016; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+select { max-width: 24rem; }
+.pick:focus-within { outline: 2px solid var(--accent); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+code, pre, textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.top, .foot { padding: 16px; max-width: 1100px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 1.5rem; }
+h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.sub, .hint, .foot { color: var(--muted); }
+.engine { font-size: .9rem; color: var(--muted); }
+.engine.bad { color: var(--fail); }
+.grid { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 0 16px 16px; max-width: 1100px; margin: 0 auto; }
+@media (min-width: 820px) { .grid { grid-template-columns: 1fr 1fr; } .wide { grid-column: 1 / -1; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+textarea { width: 100%; background: #0b1016; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: .85rem; resize: vertical; }
+.drop { border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; margin-bottom: 8px; color: var(--muted); }
+.drop.over { border-color: var(--accent); color: var(--ink); }
+.pick { color: var(--accent); cursor: pointer; text-decoration: underline; }
+.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pick.small { display: inline-block; margin-bottom: 6px; }
+button { margin-top: 10px; width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; border: 1px solid var(--accent); background: #1f6feb; color: #fff; cursor: pointer; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+@media (min-width: 820px) { button { width: auto; } }
+.verdict { margin-top: 10px; padding: 12px; border-radius: 8px; font-weight: 700; overflow-wrap: anywhere; border: 1px solid var(--line); }
+.verdict.pass { border-color: var(--pass); color: var(--pass); }
+.verdict.fail { border-color: var(--fail); color: var(--fail); }
+.verdict.idle { color: var(--muted); font-weight: 400; }
+.explain { color: var(--muted); overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; color: var(--muted); }

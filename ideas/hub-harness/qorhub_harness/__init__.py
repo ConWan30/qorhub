@@ -1,0 +1,87 @@
+"""Hub-integrated agent harness adapter (offline-only, stdlib + cryptography)."""
+
+from . import _contract  # noqa: F401
+from qorhub_contract.constants import (
+    BYTE_RULE_ID,
+    HOP_ALLOWED_ROLE_CLASSES,
+    KEY_ID_FORMAT,
+    PASS_VERDICT,
+)
+from qorhub_contract.schema import is_pass_verdict
+
+from .gates import (
+    RISKY_CATEGORIES,
+    SAFE_CATEGORY,
+    UNKNOWN_CATEGORY,
+    VALID_ACTION_KINDS,
+    ActionRequest,
+    ConWordApproval,
+    GateDecision,
+    classify_action,
+    evaluate_gate,
+)
+from .hop import (
+    DEFAULT_CONTRACT_PATH,
+    PINNED_VECTORS_DIGEST,
+    build_hop_body,
+    build_hop_entry,
+    emit_hop_record,
+    load_harness_contract,
+    verify_harness_vectors,
+)
+from .ledger import (
+    GENESIS_PREV_HASH,
+    SCHEMA_VERSION,
+    VALID_STEP_TYPES,
+    StepLedger,
+    canonical_jcs_bytes,
+    canonical_json,
+    generate_keypair,
+    parse_public_key,
+    private_key_from_b64,
+    private_key_to_b64,
+    public_key_from_b64,
+    public_key_from_key_id,
+    public_key_to_b64,
+    public_key_to_key_id,
+    verify_log,
+)
+
+__all__ = [
+    "ActionRequest",
+    "BYTE_RULE_ID",
+    "ConWordApproval",
+    "DEFAULT_CONTRACT_PATH",
+    "GENESIS_PREV_HASH",
+    "GateDecision",
+    "HOP_ALLOWED_ROLE_CLASSES",
+    "KEY_ID_FORMAT",
+    "PASS_VERDICT",
+    "PINNED_VECTORS_DIGEST",
+    "RISKY_CATEGORIES",
+    "SAFE_CATEGORY",
+    "SCHEMA_VERSION",
+    "StepLedger",
+    "UNKNOWN_CATEGORY",
+    "VALID_ACTION_KINDS",
+    "VALID_STEP_TYPES",
+    "build_hop_body",
+    "build_hop_entry",
+    "canonical_jcs_bytes",
+    "canonical_json",
+    "classify_action",
+    "emit_hop_record",
+    "evaluate_gate",
+    "generate_keypair",
+    "is_pass_verdict",
+    "load_harness_contract",
+    "parse_public_key",
+    "private_key_from_b64",
+    "private_key_to_b64",
+    "public_key_from_b64",
+    "public_key_from_key_id",
+    "public_key_to_b64",
+    "public_key_to_key_id",
+    "verify_harness_vectors",
+    "verify_log",
+]

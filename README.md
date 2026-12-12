@@ -1,0 +1,160 @@
+<h1 align="center"><img src="docs/assets/qorhub-logo.svg" width="230" alt="QorHub"></h1>
+
+<p align="center">
+  <a href="https://qortime.com">QorTime</a> ·
+  <a href="web/check/index.html">Browser verifier</a> ·
+  <a href="ideas/agent-hub-console/index.html">Offline console</a> ·
+  <a href="#quickstart">Quickstart</a>
+</p>
+
+![Offline Ed25519 verification for hash-chained work logs, receipts and QorTrio sidecars](docs/assets/qorhub-hero.svg)
+
+<p align="center">
+  <a href="LICENSE"><code>Apache-2.0</code></a> &nbsp; <code>Rust · no_std</code> &nbsp; <code>Zero network · verification</code> &nbsp; <code>Phases 1–4 · shipped components</code>
+</p>
+
+![A build and review enter a hash chain. Editing a signed score fails the signature check. Full log replay and local tools report distinct results.](docs/assets/qorhub-demo.gif)
+
+<p align="center">16-second illustration · <a href="docs/assets/qorhub-demo.mp4">Download MP4</a> · <a href="docs/demo/render_demo.py">Render locally</a></p>
+
+**What changed after review?** QorHub lets you replay a builder’s signed log with keys you obtained separately. Change a signed field and the signature no longer matches. Remove a hop and the next link no longer points to its predecessor. Verification runs locally, without sending the log to a service.
+
+## Quickstart
+
+With Rust, the `wasm32-unknown-unknown` target and Node.js 24 installed, build the page from the repository root:
+
+```sh
+./scripts/build_check_page.sh
+node web/check/tests/test_check.mjs
+```
+
+Open `web/check/index.html` from disk and choose **Run conformance vectors**. Expect **34 passed**. To check your own evidence, select **Log Chain** and supply independent role keys, or **QorTrio Sidecar** and supply the expected receipt hash and signer key. GitHub displays the HTML source; the built page runs locally.
+
+For the workspace, native library and full sweep (Python 3.13 and `cryptography` for the Python suites):
+
+```sh
+cargo test --workspace --locked
+cargo build --locked --profile release-ffi -p qor_core
+./scripts/run_all_tests.sh
+```
+
+The initial build needs locally available dependencies or access to the package registry. The verifier itself needs no network. To regenerate the illustration, run `python3 docs/demo/render_demo.py` with Pillow 13, DejaVu Sans and FFmpeg installed; without FFmpeg the script produces just the GIF.
+
+## From records to results
+
+![MCP and A2A transcripts become logs. The Rust core supplies strict canonical JSON and Ed25519 checks to bindings with distinct scopes.](docs/assets/qorhub-architecture.svg)
+
+**01 · Replay agent work.** The [adapter](ideas/agent-hub-adapter/) turns recorded MCP and A2A calls into `qorhub.log.v0.6` entries. Builders and reviewers sign each hop. The [replay checker](ideas/agent-hub-checker/) evaluates the entire chain. The [end-to-end harness](ideas/agent-hub-e2e/) exercises seven tamper cases alongside the [34 conformance vectors](ideas/agent-hub-contract/vectors/conformance.v0.json).
+
+**02 · Check locally.** The [Rust kernel](crates/qor-verify-core/) exposes strict JSON and signature checks through [Wasm](crates/qor-verify-wasm/) and [PyO3](crates/qor-verify-py/). The [Forge gatekeeper](python/qorhub/forge/) applies Git policy. The [Learning Graph](python/qorhub/graph/) turns reviewed failures into budgeted preflight rules.
+
+**03 · Connect evidence.** A [QorTrio sidecar](crates/qor-verify-core/src/sidecar.rs) binds six correlations to the canonical receipt digest. The browser shows the signed summary, including uncertainty. [Replay lesson ingestion](python/qorhub/graph/sidecar_lessons.py) groups recurring failures without promoting unsigned observations to active rules.
+
+**04 · Embed verification.** The [receipt verifier](crates/qor-verify-core/src/receipt.rs) checks `qor-receipt/v0` signatures from every player and the referee against at least one caller pin. It does not replay match evidence. The [C99 ABI](crates/qor-verify-c/) builds static and shared libraries with panic containment under `release-ffi`. The [UE5 runtime scaffold](plugins/ue5/QorTimeVerify/) wraps that ABI. The C receipt entry point (`qor_verify_receipt_v0_json`) delegates directly to the Rust core and is verified end-to-end against the real `release-ffi` static library from C++17.
+
+> **Scope matters.** Only full log replay returns an operational `ACCEPT`. The browser checks the cryptographic chain, not rollback or high-water marks. A signed receipt is not a ruling on who played.
+
+## Repository guide
+
+- License: Apache-2.0 (see [LICENSE](LICENSE))
+- Commit identity: `ConWan30 <218774523+ConWan30@users.noreply.github.com>` only
+
+<details>
+<summary>Package map, layout history and verification commands</summary>
+
+This repository was split out of `ConWan30/qor-loop` at commit `cba117f`.
+
+## Phase 1 components (shipped)
+
+| Path | What it is |
+| --- | --- |
+| `ideas/agent-hub-contract/` | U0 contract core `qorhub_contract`: `SPEC-v0.6.md`, JSON schemas, strict RFC 8785 JCS, folder `tree_sha`, 34 conformance vectors pinned by SHA-256 |
+| `ideas/agent-hub-writer/` | v0.6 signed log writer `qorhub_write` (append, head sidecar, locks, policy keys) plus a Windows harness |
+| `ideas/agent-hub-checker/` | Offline replay checker `qorhub_replay` with the v0.6 INTERFACE gate and exact reject codes |
+| `ideas/hub-harness/` | Hop and ledger harness `qorhub_harness` |
+| `ideas/agent-hub-advance/` | Stateless advance gates and state machine `qorhub_advance` |
+| `ideas/agent-hub-reel/` | Evidence ledger and reel verifier `qorhub_reel` |
+| `ideas/agent-hub-loop/` | Print-only synthetic one-task shadow loop `qorhub_loop` |
+| `ideas/agent-hub-runner/`, `ideas/agent-hub-tools/` | Repository scanner `qorhub_runner` and small tools `qorhub_tools` |
+| `ideas/agent-hub-e2e/` | End-to-end harness: real fixture git repository, one log spine, nine package interfaces, seven tamper cases |
+| `ideas/agent-hub-adapter/` | MCP and A2A recorded-transcript adapter `qorhub_adapter` (offline) |
+| `ideas/agent-hub-pq/` | Post-quantum transition draft `qorhub_pq` (v0.7 draft, vectors) |
+| `ideas/agent-hub-ui/`, `ideas/agent-hub-console/` | Offline browser hash-chain viewer and replay console (open from `file://`) |
+| `ideas/agent-hub-v0.1/` to `ideas/agent-hub-v0.4/` | Earlier log-format prototypes; `agent-hub-v0.4` supplies the example keys used by fixtures |
+
+### Layout note
+
+Phase 1 keeps the `ideas/agent-hub*` directory structure exactly as it was in `qor-loop`. Every package pins its own `contract.json` with a `tree_sha` over its own folder, and the tests, the e2e harness, and the contract checks resolve sibling packages by that relative layout. Keeping the paths unchanged means all suites and `qorhub_contract validate --check-tree --check-vectors` pass with no path rewrites. Phase 2 code lives beside it in `crates/`, `python/qorhub/`, and `web/check/` and does not move the Phase 1 packages; any later move will regenerate contract pins and tree hashes in the same change.
+
+### MCP and A2A adapter
+
+`ideas/agent-hub-adapter/` converts a recorded MCP `tools/call` transcript or a recorded A2A send, status, and artifact transcript into one signed `qorhub.log.v0.6` log and then runs the checker INTERFACE gate. The adapter verdict is the checker verdict. The new log is staged in a hidden directory beside `--out-log` so the final publish is a same-filesystem rename (no cross-device `EXDEV` failure on another mount such as `/workspace` or `/dev/shm`), and it is published only after `ACCEPT`. Refused, rejected, or crashed runs leave no output log, no staging directory, and no directory the run created. See `ideas/agent-hub-adapter/README.md`.
+
+## Running the tests
+
+Requirements: Python 3.13, Node.js for the console and `/check` tests, a Rust toolchain with the `wasm32-unknown-unknown` target for the `/check` Wasm build, and the `cryptography` package for the writer and adapter. The repository must have at least one commit, because contract checks read package contracts from git `HEAD`.
+
+Run everything (Python suites under `-W error`, the e2e harness, every package contract check, vector run, the console test, and the `/check` page Wasm build and Node tests):
+
+```sh
+scripts/run_all_tests.sh
+```
+
+Run one suite, for example the adapter:
+
+```sh
+PYTHONPATH=ideas/agent-hub-adapter:ideas/agent-hub-contract:ideas/agent-hub-writer:ideas/agent-hub-checker \
+  python3 -W error -m unittest discover -s ideas/agent-hub-adapter/tests -t ideas/agent-hub-adapter/tests
+```
+
+Check a package contract and the conformance vectors:
+
+```sh
+PYTHONPATH=ideas/agent-hub-contract python3 -m qorhub_contract validate ideas/agent-hub-adapter/contract.json --check-tree --check-vectors
+PYTHONPATH=ideas/agent-hub-contract python3 -m qorhub_contract run-vectors
+```
+
+Whenever files inside a package folder change (other than its `contract.json`), recompute `tree_sha` with `python3 -m qorhub_contract tree-sha ideas/<package>`, update that package's `contract.json`, and commit before running the suites.
+
+## Phase 2 components (shipped)
+
+| Path | What it is |
+| --- | --- |
+| `crates/qor-verify-core/` | Shared Rust `no_std` verification kernel: strict RFC 8785 JCS (rejects duplicate keys), Ed25519, v0.6 hash-chain replay, conformance-vector runner |
+| `crates/qor-verify-wasm/` | `wasm-bindgen` JSON bindings over the kernel (`verify_log_chain_pinned`, `verify_log_chain`, `canonicalize_jcs`, `run_conformance_vectors`) |
+| `crates/qor-verify-py/` | PyO3 bindings over the same kernel, cross-tested against the stdlib Python verifier (`tests/test_differential.py`) |
+| `python/qorhub/forge/` | Option A bare-Git gatekeeper overlay (policy, Ed25519 key classes, append-only `refs/qorhub/*`) |
+| `python/qorhub/graph/` | Failure-to-Guardrail Learning Graph (`lessons.jsonl`, signed `BLOCK` findings to `CANDIDATE`, two-way counterfactual to `ACTIVE`, budgeted preflight briefs) |
+| `web/check/` | Static zero-upload `/check` page: checks a `qorhub.log.v0.6` log against caller-pinned keys in the browser with `qor-verify-wasm`, plus a built-in 34-vector conformance self-test |
+
+### `/check` page
+
+Build and stage the Wasm kernel, then open `web/check/index.html` (from `file://` or any static host):
+
+```sh
+scripts/build_check_page.sh
+```
+
+The script runs `cargo build --locked --release --target wasm32-unknown-unknown -p qor-verify-wasm` and writes two git-ignored files under `web/check/generated/` (the Wasm bytes as a base64 script and the repository's `conformance.v0.json` as a string), so the page needs no fetch. The page sets a Content-Security-Policy with `connect-src 'none'`, reads files locally with `FileReader`, and uploads nothing. A passing check is labelled `CRYPTOGRAPHIC CHAIN VALID (caller-pinned; no rollback/high-water check)`; it is not an operational `ACCEPT`, because it does not check rollback or high-water marks, timestamps, entry limits, the full entry schema, or the v0.6 interface gate. Use the offline Python checker for full replay.
+
+### Cold-install check
+
+```sh
+scripts/cold_install_check.sh
+```
+
+Exports the committed `HEAD` with `git archive` into a fresh temporary directory (no `.git` scratch state, no `target/`, no Python caches), then runs `cargo test --locked`, `cargo clippy --all-targets --locked -- -D warnings`, the PyO3 differential tests under `-W error`, the `web/check` Wasm build and Node tests, and `scripts/run_all_tests.sh`. It removes its temporary directory and exits `0` only if every check passes. Requirements beyond the Python suites: a Rust toolchain with the `wasm32-unknown-unknown` target, Node.js, and the crates already resolvable by `cargo --locked`.
+
+</details>
+
+## What `ACCEPT` means
+
+`ACCEPT` means the checker replayed the recorded log and every pinned rule held for those bytes. It does not identify who operated a key, does not establish when something happened beyond the recorded fields, and does not describe live behavior. Fixture keys in tests are public deterministic example keys, not credentials.
+
+## Contributing
+
+Open an issue or pull request against `main` with tests and conformance checks passing.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

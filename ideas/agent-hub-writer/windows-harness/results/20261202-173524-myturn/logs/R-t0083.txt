@@ -1,0 +1,5 @@
+PASS B-last: kind=TornTailError exit=20 msg='log bytes changed while locked; nothing was appended' size_equal=True same_inode=True path_len=6238 sidecar_unchanged=True sign_calls=1 checker=20 PREV_HASH_MISMATCH
+PASS B-early: kind=TornTailError exit=20 msg='log bytes changed while locked; nothing was appended' size_equal=True same_inode=True path_len=6238 sidecar_unchanged=True sign_calls=1 checker=20 PREV_HASH_MISMATCH
+PASS A-pre: exit=20 msg='log size changed while locked; nothing was appended'
+PASS A-post: exit=20 msg='log size mismatch after write; the line may already be on disk and the log may now hold a partial or full extra line; check the log before any retry'
+PASS valid-append: seq=3 sign_calls=1

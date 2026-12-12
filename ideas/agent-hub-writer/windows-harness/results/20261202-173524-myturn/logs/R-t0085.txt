@@ -1,0 +1,8 @@
+PASS ALLOW second-tripwire: admitted seq=6 checker_exit=10 hold_codes=['TRIPWIRE_HOLD']
+PASS KEEP-REFUSED ordinary-after-tripwires: refused exit=10 msg='ordinary append on held task' log_unchanged=True
+PASS KEEP-REFUSED tripwire-adding-duplicate-key-hold: refused exit=10 msg='candidate introduces disallowed HOLD' log_unchanged=True
+PASS KEEP-REFUSED gate-HOLD-with-unknown-rule-version: refused exit=10 msg='candidate introduces disallowed HOLD' log_unchanged=True
+PASS ALLOW gate-HOLD-after-blast-hold: admitted seq=15 checker_exit=10 hold_codes=['BLAST_POLICY_HOLD']
+PASS KEEP-REFUSED gate-ADVANCE-after-hold: refused exit=10 msg='candidate introduces disallowed HOLD' log_unchanged=True
+PASS ALLOW tripwire-after-log-wide: admitted seq=6 checker_exit=10 hold_codes=['TRIPWIRE_HOLD', 'TRIPWIRE_HOLD_LOG_WIDE']
+PASS KEEP-REFUSED lease-close-after-log-wide: refused exit=10 msg='candidate introduces disallowed HOLD' log_unchanged=True

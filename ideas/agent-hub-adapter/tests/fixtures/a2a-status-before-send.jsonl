@@ -1,0 +1,2 @@
+{"type":"task_status","task_id":"task-1","status":{"state":"completed"}}
+{"type":"task_send","task_id":"task-1","message":{"role":"user","parts":[{"type":"text","text":"run"}]}}

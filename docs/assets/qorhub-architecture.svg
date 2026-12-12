@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" role="img" aria-label="MCP and A2A transcripts become work logs. Logs, receipts and sidecars share Rust verification primitives. Bindings expose different checks.">
+  <rect width="960" height="620" rx="24" fill="#10132b"/>
+  <g fill="none" stroke="#9f94ff" stroke-width="3">
+    <path d="M177 143V179H783V143M480 143V208M177 179V143M480 349V389H143V424M480 389H817V424M365 389V424M591 389V424"/>
+    <path d="M471 197 480 208 489 197" stroke="#57f2ca"/>
+  </g>
+  <g fill="#202443" stroke="#484879" stroke-width="2">
+    <rect x="36" y="56" width="282" height="90" rx="14"/>
+    <rect x="339" y="56" width="282" height="90" rx="14"/>
+    <rect x="642" y="56" width="282" height="90" rx="14"/>
+    <rect x="105" y="215" width="750" height="134" rx="18" stroke="#57f2ca" fill="#122f39"/>
+    <rect x="36" y="425" width="214" height="109" rx="14"/>
+    <rect x="261" y="425" width="214" height="109" rx="14"/>
+    <rect x="486" y="425" width="214" height="109" rx="14"/>
+    <rect x="711" y="425" width="214" height="109" rx="14"/>
+  </g>
+  <g font-family="sans-serif" text-anchor="middle" font-size="21" fill="#f8f8ff">
+    <text x="177" y="36" font-size="17" fill="#b9b2ff">MCP / A2A transcripts via adapter</text>
+    <g font-weight="bold">
+      <text x="177" y="92">Agent work logs</text><text x="480" y="92">Match receipts</text><text x="783" y="92">QorTrio sidecars</text>
+      <text x="480" y="257" font-size="32" fill="#57f2ca">qor-verify-core</text>
+      <text x="143" y="461">Browser</text><text x="368" y="461">Python</text><text x="593" y="461">C99 ABI</text><text x="818" y="461">Unreal Engine 5</text>
+    </g>
+    <g font-family="monospace" font-size="19" fill="#ccc7ff">
+      <text x="177" y="125">qorhub.log.v0.6</text><text x="480" y="125">qor-receipt/v0</text><text x="783" y="125">qortrio.sidecar.v1</text>
+      <text x="480" y="293">#![no_std]   ·   #![forbid(unsafe_code)]</text>
+    </g>
+    <text x="480" y="328">Strict RFC 8785 JCS   /   No floats   /   SHA-256   /   Ed25519</text>
+    <g font-size="18" fill="#d6d5ed">
+      <text x="143" y="491">Wasm · /check</text><text x="143" y="516">Logs + sidecars</text>
+      <text x="368" y="491">PyO3 bindings</text><text x="368" y="516">Forge + Graph tools</text>
+      <text x="593" y="491">libqor_core</text><text x="593" y="516">Static / shared</text>
+      <text x="818" y="491">QorTimeVerify</text><text x="818" y="516">via C99 ABI</text>
+      <text x="480" y="583" fill="#57f2ca">Shared primitives, distinct scopes. Only full log replay returns ACCEPT.</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+{
+  "checker_exit": 12,
+  "checker_verdict": "INCOMPLETE",
+  "entry_count": 6,
+  "last_entry_type": "build_commit",
+  "log_head": "5:971ecdd24df16db1a8b333b77b6ad1bcea3238d764f5e454847ab60c8f1172d5",
+  "log_relpath": "log.jsonl",
+  "refusal_reason": null,
+  "scenario": "prefix",
+  "steps_relpath": null,
+  "task_codes": [
+    []
+  ],
+  "task_id": "TASK-EX4",
+  "trust_root_sha256": "eb773a891b8ac10aaccb9ef52fd16adb464aead2e10de41e856e23f65c5f78bd",
+  "writer_refused": false
+}

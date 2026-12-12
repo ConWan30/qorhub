@@ -1,0 +1,85 @@
+{
+  "schema_version": "qorhub.platforms.v0.1",
+  "gold_reserved_note": "Never use skill-proof gold or MOCK amber as platform accents.",
+  "platforms": [
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "subtitle": "IDE Build & Verification Agents",
+      "accent": "#a78bfa",
+      "accent_bg": "rgba(167, 139, 250, 0.14)",
+      "icon": "antigravity",
+      "actors": [
+        "AG-MAIN",
+        "AG-SCOUT"
+      ]
+    },
+    {
+      "id": "devin-desktop",
+      "name": "Devin desktop",
+      "subtitle": "Desktop Autonomous Specialist Workers",
+      "accent": "#2dd4bf",
+      "accent_bg": "rgba(45, 212, 191, 0.14)",
+      "icon": "devin",
+      "actors": [
+        "DEVIN-MAIN",
+        "DEVIN-SCOUT",
+        "DEVIN-DATA",
+        "DEVIN-BACKUP",
+        "DEVIN-PRODUCT",
+        "DEVIN-TOOLS",
+        "DEVIN-COS",
+        "DEVIN-WRITER"
+      ]
+    },
+    {
+      "id": "grok-bot",
+      "name": "Grok Bot",
+      "subtitle": "QorVolution Hub & Specialist Bots",
+      "accent": "#e879f9",
+      "accent_bg": "rgba(232, 121, 249, 0.14)",
+      "icon": "grok",
+      "hub_actor": "QorVolution",
+      "actors": [
+        "QorVolution",
+        "QorEng",
+        "QorProof",
+        "QorData"
+      ]
+    },
+    {
+      "id": "con-gate",
+      "name": "Con",
+      "subtitle": "Human Operator Gate (Explicit Approvals)",
+      "accent": "#fb923c",
+      "accent_bg": "rgba(251, 146, 60, 0.15)",
+      "icon": "con",
+      "actors": [
+        "Con"
+      ]
+    },
+    {
+      "id": "unknown",
+      "name": "UNKNOWN",
+      "subtitle": "Other / Unmapped Platform (Data-Extensible)",
+      "accent": "#94a3b8",
+      "accent_bg": "rgba(148, 163, 184, 0.14)",
+      "icon": "unknown",
+      "is_fallback": true,
+      "actors": []
+    }
+  ],
+  "mock_handoff_demo": {
+    "is_mock_unsigned": true,
+    "label": "MOCK DEMO ONLY · UNSIGNED · NOT A VERIFIED LOG",
+    "steps": [
+      { "seq": 0, "actor": "QorVolution", "action": "task_open · dispatch & caps" },
+      { "seq": 1, "actor": "AG-MAIN", "action": "build_commit · offline UI patch" },
+      { "seq": 2, "actor": "AG-SCOUT", "action": "review_commit · clean parity check" },
+      { "seq": 3, "actor": "DEVIN-DATA", "action": "blast_radius · diff metrics" },
+      { "seq": 4, "actor": "QorProof", "action": "gate_decision · adversarial check" },
+      { "seq": 5, "actor": "Con", "action": "human_gate · explicit go" },
+      { "seq": 6, "actor": "RUNNER", "action": "unmapped EXAMPLE role -> UNKNOWN" }
+    ]
+  }
+}

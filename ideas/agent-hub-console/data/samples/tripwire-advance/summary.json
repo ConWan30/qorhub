@@ -1,0 +1,19 @@
+{
+  "checker_exit": 10,
+  "checker_verdict": "HOLD",
+  "entry_count": 18,
+  "last_entry_type": "tripwire",
+  "log_head": "17:dd05bd9ba62b203e64820d4413e2ae1dd851eb269ca99bb2f0ddb422bbc59d1b",
+  "log_relpath": "log.jsonl",
+  "refusal_reason": "candidate introduces disallowed HOLD",
+  "scenario": "tripwire-advance",
+  "steps_relpath": null,
+  "task_codes": [
+    [
+      "TRIPWIRE_HOLD"
+    ]
+  ],
+  "task_id": "TASK-EX4",
+  "trust_root_sha256": "eb773a891b8ac10aaccb9ef52fd16adb464aead2e10de41e856e23f65c5f78bd",
+  "writer_refused": true
+}

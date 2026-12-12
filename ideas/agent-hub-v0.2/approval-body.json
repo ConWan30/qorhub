@@ -1,0 +1,21 @@
+{
+  "fields": {
+    "repo": "example-org/example-repo",
+    "commit": "3333333333333333333333333333333333333333",
+    "action": "MERGE",
+    "spend_cap_cents": 0,
+    "nonce": "dddddddddddddddddddddddddddddddd",
+    "task_id": "TASK-EX2",
+    "valid_until_ms": 1795956000000,
+    "blast_radius_entry_sha256": "81a00f03185a456cbc369ce737616710a8c7d6e099cf2b413bc7af7374e3077a",
+    "tests_run_entry_sha256": "d7c0ecfd2fad99c5dedb6f84c7176b71afca7ec183c2dd796db6b0bfdb045efa"
+  },
+  "fields_digest": "6eafb806806cd24e974e664359348b03db0d909b34eb50affcaa2489b1ad3eed",
+  "webauthn": {
+    "credential_id": "EXAMPLE",
+    "alg": -7,
+    "authenticator_data": "EXAMPLE",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiYnEtNEJvQnMwazZYVG1aRFdUU0xBOXNOa0pzMDYxQ3ZfS29raWJHdFB1MCIsIm9yaWdpbiI6Imh0dHBzOi8vZGVzay5leGFtcGxlIn0",
+    "signature": "PLACEHOLDER"
+  }
+}

@@ -1,0 +1,9 @@
+﻿PASS W-partial: kind=AppendIOError exit=3 msg='log write failed after the append started (OSError, errno 5); the line may already be on disk, in part or in full, and the log may now hold a partial or full extra line; check the log before any retry' log_len=9
+PASS W-fsync: kind=AppendIOError exit=3 msg='log fsync failed after the append started (OSError, errno 5); the line may already be on disk, in part or in full, and the log may now hold a partial or full extra line; check the log before any retry' log_len=15
+PASS CLI-fsync: rc=3 stderr='log fsync failed after the append started (OSError, errno 5); the line may already be on disk, in part or in full, and the log may now hold a partial or full extra line; check the log before any retry' log_grew_by=1312
+PASS H-empty: rc=20 stdout='' stderr='empty log; there is no head yet'
+PASS H-missing: rc=20 stdout='' stderr='log not found; there is no head yet'
+PASS TS-underscore: ts='1795_950400000' rc=2 log_changed=False stderr="llow-example-keys]\nqorhub-write append: error: argument --ts-ms: must be plain ASCII digits with an optional leading '-'"
+PASS TS-plus: ts='+1795950400000' rc=2 log_changed=False stderr="llow-example-keys]\nqorhub-write append: error: argument --ts-ms: must be plain ASCII digits with an optional leading '-'"
+PASS TS-nonascii: ts='１７９５９５０４０００００' rc=2 log_changed=False stderr="llow-example-keys]\nqorhub-write append: error: argument --ts-ms: must be plain ASCII digits with an optional leading '-'"
+PASS CLI-plain: rc=0 head=3:bb89d4a4b16d4abf0757420f86263c84f3afa1f00d4efb60e836e107922829d6

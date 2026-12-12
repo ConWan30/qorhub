@@ -1,0 +1,17 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "QorTime Verify",
+  "Description": "Local receipt and sidecar verification (Apache-2.0).",
+  "License": "Apache-2.0",
+  "CanContainContent": false,
+  "Modules": [
+    {
+      "Name": "QorTimeVerify",
+      "Type": "Runtime",
+      "LoadingPhase": "Default",
+      "PlatformAllowList": ["Win64", "Linux"]
+    }
+  ]
+}

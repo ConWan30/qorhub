@@ -1,0 +1,77 @@
+{
+  "schema": "qorhub.pq_measured_sizes.v0",
+  "alg_policy_example_sha256": "e46f90cec7249d4051956dc8c89d0bfdd87cee129861f2171a3bab55d10186c0",
+  "vector_count": 32,
+  "vectors_jsonl_bytes": 231622,
+  "suites": {
+    "ed25519": {
+      "raw_pubkey_bytes": 32,
+      "raw_sig_bytes": 64,
+      "pubkey_hex_chars": 64,
+      "pubkey_b64u_chars": 43,
+      "sig_hex_chars": 128,
+      "sig_b64u_chars": 86,
+      "single_hop_jcs_bytes": 1151,
+      "chain_18_entries_jsonl_bytes": 20755
+    },
+    "mldsa65": {
+      "raw_pubkey_bytes": 1952,
+      "raw_sig_bytes": 3309,
+      "pubkey_hex_chars": 3904,
+      "pubkey_b64u_chars": 2603,
+      "sig_hex_chars": 6618,
+      "sig_b64u_chars": 4412,
+      "single_hop_jcs_bytes": 7641,
+      "chain_18_entries_jsonl_bytes": 137575
+    },
+    "ed25519+mldsa65": {
+      "raw_pubkey_bytes": 1984,
+      "raw_sig_bytes": 3373,
+      "pubkey_hex_chars": 3968,
+      "pubkey_b64u_chars": 2646,
+      "sig_hex_chars": 6746,
+      "sig_b64u_chars": 4498,
+      "single_hop_jcs_bytes": 7790,
+      "chain_18_entries_jsonl_bytes": 140257
+    },
+    "mldsa87": {
+      "raw_pubkey_bytes": 2592,
+      "raw_sig_bytes": 4627,
+      "pubkey_hex_chars": 5184,
+      "pubkey_b64u_chars": 3456,
+      "sig_hex_chars": 9254,
+      "sig_b64u_chars": 6170
+    },
+    "slhdsa-shake-192s": {
+      "raw_pubkey_bytes": 48,
+      "raw_sig_bytes": 16224,
+      "pubkey_hex_chars": 96,
+      "pubkey_b64u_chars": 64,
+      "sig_hex_chars": 32448,
+      "sig_b64u_chars": 21632
+    },
+    "slhdsa-shake-256s": {
+      "raw_pubkey_bytes": 64,
+      "raw_sig_bytes": 29792,
+      "pubkey_hex_chars": 128,
+      "pubkey_b64u_chars": 86,
+      "sig_hex_chars": 59584,
+      "sig_b64u_chars": 39723
+    },
+    "mldsa87+slhdsa-shake-256s": {
+      "raw_pubkey_bytes": 2656,
+      "raw_sig_bytes": 34419,
+      "pubkey_hex_chars": 5312,
+      "pubkey_b64u_chars": 3542,
+      "sig_hex_chars": 68838,
+      "sig_b64u_chars": 45893
+    }
+  },
+  "crypto_runtime": {
+    "node_version": "v24.13.0",
+    "openssl_version": "3.5.4",
+    "node_license": "MIT",
+    "openssl_license": "Apache-2.0",
+    "node_exe_sha256": "d14ba95cdce1ef7dc9ad3ac74949ca5db38b27378ee30f30a23cf26f9e875a11"
+  }
+}

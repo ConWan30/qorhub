@@ -1,0 +1,38 @@
+# qorhub-write on Windows
+
+These rows record what was MEASURED on MyTurn in run `20261202-171213` (tree `630b65c`, results under `windows-harness/results/20261202-171213-myturn/`). They are observations from that run, not a claim that the writer "works on Windows." Rows or parts that this harness did not force stay UNKNOWN or UNMEASURED.
+
+Host (measured): Python 3.13.3, cryptography 49.0.0 already present, `platform=Windows-11-10.0.26300-SP0`, `sys.getwindowsversion` 10.0.26300, registry ProductName=Windows 10 Home, DisplayVersion=26H2, CurrentBuild=26300, UBR=9974. `D:` was unplugged; results were written on `C:`. Long paths over 260 characters are not enabled on this MyTurn (creating a long directory tree stopped with `[WinError 3] The system cannot find the path specified`).
+
+| Area | What the code does | Windows status (MyTurn `20261202-171213`) |
+| --- | --- | --- |
+| Append mode | `os.open(..., O_RDWR \| O_APPEND [\| O_BINARY])`, then one `os.write` | MEASURED: `O_BINARY` was available and used; two writes produced `AAAABBBB`. Two processes, no FileLock, 200×1024-byte writes each: 400 aligned chunks, 0 mixed or torn on this volume. That is one race observation, not a general atomicity claim. The lock file is still the only guard. |
+| Short / partial writes | One `os.write`; size checked after `fsync` | Simulated short `os.write` (monkeypatch): `AppendIOError` exit 3, "may already be on disk… check the log before any retry." A real-disk short write on NTFS, SMB, or a synced folder was not attempted and stays UNKNOWN. |
+| `os.fsync` | Calls `_commit` on Windows | MEASURED: `os.fsync` on a file just written did not raise; CPython maps this to `_commit`. Whether it reached stable storage is UNMEASURED (no power-loss or controller-cache test). Simulated fsync failure: `AppendIOError` exit 3 with the same wording. |
+| Directory fsync | Skipped when `os.name == "nt"` | MEASURED: during a real trust-root init, parent-directory `os.open` count was 0 (the skip was taken). Durability of a new log file or the sidecar rename across a crash is UNMEASURED. |
+| Same-file check | `_same_file_stat` compares `(st_dev, st_ino)`; falls back to `(st_dev, st_mtime_ns, st_size)` when `st_ino` is 0 | MEASURED on this NTFS volume: `st_ino` was non-zero (`1125899908623991`); `_same_file_stat` was true for the same path and false for a different file. The weak fallback was not used here. Behavior on a volume that reports `st_ino` 0 is still UNKNOWN. |
+| Re-hash through the fd | `os.lseek` + `os.read` on the append fd before writing (T-0083) | MEASURED: `_sha256_fd_prefix` matched the expected digest; the plus-one extra-byte check also matched. t0083-repro exit 0 (5 PASS). |
+| Lock | `msvcrt.locking(fd, LK_NBLCK, 1)` on byte 0 of `<log>.lock`; POSIX uses `fcntl.flock` | MEASURED: a second process got `LockError` exit 4 while the first held the lock. After the holder process was killed, a new `FileLock` was acquired (process kill, not a machine crash). Antivirus or indexer interference was not observed and is not otherwise detectable here (UNKNOWN). |
+| Sidecar replace | `os.replace(<log>.head.tmp, <log>.head)` | MEASURED: `os.replace` while this process or a second process had the sidecar open raised `[WinError 5] Access is denied`; the sidecar bytes stayed `old-head`. A simulated `os.replace` `OSError` in the writer was exit 3 with "may already be on disk… check the log before any retry." |
+| Path swap during lock | `path.stat()` vs `os.fstat(fd)` | MEASURED: rename or delete of a log path while its fd was open raised `[WinError 32]` (in use); the path still existed and `fstat` remained valid. |
+| Newlines | Files opened in binary; checker digests normalize CRLF | MEASURED: a CRLF log was refused (`TornTailError` exit 20, `torn or empty log tail`). LF, CRLF, and CR normalized to the same SHA-256. `O_BINARY` was available and the writer still adds it when present. Writer tests that opened fds without `O_BINARY` saw `\n` translated to `\r\n` on this host (suite failures in that run; tests now open with `O_BINARY` when available). |
+
+First-run suite counts at `630b65c` (official harness): writer suite Ran 58, FAILED (2 failures, 3 errors) — the four `\n`/`\r\n` and size-mismatch cases above, plus `test_replace_after_check_refuses_swapped_path` raising `[WinError 5]` during `os.replace` of the open log. Checker suite Ran 38, OK. Repros t0075–t0085: exit 0 (3/5/7/2/5/8 PASS). t0087 official row was a cp1252 capture miss (empty log, process exit 0); a UTF-8 recapture of the same tree was 9 PASS, exit 0.
+
+Follow-up official run `20261202-172534` at tree `a2e48da` (fresh tarball extracted into `C:\Users\<user>\qor-loop-wintest-src-2`, launcher `-OutRoot C:\Users\<user>\qor-loop-wintest`, results under `windows-harness/results/20261202-172534-myturn/`): harness exit 0, PASS 38, FAIL 0, UNKNOWN 4 (the same four unforced rows as the first run). Writer suite Ran 58, OK (33.852s). Checker suite Ran 38, OK (97.615s). Repros t0075–t0087: exit 0 (3/5/7/2/5/8/9 PASS), including official t0087 capture. Long-path tree still stopped with `[WinError 3]` (long paths over 260 characters are still not enabled on this MyTurn). `git rev-parse` is UNKNOWN because the tree was a tarball with no `.git`. The launcher wrote `os-info.json` with a UTF-8 BOM, so the harness recorded a parse_error for that file; Python / `sys.getwindowsversion` still reported the same host as the first run.
+
+Follow-up official run `20261202-173524` at tree `ee40ac4` (fresh tarball extracted into `C:\Users\<user>\qor-loop-wintest-src-3`, launcher `-OutRoot C:\Users\<user>\qor-loop-wintest`, results under `windows-harness/results/20261202-173524-myturn/`): harness exit 0, PASS 38, FAIL 0, UNKNOWN 4 (the same four unforced rows). Writer suite Ran 58, OK (27.006s). Checker suite Ran 38, OK (90.762s). Repros t0075–t0087: exit 0 (3/5/7/2/5/8/9 PASS). `os-info.json` had no UTF-8 BOM and parsed with no `parse_error`; launcher OS info was ProductName=Windows 10 Home, DisplayVersion=26H2, CurrentBuild=26300, UBR=9974. Long-path tree still stopped with `[WinError 3]` (long paths over 260 characters are still not enabled on this MyTurn). `git rev-parse` is UNKNOWN because the tree was a tarball with no `.git`. These are measurements, not a claim that the writer works on Windows.
+
+A self-running harness lives at `windows-harness/`. From the repo root:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ideas\agent-hub-writer\windows-harness\run.ps1
+```
+
+If `D:` is missing, pass an existing subdirectory (the launcher exits 2 with a clear message if the drive is absent). A typical allowed root is `$env:USERPROFILE\qor-loop-wintest`. The launcher refuses (exit 2, no writes) a drive root, the Windows directory or anything under it, Program Files or anything under it, the user profile root itself, the `Users` directory root, or a QorCap path. The default `D:\qor-loop-wintest` stays confined.
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ideas\agent-hub-writer\windows-harness\run.ps1 -OutRoot $env:USERPROFILE\qor-loop-wintest
+```
+
+The harness may `unlink` its own ready/stop flag files under the results `work\` directory, and the path-swap probe may rename or remove a scratch log it just created there. It does not delete the results directory itself. Existing writer/checker suites and t0075–t0087 repros create and remove their own temp trees (typically `%TEMP%` on Windows) when a test ends, and may write `__pycache__` under the `--repo` checkout. Those suite temp-directory removals are outside the results directory, but only of directories those tests created.

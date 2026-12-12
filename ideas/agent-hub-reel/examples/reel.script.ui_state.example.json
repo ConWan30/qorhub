@@ -1,0 +1,1 @@
+{"adapter":"ui_state","declares_guard":true,"schema":"qorhub.reel.script.v0","script_id":"reel-ui-state-example.v0","steps":[{"action":{"fixture":"happy.json"},"expect":"OK","normalize":[],"observe":"ui_state","step_id":"load_happy_log"},{"action":{"fixture":"tampered.json"},"expect":"REFUSE","normalize":[],"observe":"ui_state","step_id":"tampered_entry_refused"}]}

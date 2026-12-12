@@ -1,0 +1,18 @@
+{
+  "schema": "qorhub.advance.snapshot.v0",
+  "pipeline": {"pipeline_id": "EXAMPLE-PR-0", "state": "DRAFT_UP", "entered_at_ms": 0, "build_task": "T-9999",
+               "review_task": null, "fix_task": null, "repo": "ConWan30/qor-loop", "branch": "example-branch",
+               "script_sha256": "0000000000000000000000000000000000000000000000000000000000000000", "reviewed_head": null},
+  "tasks": {"T-9999": {"status": "DONE", "for": "AG-MAIN", "script_sha256": null}},
+  "pr": {"number": 1, "is_draft": true, "head_sha": "1111111111111111111111111111111111111111",
+         "base_sha": "2222222222222222222222222222222222222222", "merged": false},
+  "refs": {},
+  "ledger": {"text": "", "expected_len": 0},
+  "evidence": {},
+  "review": {},
+  "fix": null,
+  "consumed_con_word_ids": [],
+  "now_ms": 1000,
+  "round_n": 0,
+  "hops_taken": 0
+}

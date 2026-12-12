@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QorHub Replay Console · Offline Signed Log Replay</title>
+  <link rel="stylesheet" href="css/console.css">
+</head>
+<body data-qorhub-ready="false" data-boot-errors="0">
+  <div class="boundary-bar" role="region" aria-label="Read-only replay boundary">
+    <div class="boundary-bar__inner">
+      <div class="boundary-bar__left">
+        <span class="boundary-dot" aria-hidden="true"></span>
+        <span class="boundary-text">Replay of a log file · offline · read-only</span>
+      </div>
+      <div class="boundary-bar__right">
+        <span class="route-pill">
+          <span class="route-pill__label">route</span>
+          <code id="hashRouteIndicator" class="mono">#sample=clean-happy</code>
+        </span>
+        <button id="reducedMotionBtn" class="btn-toggle" type="button" aria-pressed="false">
+          Reduced Motion: Off
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="console-shell">
+    <header class="command-deck" aria-label="Replay controls and run selector">
+      <div class="command-deck__head">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 28 28" fill="none">
+              <rect x="2" y="2" width="24" height="24" rx="6" stroke="#38bdf8" stroke-width="1.6"/>
+              <circle cx="9.5" cy="14" r="2.5" fill="#38bdf8"/>
+              <circle cx="18.5" cy="14" r="2.5" fill="#a78bfa"/>
+              <path d="M12 14H16" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div class="brand__copy">
+            <h1 class="brand__title">QorHub Replay Console</h1>
+            <p class="brand__sub">
+              Offline replay of a signed, hash-chained QorHub log · traceable record · example-only keys
+            </p>
+          </div>
+        </div>
+        <div class="run-meta-pills">
+          <span class="meta-pill">
+            <span class="meta-pill__key">source</span>
+            <code id="headerSourceValue" class="mono">—</code>
+          </span>
+          <span class="meta-pill">
+            <span class="meta-pill__key">log_head</span>
+            <code id="headerLogHead" class="mono">—</code>
+          </span>
+        </div>
+      </div>
+
+      <div class="command-deck__inputs">
+        <div class="input-card">
+          <div class="input-card__label">Bundled Sample Runs</div>
+          <div id="samplePicker" class="sample-picker" role="group" aria-label="Sample run selector"></div>
+        </div>
+
+        <div class="input-card">
+          <div class="input-card__label">Local Log &amp; Trust-Root Pin</div>
+          <div class="local-loader">
+            <div id="dropZone" class="drop-zone" tabindex="0" role="region" aria-label="Drop local log.jsonl file">
+              <label class="file-btn" for="logFileInput">Choose log.jsonl</label>
+              <input id="logFileInput" class="sr-only-input" type="file" accept=".jsonl,.log,.txt,text/plain">
+              <span id="dropZoneStatus" class="drop-zone__text">Drop local <code class="mono">log.jsonl</code> here (offline bytes only)</span>
+            </div>
+
+            <div class="pin-controls">
+              <label class="pin-field" for="trustRootPinInput">
+                <span class="pin-field__label">Trust-root pin (64 hex)</span>
+                <input id="trustRootPinInput" class="pin-input mono" type="text" maxlength="64" spellcheck="false" autocomplete="off" aria-label="64-hex trust-root pin">
+              </label>
+              <button id="examplePinBtn" class="btn-secondary" type="button">Use EXAMPLE-ONLY pin</button>
+            </div>
+            <div id="pinHint" class="pin-hint mono"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div id="bootErrorBanner" class="boot-banner is-hidden" role="alert"></div>
+
+    <section class="top-grid" aria-label="Contract metadata and replay gate verdict">
+      <article id="contractPanel" class="panel panel--contract">
+        <div class="panel__head panel__head--wrap">
+          <h2 class="panel__title">Contract Badge</h2>
+          <span id="contractSchemaBadge" class="badge-neutral mono">qorhub.contract.v0 · bundled snapshot</span>
+        </div>
+        <dl id="contractDetails" class="kv-grid"></dl>
+      </article>
+
+      <article id="gatePanel" class="panel panel--gate">
+        <div class="panel__head">
+          <h2 class="panel__title">Replay Gate Verdict</h2>
+          <span id="gateExitBadge" class="badge-neutral mono">exit —</span>
+        </div>
+        <div id="gateHero" class="gate-hero"></div>
+        <div class="gate-hops-wrap">
+          <div class="subhead">Per-Hop Gate Summary</div>
+          <div id="gateHopSummary" class="gate-hop-summary"></div>
+        </div>
+      </article>
+    </section>
+
+    <section id="runMapPanel" class="panel panel--runmap" aria-label="Role-class lanes and hand-off map">
+      <div class="panel__head panel__head--wrap">
+        <div>
+          <h2 class="panel__title">Run Map · Role-Class Lanes &amp; Hand-offs</h2>
+          <p class="panel__sub">Ordered by role class (<code class="mono">BROKER → GATE → RUNNER → BUILDER → REVIEWER → ARBITER</code> + observed roles). Select any hop to inspect.</p>
+        </div>
+        <div id="handoffCountBadge" class="badge-neutral mono">0 hand-offs</div>
+      </div>
+
+      <div class="handoff-strip-wrap">
+        <div class="subhead">Hand-off Pulse Rail</div>
+        <div id="handoffRail" class="handoff-rail" aria-label="Hand-off transitions"></div>
+      </div>
+
+      <div id="lanesGrid" class="lanes-grid" role="list" aria-label="Role-class lanes"></div>
+    </section>
+
+    <section class="mid-grid" aria-label="Owner approvals and record timeline">
+      <article id="ownerApprovalsPanel" class="panel panel--approvals">
+        <div class="panel__head">
+          <h2 class="panel__title">Owner Approvals</h2>
+          <span class="badge-neutral mono">read-only</span>
+        </div>
+        <div id="ownerApprovalsList" class="approvals-list"></div>
+      </article>
+
+      <article id="timelinePanel" class="panel panel--timeline">
+        <div class="panel__head panel__head--wrap">
+          <div>
+            <h2 class="panel__title">Record Timeline &amp; Hash-Chain Inspector</h2>
+            <p class="panel__sub">Scrub with slider, buttons, or <kbd>←</kbd>/<kbd>→</kbd> keys to inspect canonical JCS payloads &amp; cryptographic checks.</p>
+          </div>
+          <span id="timelineCounter" class="badge-neutral mono">seq 0 / 0</span>
+        </div>
+
+        <div class="timeline-transport">
+          <button id="prevEntryBtn" class="btn-step" type="button" aria-label="Previous log entry">← Prev</button>
+          <input id="timelineSlider" class="timeline-slider" type="range" min="0" max="0" value="0" aria-label="Log entry sequence slider">
+          <button id="nextEntryBtn" class="btn-step" type="button" aria-label="Next log entry">Next →</button>
+        </div>
+
+        <div id="chainNodes" class="chain-nodes" role="list" aria-label="Hash-chain record nodes"></div>
+
+        <div id="entryInspector" class="entry-inspector"></div>
+      </article>
+    </section>
+
+    <section id="packageHealthPanel" class="panel panel--health" aria-label="QorHub package health">
+      <div class="panel__head panel__head--wrap">
+        <div>
+          <h2 class="panel__title">Package Health</h2>
+          <p class="panel__sub">Offline MyTurn (Windows) measurement snapshot from <code class="mono">window.QORHUB_CONSOLE_STATUS</code> at the recorded commit (not current <code class="mono">main</code>).</p>
+        </div>
+        <div id="statusMetaBadges" class="status-meta-badges"></div>
+      </div>
+      <div id="packageHealthBody" class="health-body"></div>
+    </section>
+  </div>
+
+  <script src="../agent-hub-ui/schema_v04.js"></script>
+  <script src="../agent-hub-ui/verifier.js"></script>
+  <script src="vendor/motion/motion.js"></script>
+  <script src="data/contract.js"></script>
+  <script src="data/status.js"></script>
+  <script src="data/samples.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

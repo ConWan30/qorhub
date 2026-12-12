@@ -1,0 +1,3 @@
+# Enforce LF line endings for canonical receipts, examples, and evidence fixtures.
+ideas/agent-hub-reel/examples/** text eol=lf
+ideas/agent-hub-advance/examples/** text eol=lf

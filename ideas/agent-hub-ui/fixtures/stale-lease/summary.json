@@ -1,0 +1,17 @@
+{
+  "checker_exit": 12,
+  "checker_verdict": "INCOMPLETE",
+  "entry_count": 5,
+  "last_entry_type": "lease_grant",
+  "log_head": "4:4fd7f6a84c5ac3d6361329ba1d56ee41be6de2886fc975b90f0f0fbb92a122c5",
+  "log_relpath": "log.jsonl",
+  "refusal_reason": "candidate introduces disallowed HOLD",
+  "scenario": "stale-lease",
+  "steps_relpath": null,
+  "task_codes": [
+    []
+  ],
+  "task_id": "TASK-EX4",
+  "trust_root_sha256": "eb773a891b8ac10aaccb9ef52fd16adb464aead2e10de41e856e23f65c5f78bd",
+  "writer_refused": true
+}

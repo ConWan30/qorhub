@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 310" role="img" aria-label="Replay the evidence. Offline verification for work logs, receipts and sidecars.">
+  <defs>
+    <radialGradient id="b" cx=".81" cy=".45" r=".58"><stop stop-color="#373375"/><stop offset="1" stop-color="#10132b"/></radialGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#aaa1ff" opacity=".32"/></pattern>
+    <path id="tile" d="M0 -68 128 0 0 68 -128 0Z" stroke-linejoin="round"/>
+  </defs>
+  <rect width="1080" height="310" rx="26" fill="url(#b)"/>
+  <rect x="635" width="425" height="310" fill="url(#grid)"/>
+  <g transform="translate(855 152)" fill="none" stroke-width="3">
+    <g stroke="#9285fa" fill="#211f48"><use href="#tile" y="64"/><use href="#tile" y="32"/></g>
+    <use href="#tile" fill="#383171" stroke="#b8afff"/>
+    <use href="#tile" y="-42" fill="#192d48" stroke="#57f2ca"/>
+    <path d="M-49 -42 -11 -22 53 -58" stroke="#57f2ca" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-128 -42H-176V-80M128 -42H171V40M0 26V132" stroke="#57f2ca" stroke-dasharray="4 6"/>
+    <g fill="#57f2ca"><circle cx="-176" cy="-80" r="6"/><circle cx="171" cy="40" r="6"/><circle cy="132" r="6"/></g>
+  </g>
+  <g font-family="sans-serif" fill="#f6f5ff">
+    <text x="46" y="56" font-size="17" letter-spacing="3" fill="#57f2ca" font-weight="bold">OFFLINE  /  ED25519  /  SHA-256</text>
+    <text x="42" y="126" font-size="53" font-weight="bold" letter-spacing="-2">Replay the evidence.</text>
+    <g font-size="24" fill="#d6d5ed">
+      <text x="46" y="175">Check hash-chained agent logs, match receipts</text>
+      <text x="46" y="208">and QorTrio sidecars on your own machine.</text>
+    </g>
+    <text x="46" y="265" font-size="19" font-family="monospace" fill="#b5aaff">Rust no_std  /  Wasm  /  Python  /  C99  /  UE5</text>
+  </g>
+</svg>

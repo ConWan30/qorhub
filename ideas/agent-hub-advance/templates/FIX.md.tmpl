@@ -1,0 +1,40 @@
+# {{task_id}}: Fix round {{round_n_after}} on draft PR #{{pr_number}} ({{build_task}}; same branch, draft only)
+
+Status: OPEN
+Opened: {{opened}} by QorVolution Bot (rendered by qorhub_advance; idempotency key `{{idempotency_key}}`)
+Priority: high
+For: AG-MAIN
+Owner: AG-MAIN (build only), or QorEng standing in while MyTurn is off. Push fix commits onto the existing draft PR branch, fill `## Result`, add a log entry, and stop. Do not self-review. Do not mark the PR ready. Do not open a follow-up task.
+Con's words: {{con_words}}. This task assigns a fix round only. It grants no merge, mark-ready, install, go-live, deploy, spend, posting, or wiring to live logs.
+
+**How this task is started:** Con may type only `check the loop` into Antigravity. Standing rules in `GEMINI.md` and `agents/ANTIGRAVITY.md` tell you to `git pull`, take the OPEN task whose `For:` line is AG-MAIN, and follow **this file** exactly.
+
+## Activation
+- Draft PR: {{pr_link}} (must remain **draft**)
+- Branch: `{{branch}}`
+- **Start from this exact head:** `{{head_sha}}`. If the tip has moved, stop and write BLOCK, and name the new tip.
+- Pinned reel script_sha256: `{{script_sha256}}`
+- Fix round {{round_n_after}} of at most {{fix_rounds_max}} (PROPOSED policy value).
+
+## What to fix
+- Failed ledger items at `{{head_sha}}`: {{failed_items}}
+- Blocking note ids: {{blocking_note_ids}}
+
+Fix exactly these. Each blocking note must close, or the fix must touch the files the note cites; otherwise the no-progress tripwire escalates to Con.
+
+## Branch rules
+Push fix commits onto **that same branch** with a normal fast-forward `git push` (no `+`, no `--force`, no `--force-with-lease`, no rebase of already-pushed commits, no amend). A force-push escalates (`NO_PROGRESS`, `FORCE_PUSH`). A new head voids all earlier evidence; the reel and sanity run again at the new head.
+
+## Not allowed
+- Marking the PR ready, merges, installs, deletes, spend, posting, deploys, tunnel changes, cloud agents.
+- Touching frozen paths (`contracts/`, `seal.rs`, `bundle.rs`, `hid.rs`, `receipt.v0`).
+- Wording: skill-proof or fair-proof only. Never invent values; use UNMEASURED, UNKNOWN, or ESTIMATED.
+
+## Done when
+- The fix commits are pushed to the same draft PR, `## Result` names the new exact head, and a log entry is pushed. Then stop.
+
+## Result
+(AG-MAIN fills this in.)
+
+## Review
+(QorVolution fills this in.)

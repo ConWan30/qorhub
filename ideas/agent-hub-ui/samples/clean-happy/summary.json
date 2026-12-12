@@ -1,0 +1,17 @@
+{
+  "checker_exit": 0,
+  "checker_verdict": "ACCEPT",
+  "entry_count": 18,
+  "last_entry_type": "advance",
+  "log_head": "17:87360605dfbcfbe37f95b4fc92b867d9f58e658f3519e44ba7ecd5b044d90ae1",
+  "log_relpath": "log.jsonl",
+  "refusal_reason": null,
+  "scenario": "happy",
+  "steps_relpath": "steps.jsonl",
+  "task_codes": [
+    []
+  ],
+  "task_id": "TASK-EX4",
+  "trust_root_sha256": "eb773a891b8ac10aaccb9ef52fd16adb464aead2e10de41e856e23f65c5f78bd",
+  "writer_refused": false
+}

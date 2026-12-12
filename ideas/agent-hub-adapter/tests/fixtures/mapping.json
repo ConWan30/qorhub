@@ -1,0 +1,22 @@
+{
+  "a2a": {
+    "task_artifact": {
+      "key_id": "ed25519:45ab3c33504413b6c39418e124ba01bf180ad25dc0d76b25b0a5f7e5c79c9496",
+      "role": "RUNNER"
+    },
+    "task_send": {
+      "key_id": "ed25519:45ab3c33504413b6c39418e124ba01bf180ad25dc0d76b25b0a5f7e5c79c9496",
+      "role": "RUNNER"
+    },
+    "task_status": {
+      "key_id": "ed25519:45ab3c33504413b6c39418e124ba01bf180ad25dc0d76b25b0a5f7e5c79c9496",
+      "role": "RUNNER"
+    }
+  },
+  "mcp": {
+    "read_file": {
+      "key_id": "ed25519:45ab3c33504413b6c39418e124ba01bf180ad25dc0d76b25b0a5f7e5c79c9496",
+      "role": "RUNNER"
+    }
+  }
+}

@@ -1,0 +1,79 @@
+"""Shared constants and fail-closed error codes for qorhub.graph (T-0010)."""
+
+from __future__ import annotations
+
+import re
+
+from qorhub.forge.constants import POLICY_INVALID, ROLE_KEY_MISMATCH, ForgeError
+
+LOG_SCHEMA = "qorhub.graph.lesson_entry.v0"
+ENTRY_DOMAIN = "qorhub.graph.lesson_entry.v0"
+BRIEF_SCHEMA = "qorhub.graph.preflight_brief.v0"
+GENESIS_PREV = "0" * 64
+
+ACTION_PROPOSE = "PROPOSE_CANDIDATE"
+ACTION_PROMOTE = "PROMOTE_ACTIVE"
+ACTION_RETIRE = "RETIRE_LESSON"
+ACTIONS: tuple[str, ...] = (ACTION_PROPOSE, ACTION_PROMOTE, ACTION_RETIRE)
+
+# Separation of duties: which policy roles may sign each lifecycle action.
+ACTION_ROLES: dict[str, frozenset[str]] = {
+    ACTION_PROPOSE: frozenset({"reviewer"}),
+    ACTION_PROMOTE: frozenset({"gatekeeper", "reviewer"}),
+    ACTION_RETIRE: frozenset({"owner", "reviewer"}),
+}
+
+STATUS_CANDIDATE = "CANDIDATE"
+STATUS_ACTIVE = "ACTIVE"
+STATUS_RETIRED = "RETIRED"
+
+SEVERITY_RANK: dict[str, int] = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
+
+LESSON_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+MAX_TEXT_BYTES = 2000
+MAX_LIST_ITEMS = 32
+
+INVALID_SIGNATURE = "INVALID_SIGNATURE"
+CHAIN_BROKEN = "CHAIN_BROKEN"
+SEQ_GAP = "SEQ_GAP"
+ENTRY_MALFORMED = "ENTRY_MALFORMED"
+BLOCK_VERDICT_REQUIRED = "BLOCK_VERDICT_REQUIRED"
+LESSON_EXISTS = "LESSON_EXISTS"
+COUNTERFACTUAL_FAILED = "COUNTERFACTUAL_FAILED"
+COUNTERFACTUAL_INCOMPLETE = "COUNTERFACTUAL_INCOMPLETE"
+INVALID_TRANSITION = "INVALID_TRANSITION"
+INVALID_BUDGET = "INVALID_BUDGET"
+
+__all__ = [
+    "ACTIONS",
+    "ACTION_PROMOTE",
+    "ACTION_PROPOSE",
+    "ACTION_RETIRE",
+    "ACTION_ROLES",
+    "BLOCK_VERDICT_REQUIRED",
+    "BRIEF_SCHEMA",
+    "CHAIN_BROKEN",
+    "COUNTERFACTUAL_FAILED",
+    "COUNTERFACTUAL_INCOMPLETE",
+    "ENTRY_DOMAIN",
+    "ENTRY_MALFORMED",
+    "ForgeError",
+    "GENESIS_PREV",
+    "INVALID_BUDGET",
+    "INVALID_SIGNATURE",
+    "INVALID_TRANSITION",
+    "LESSON_EXISTS",
+    "LESSON_ID_RE",
+    "LOG_SCHEMA",
+    "MAX_LIST_ITEMS",
+    "MAX_TEXT_BYTES",
+    "POLICY_INVALID",
+    "ROLE_KEY_MISMATCH",
+    "SEQ_GAP",
+    "SEVERITY_RANK",
+    "SHA256_RE",
+    "STATUS_ACTIVE",
+    "STATUS_CANDIDATE",
+    "STATUS_RETIRED",
+]

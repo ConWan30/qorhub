@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 88" role="img" aria-label="QorHub">
+  <title>QorHub · linked Q</title>
+  <rect width="328" height="88" rx="24" fill="#10132b"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M67 37V30L44 17 21 30V56L44 69 54 63" stroke="#9f94ff" stroke-width="8"/>
+    <path d="M44 43 72 59M44 43 56 36" stroke="#57f2ca" stroke-width="7"/>
+    <circle cx="44" cy="43" r="6" fill="#57f2ca"/>
+  </g>
+  <g fill="none" stroke="#faf8ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="98" y="24" width="32" height="39" rx="15"/>
+    <path d="M119 54 134 69M176 63V36M176 48Q178 35 188 36"/>
+    <rect x="141" y="36" width="24" height="27" rx="12"/>
+    <path stroke="#57f2ca" d="M201 24V63M201 43H229M229 24V63M241 36V52Q241 63 252 63T264 52V36M264 52V63M276 24V63M276 49Q276 36 288 36T300 49Q300 63 288 63T276 49"/>
+  </g>
+</svg>

@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qorhub:contract:v0",
+  "title": "QorHub Package Interface Contract (qorhub.contract.v0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "package",
+    "tree_sha",
+    "consumes",
+    "emits",
+    "byte_rule",
+    "key_id_format",
+    "verdict_map",
+    "env_needs",
+    "vectors_digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qorhub.contract.v0"
+    },
+    "package": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "tree_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "consumes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/schema_id"
+      }
+    },
+    "emits": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/schema_id"
+      }
+    },
+    "byte_rule": {
+      "const": "jcs-strict-v1"
+    },
+    "key_id_format": {
+      "const": "ed25519:<64-hex>"
+    },
+    "verdict_map": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(?:0|-?[1-9][0-9]{0,5})$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/verdict"
+      }
+    },
+    "env_needs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      }
+    },
+    "vectors_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$defs": {
+    "schema_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "verdict": {
+      "enum": [
+        "ACCEPT",
+        "HOLD",
+        "REFUSE",
+        "REJECT",
+        "INCOMPLETE",
+        "PARTIAL",
+        "ERROR"
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "fields": {
+    "repo": "example-org/example-repo",
+    "commit": "2222222222222222222222222222222222222222",
+    "action": "MERGE",
+    "spend_cap_cents": 0,
+    "nonce": "cccccccccccccccccccccccccccccccc",
+    "task_id": "TASK-EX1",
+    "valid_until_ms": 1795955400000
+  },
+  "fields_digest": "a15390c8156da8a6972cbf74ba57451d326b2b43e4f1266b929351092d7dfc29",
+  "webauthn": {
+    "credential_id": "EXAMPLE",
+    "alg": -7,
+    "authenticator_data": "EXAMPLE",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoib1ZPUXlCVnRxS2FYTEw5MHVsZEZIVEpySzBQazhTWnJrcE5SQ1MxOV9DayIsIm9yaWdpbiI6Imh0dHBzOi8vZGVzay5leGFtcGxlIn0",
+    "signature": "PLACEHOLDER"
+  }
+}

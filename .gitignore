@@ -1,0 +1,7 @@
+# Python caches
+__pycache__/
+*.pyc
+target/
+
+# Staged /check build output (scripts/build_check_page.sh)
+web/check/generated/

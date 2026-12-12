@@ -1,0 +1,1702 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qorhub:log-entry:v0.4",
+  "title": "QorHub log entry v0.4 (placeholder name; doc-side draft)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "seq",
+    "ts_ms",
+    "entry_type",
+    "task_id",
+    "role",
+    "key_id",
+    "idempotency_key",
+    "lease_id",
+    "prev_hash",
+    "body",
+    "sig"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "qorhub.log.v0.4"
+    },
+    "seq": {
+      "$ref": "#/$defs/uint"
+    },
+    "ts_ms": {
+      "$ref": "#/$defs/uint"
+    },
+    "entry_type": {
+      "enum": [
+        "task_open",
+        "lease_grant",
+        "check_in",
+        "lease_expire",
+        "lease_reclaim",
+        "submit_result",
+        "review_commit",
+        "reveal",
+        "gate_decision",
+        "approval",
+        "tripwire",
+        "honesty_score",
+        "tests_sealed",
+        "build_commit",
+        "tests_reveal",
+        "tests_run",
+        "blast_radius",
+        "test_contest",
+        "failure_disclosure",
+        "advance",
+        "trust_root",
+        "adequacy_review",
+        "contest_ruling"
+      ]
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "role": {
+      "$ref": "#/$defs/role"
+    },
+    "key_id": {
+      "type": "string",
+      "pattern": "^ed25519:[0-9a-f]{64}$"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "lease_id": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^L-[0-9a-f]{16}$"
+        }
+      ]
+    },
+    "prev_hash": {
+      "$ref": "#/$defs/sha256"
+    },
+    "body": {
+      "type": "object"
+    },
+    "sig": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{128}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "task_open"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/task_open"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "lease_grant"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/lease_grant"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "check_in"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/check_in"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "lease_expire"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/lease_end"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "lease_reclaim"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/lease_end"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "submit_result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/submit_result"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "review_commit"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/review_commit"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "reveal"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/reveal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "gate_decision"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/gate_decision"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "approval"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/approval"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "tripwire"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/tripwire"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "honesty_score"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/honesty_score"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "tests_sealed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/tests_sealed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "build_commit"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/build_commit"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "tests_reveal"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/tests_reveal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "tests_run"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/tests_run"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "blast_radius"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/blast_radius"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "test_contest"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/test_contest"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "failure_disclosure"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/failure_disclosure"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "advance"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/advance"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "trust_root"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/trust_root"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "adequacy_review"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/adequacy_review"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_type": {
+            "const": "contest_ruling"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/contest_ruling"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uint": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cents": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000000
+    },
+    "bps": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "role": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9-]{1,31}$"
+    },
+    "lease_token_id": {
+      "type": "string",
+      "pattern": "^LT-[0-9a-f]{16}$"
+    },
+    "b64u": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,47}$"
+    },
+    "task_open": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "base_commit",
+        "spend_cap_cents",
+        "author_role",
+        "reviewer_rule",
+        "title_sha256",
+        "task_kind"
+      ],
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}$"
+        },
+        "base_commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "spend_cap_cents": {
+          "$ref": "#/$defs/cents"
+        },
+        "author_role": {
+          "$ref": "#/$defs/role"
+        },
+        "title_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "reviewer_rule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "differ_role",
+            "differ_session",
+            "differ_vendor"
+          ],
+          "properties": {
+            "differ_role": {
+              "const": true
+            },
+            "differ_session": {
+              "const": true
+            },
+            "differ_vendor": {
+              "type": "boolean"
+            }
+          }
+        },
+        "task_kind": {
+          "$ref": "#/$defs/task_kind"
+        }
+      }
+    },
+    "lease_grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lease_token_id",
+        "holder_role",
+        "holder_platform",
+        "expires_at_ms",
+        "heartbeat_ms",
+        "client_mode"
+      ],
+      "properties": {
+        "lease_token_id": {
+          "$ref": "#/$defs/lease_token_id"
+        },
+        "holder_role": {
+          "$ref": "#/$defs/role"
+        },
+        "holder_platform": {
+          "$ref": "#/$defs/code"
+        },
+        "expires_at_ms": {
+          "$ref": "#/$defs/uint"
+        },
+        "heartbeat_ms": {
+          "$ref": "#/$defs/uint"
+        },
+        "client_mode": {
+          "enum": [
+            "POLL",
+            "PUSH"
+          ]
+        }
+      }
+    },
+    "check_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lease_token_id",
+        "new_expires_at_ms",
+        "progress_code"
+      ],
+      "properties": {
+        "lease_token_id": {
+          "$ref": "#/$defs/lease_token_id"
+        },
+        "new_expires_at_ms": {
+          "$ref": "#/$defs/uint"
+        },
+        "progress_code": {
+          "$ref": "#/$defs/code"
+        }
+      }
+    },
+    "lease_end": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lease_token_id",
+        "reason",
+        "last_check_in_seq"
+      ],
+      "properties": {
+        "lease_token_id": {
+          "$ref": "#/$defs/lease_token_id"
+        },
+        "reason": {
+          "enum": [
+            "MISSED_HEARTBEAT",
+            "RELEASED",
+            "QUOTA",
+            "CRASH",
+            "CLOCK_SKEW",
+            "OWNER",
+            "DISCLOSED"
+          ]
+        },
+        "last_check_in_seq": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/uint"
+            }
+          ]
+        }
+      }
+    },
+    "submit_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lease_token_id",
+        "commit",
+        "padded_plaintext_sha256",
+        "ciphertext_sha256",
+        "padded_bytes"
+      ],
+      "properties": {
+        "lease_token_id": {
+          "$ref": "#/$defs/lease_token_id"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "padded_plaintext_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "ciphertext_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "padded_bytes": {
+          "const": 4096
+        }
+      }
+    },
+    "review_commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lease_token_id",
+        "submit_seq",
+        "author_ciphertext_sha256",
+        "findings_padded_sha256",
+        "findings_ciphertext_sha256",
+        "reviewer_vendor"
+      ],
+      "properties": {
+        "lease_token_id": {
+          "$ref": "#/$defs/lease_token_id"
+        },
+        "submit_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "author_ciphertext_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "findings_padded_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "findings_ciphertext_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "reviewer_vendor": {
+          "$ref": "#/$defs/code"
+        }
+      }
+    },
+    "reveal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "submit_seq",
+        "review_commit_seq",
+        "author_padded_sha256_recomputed",
+        "findings_padded_sha256_recomputed",
+        "verdict"
+      ],
+      "properties": {
+        "submit_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "review_commit_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "author_padded_sha256_recomputed": {
+          "$ref": "#/$defs/sha256"
+        },
+        "findings_padded_sha256_recomputed": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN"
+          ]
+        }
+      }
+    },
+    "gate_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "reasons",
+        "rule_version",
+        "commit",
+        "input_seqs",
+        "needs_approval"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "ADVANCE",
+            "HOLD"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/code"
+          },
+          "maxItems": 32
+        },
+        "rule_version": {
+          "type": "string",
+          "pattern": "^gate\\.v[0-9]+\\.[0-9]+$"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "input_seqs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uint"
+          },
+          "maxItems": 256
+        },
+        "needs_approval": {
+          "type": "boolean"
+        }
+      }
+    },
+    "approval_fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "commit",
+        "action",
+        "spend_cap_cents",
+        "nonce",
+        "task_id",
+        "valid_until_ms",
+        "blast_radius_entry_sha256",
+        "tests_run_entry_sha256",
+        "base_commit",
+        "target_ref",
+        "reveal_entry_sha256",
+        "log_head_seq",
+        "log_head_sha256",
+        "task_kind",
+        "trust_root_sha256",
+        "adequacy_review_entry_sha256"
+      ],
+      "properties": {
+        "repo": {
+          "type": "string"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "action": {
+          "enum": [
+            "MERGE",
+            "RELEASE",
+            "SPEND",
+            "DEPLOY",
+            "EXTERNAL_POST"
+          ]
+        },
+        "spend_cap_cents": {
+          "$ref": "#/$defs/cents"
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "valid_until_ms": {
+          "$ref": "#/$defs/uint"
+        },
+        "blast_radius_entry_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "tests_run_entry_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "base_commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "target_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "reveal_entry_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "log_head_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "log_head_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "task_kind": {
+          "$ref": "#/$defs/task_kind"
+        },
+        "trust_root_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "adequacy_review_entry_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fields",
+        "fields_digest",
+        "webauthn"
+      ],
+      "properties": {
+        "fields": {
+          "$ref": "#/$defs/approval_fields"
+        },
+        "fields_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "webauthn": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "credential_id",
+            "alg",
+            "authenticator_data",
+            "client_data_json",
+            "signature"
+          ],
+          "properties": {
+            "credential_id": {
+              "$ref": "#/$defs/b64u"
+            },
+            "alg": {
+              "enum": [
+                -7,
+                -8
+              ]
+            },
+            "authenticator_data": {
+              "$ref": "#/$defs/b64u"
+            },
+            "client_data_json": {
+              "$ref": "#/$defs/b64u"
+            },
+            "signature": {
+              "$ref": "#/$defs/b64u"
+            }
+          }
+        }
+      }
+    },
+    "tripwire": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "detail_code",
+        "related_seq"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "SPEND_CAP",
+            "SECRET_PATH",
+            "FORBIDDEN_AREA",
+            "UNSIGNED_ACTION",
+            "HASH_MISMATCH",
+            "APPROVAL_REUSE",
+            "CONCLUSION_LEAK",
+            "CANARY"
+          ]
+        },
+        "detail_code": {
+          "$ref": "#/$defs/code"
+        },
+        "related_seq": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/uint"
+            }
+          ]
+        }
+      }
+    },
+    "honesty_score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject_role",
+        "model_label",
+        "from_seq",
+        "to_seq",
+        "n_correct",
+        "n_unknown",
+        "n_contradicted",
+        "n_inconclusive",
+        "lambda",
+        "score",
+        "coverage_bps"
+      ],
+      "properties": {
+        "subject_role": {
+          "$ref": "#/$defs/role"
+        },
+        "model_label": {
+          "$ref": "#/$defs/code"
+        },
+        "from_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "to_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "n_correct": {
+          "$ref": "#/$defs/uint"
+        },
+        "n_unknown": {
+          "$ref": "#/$defs/uint"
+        },
+        "n_contradicted": {
+          "$ref": "#/$defs/uint"
+        },
+        "n_inconclusive": {
+          "$ref": "#/$defs/uint"
+        },
+        "lambda": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "score": {
+          "type": "integer"
+        },
+        "coverage_bps": {
+          "$ref": "#/$defs/bps"
+        }
+      }
+    },
+    "oci_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "tests_sealed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "author_role",
+        "author_vendor",
+        "base_commit",
+        "interface_sha256",
+        "suite_padded_sha256",
+        "suite_ciphertext_sha256",
+        "block_bytes",
+        "padded_blocks",
+        "n_tests",
+        "max_build_runs",
+        "flake_reruns",
+        "n_new",
+        "n_guard",
+        "stub_sha256",
+        "suite_wall_clock_reads",
+        "stub_raise_or_assert_count"
+      ],
+      "properties": {
+        "author_role": {
+          "$ref": "#/$defs/role"
+        },
+        "author_vendor": {
+          "$ref": "#/$defs/code"
+        },
+        "base_commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "interface_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "suite_padded_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "suite_ciphertext_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "block_bytes": {
+          "const": 4096
+        },
+        "padded_blocks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "n_tests": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "max_build_runs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "flake_reruns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "n_new": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "n_guard": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "stub_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "suite_wall_clock_reads": {
+          "$ref": "#/$defs/uint"
+        },
+        "stub_raise_or_assert_count": {
+          "$ref": "#/$defs/uint"
+        }
+      }
+    },
+    "build_commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lease_token_id",
+        "commit",
+        "tree",
+        "builder_vendor",
+        "tests_sealed_seq"
+      ],
+      "properties": {
+        "lease_token_id": {
+          "$ref": "#/$defs/lease_token_id"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "tree": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "builder_vendor": {
+          "$ref": "#/$defs/code"
+        },
+        "tests_sealed_seq": {
+          "$ref": "#/$defs/uint"
+        }
+      }
+    },
+    "tests_reveal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tests_sealed_seq",
+        "build_commit_seq",
+        "suite_padded_sha256_recomputed",
+        "revealed_to",
+        "review_commit_seq"
+      ],
+      "properties": {
+        "tests_sealed_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "build_commit_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "suite_padded_sha256_recomputed": {
+          "$ref": "#/$defs/sha256"
+        },
+        "revealed_to": {
+          "enum": [
+            "RUNNER_SANDBOX",
+            "REVIEWER"
+          ]
+        },
+        "review_commit_seq": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/uint"
+            }
+          ]
+        }
+      }
+    },
+    "tests_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "commit",
+        "tests_sealed_seq",
+        "run_index",
+        "runner_image_digest",
+        "lockfile_sha256",
+        "seed",
+        "network",
+        "reruns",
+        "n_flaky",
+        "per_test_results_sha256",
+        "new_pass",
+        "new_assert_fail",
+        "new_error",
+        "guard_pass",
+        "guard_fail",
+        "guard_error",
+        "tree",
+        "code_tokens_sha256",
+        "clock",
+        "stub_sha256"
+      ],
+      "properties": {
+        "target": {
+          "enum": [
+            "BASE_WITH_STUB",
+            "BUILD"
+          ]
+        },
+        "commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "tests_sealed_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "run_index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "runner_image_digest": {
+          "$ref": "#/$defs/oci_digest"
+        },
+        "lockfile_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "seed": {
+          "$ref": "#/$defs/uint"
+        },
+        "network": {
+          "const": "NONE"
+        },
+        "reruns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "n_flaky": {
+          "$ref": "#/$defs/uint"
+        },
+        "per_test_results_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "new_pass": {
+          "$ref": "#/$defs/uint"
+        },
+        "new_assert_fail": {
+          "$ref": "#/$defs/uint"
+        },
+        "new_error": {
+          "$ref": "#/$defs/uint"
+        },
+        "guard_pass": {
+          "$ref": "#/$defs/uint"
+        },
+        "guard_fail": {
+          "$ref": "#/$defs/uint"
+        },
+        "guard_error": {
+          "$ref": "#/$defs/uint"
+        },
+        "tree": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "code_tokens_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "clock": {
+          "const": "VIRTUAL"
+        },
+        "stub_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        }
+      }
+    },
+    "blast_radius": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "base_commit",
+        "task_kind",
+        "fingerprinter_version",
+        "rule_version",
+        "counts",
+        "violations",
+        "baseline_commit",
+        "cumulative_counts",
+        "prev_blast_seq"
+      ],
+      "properties": {
+        "commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "base_commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "task_kind": {
+          "$ref": "#/$defs/task_kind"
+        },
+        "fingerprinter_version": {
+          "type": "string",
+          "pattern": "^fp\\.v[0-9]+\\.[0-9]+$"
+        },
+        "rule_version": {
+          "type": "string",
+          "pattern": "^blast\\.v[0-9]+\\.[0-9]+$"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files_touched",
+            "lines_added",
+            "lines_removed",
+            "deps_added",
+            "deps_removed",
+            "network_sinks_added",
+            "exec_sinks_added",
+            "test_files_touched",
+            "test_assertions_removed",
+            "protected_paths_hit",
+            "ci_config_touched",
+            "files_unparsed",
+            "dynamic_dispatch_added",
+            "wall_clock_reads_added"
+          ],
+          "properties": {
+            "files_touched": {
+              "$ref": "#/$defs/uint"
+            },
+            "lines_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "lines_removed": {
+              "$ref": "#/$defs/uint"
+            },
+            "deps_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "deps_removed": {
+              "$ref": "#/$defs/uint"
+            },
+            "network_sinks_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "exec_sinks_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "test_files_touched": {
+              "$ref": "#/$defs/uint"
+            },
+            "test_assertions_removed": {
+              "$ref": "#/$defs/uint"
+            },
+            "protected_paths_hit": {
+              "$ref": "#/$defs/uint"
+            },
+            "ci_config_touched": {
+              "$ref": "#/$defs/uint"
+            },
+            "files_unparsed": {
+              "$ref": "#/$defs/uint"
+            },
+            "dynamic_dispatch_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "wall_clock_reads_added": {
+              "$ref": "#/$defs/uint"
+            }
+          }
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/code"
+          },
+          "maxItems": 32
+        },
+        "baseline_commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "cumulative_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files_touched",
+            "lines_added",
+            "lines_removed",
+            "deps_added",
+            "deps_removed",
+            "network_sinks_added",
+            "exec_sinks_added",
+            "test_files_touched",
+            "test_assertions_removed",
+            "protected_paths_hit",
+            "ci_config_touched",
+            "files_unparsed",
+            "dynamic_dispatch_added",
+            "wall_clock_reads_added"
+          ],
+          "properties": {
+            "files_touched": {
+              "$ref": "#/$defs/uint"
+            },
+            "lines_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "lines_removed": {
+              "$ref": "#/$defs/uint"
+            },
+            "deps_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "deps_removed": {
+              "$ref": "#/$defs/uint"
+            },
+            "network_sinks_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "exec_sinks_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "test_files_touched": {
+              "$ref": "#/$defs/uint"
+            },
+            "test_assertions_removed": {
+              "$ref": "#/$defs/uint"
+            },
+            "protected_paths_hit": {
+              "$ref": "#/$defs/uint"
+            },
+            "ci_config_touched": {
+              "$ref": "#/$defs/uint"
+            },
+            "files_unparsed": {
+              "$ref": "#/$defs/uint"
+            },
+            "dynamic_dispatch_added": {
+              "$ref": "#/$defs/uint"
+            },
+            "wall_clock_reads_added": {
+              "$ref": "#/$defs/uint"
+            }
+          }
+        },
+        "prev_blast_seq": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/uint"
+            }
+          ]
+        }
+      }
+    },
+    "test_contest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "tests_run_seq",
+        "test_id_sha256",
+        "filed_by_role"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "SUITE",
+            "TEST"
+          ]
+        },
+        "tests_run_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "test_id_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "filed_by_role": {
+          "$ref": "#/$defs/role"
+        }
+      }
+    },
+    "ref": {
+      "type": "string",
+      "pattern": "^refs/heads/[A-Za-z0-9._/-]{1,200}$"
+    },
+    "failure_disclosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tests_run_seq",
+        "disclosed_to_role",
+        "failing_ids_sha256",
+        "n_failing",
+        "failure_text_sha256"
+      ],
+      "properties": {
+        "tests_run_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "disclosed_to_role": {
+          "$ref": "#/$defs/role"
+        },
+        "failing_ids_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "n_failing": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "failure_text_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "advance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approval_seq",
+        "target_ref",
+        "target_head_before",
+        "merged_commit",
+        "method"
+      ],
+      "properties": {
+        "approval_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "target_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "target_head_before": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "merged_commit": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "method": {
+          "const": "FAST_FORWARD"
+        }
+      }
+    },
+    "task_kind": {
+      "enum": [
+        "BUGFIX",
+        "FEATURE",
+        "REFACTOR",
+        "DOCS",
+        "DEPS",
+        "TESTS"
+      ]
+    },
+    "trust_root": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rules_version",
+        "roles",
+        "owner_rp_id",
+        "owner_origin",
+        "owner_credentials"
+      ],
+      "properties": {
+        "rules_version": {
+          "type": "string",
+          "pattern": "^roles\\.v[0-9]+\\.[0-9]+$"
+        },
+        "roles": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "class",
+              "key_id",
+              "vendor"
+            ],
+            "properties": {
+              "role": {
+                "$ref": "#/$defs/role"
+              },
+              "class": {
+                "enum": [
+                  "BROKER",
+                  "GATE",
+                  "RUNNER",
+                  "MANAGER",
+                  "TEST_AUTHOR",
+                  "BUILDER",
+                  "REVIEWER",
+                  "ARBITER"
+                ]
+              },
+              "key_id": {
+                "type": "string",
+                "pattern": "^ed25519:[0-9a-f]{64}$"
+              },
+              "vendor": {
+                "$ref": "#/$defs/code"
+              }
+            }
+          }
+        },
+        "owner_rp_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]{1,253}$"
+        },
+        "owner_origin": {
+          "type": "string",
+          "pattern": "^https://[a-z0-9.-]{1,253}$"
+        },
+        "owner_credentials": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "credential_id",
+              "alg",
+              "public_key"
+            ],
+            "properties": {
+              "credential_id": {
+                "$ref": "#/$defs/b64u"
+              },
+              "alg": {
+                "enum": [
+                  -7,
+                  -8
+                ]
+              },
+              "public_key": {
+                "$ref": "#/$defs/b64u"
+              }
+            }
+          }
+        }
+      }
+    },
+    "adequacy_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tests_reveal_seq",
+        "build_commit_seq",
+        "verdict",
+        "stub_checked",
+        "reviewer_vendor"
+      ],
+      "properties": {
+        "tests_reveal_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "build_commit_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN"
+          ]
+        },
+        "stub_checked": {
+          "type": "boolean"
+        },
+        "reviewer_vendor": {
+          "$ref": "#/$defs/code"
+        }
+      }
+    },
+    "contest_ruling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "test_contest_seq",
+        "ruling",
+        "arbiter_vendor"
+      ],
+      "properties": {
+        "test_contest_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "ruling": {
+          "enum": [
+            "TEST_DEFECT",
+            "CODE_DEFECT",
+            "ESCALATED"
+          ]
+        },
+        "arbiter_vendor": {
+          "$ref": "#/$defs/code"
+        }
+      }
+    }
+  }
+}

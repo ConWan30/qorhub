@@ -1,0 +1,7 @@
+PASS F1 require-head: exit 20, sign_calls=0, log unchanged
+PASS F1 trust-root-pin: exit 20, sign_calls=0, log unchanged
+PASS F1 same-key-different-fields: exit 10, sign_calls=0, log unchanged
+PASS F1 clean-retry: returned existing head, sign_calls=0, log unchanged
+PASS F1 valid-append: sign_calls=1, log grew
+PASS S1: kind=PermissionError landed_on_swap=True path_len=6238 head_err=None checker=12
+PASS S2: CLI exit 2, log unchanged, last-wins not written

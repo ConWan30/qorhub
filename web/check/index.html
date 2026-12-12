@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>QorHub /check: local log and sidecar checks</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <h1>QorHub /check</h1>
+  <p class="sub">Check a log or sidecar in this browser tab with the <code>qor-verify-wasm</code> kernel. Nothing is uploaded; the page makes no network requests.</p>
+  <p id="engine" class="engine" role="status">Kernel: loading…</p>
+</header>
+<main class="grid">
+  <label class="wide">Check mode
+    <select id="mode" autocomplete="off">
+      <option value="log" selected>Log Chain (v0.6)</option>
+      <option value="sidecar">QorTrio Sidecar (v1)</option>
+    </select>
+  </label>
+  <section id="log-panel" class="card" aria-labelledby="log-h">
+    <h2 id="log-h">1. Log (<code>qorhub.log.v0.6</code> JSONL)</h2>
+    <div id="drop" class="drop" tabindex="0">Drop a log file here, or <label class="pick">choose a file<input id="log-file" type="file" accept=".jsonl,.log,.txt,application/json,text/plain"></label></div>
+    <textarea id="log-text" rows="8" spellcheck="false" placeholder="…or paste the log lines here"></textarea>
+  </section>
+  <section id="pin-panel" class="card" aria-labelledby="pin-h">
+    <h2 id="pin-h">2. Pinned trusted keys</h2>
+    <p class="hint">A JSON array you obtained separately, for example <code>[{"role":"RUNNER","key_id":"ed25519:&lt;64 lowercase hex&gt;"}]</code>. Keys inside the log are not trusted on their own.</p>
+    <label class="pick small">Load pins file<input id="pin-file" type="file" accept=".json,application/json,text/plain"></label>
+    <textarea id="pin-text" rows="5" spellcheck="false" placeholder='[{"role":"RUNNER","key_id":"ed25519:…"}]'></textarea>
+    <button id="run" type="button" disabled>Check chain against pinned keys</button>
+  </section>
+  <section id="side-panel" class="card" hidden>
+    <h2><label for="side-text">1. Sidecar JSON (qortrio.sidecar.v1)</label></h2>
+    <label class="pick small">Choose a local file<input id="side-file" type="file" accept=".json,application/json,text/plain"></label>
+    <textarea id="side-text" rows="9" spellcheck="false" placeholder="…or paste sidecar JSON here"></textarea>
+  </section>
+  <section id="trust-panel" class="card" hidden>
+    <h2>2. Receipt and signer</h2>
+    <p class="hint">Use independent values, each 64 lowercase hex characters. This checks the signed correlations against your pins, not the receipt itself.</p>
+    <label>Expected parent_receipt_jcs_sha256<input type="text" id="parent" spellcheck="false" autocomplete="off"></label>
+    <label>Pinned Ed25519 public key<input type="text" id="pubkey" spellcheck="false" autocomplete="off"></label>
+    <button id="side-run" type="button" disabled>Check sidecar</button>
+  </section>
+  <section class="card wide" aria-labelledby="out-h">
+    <h2 id="out-h">Result</h2>
+    <div id="verdict" class="verdict idle" role="status" aria-live="polite">No check run yet.</div>
+    <p id="explain" class="explain"></p>
+    <details><summary>Kernel output (canonical JSON)</summary><pre id="raw"></pre></details>
+  </section>
+  <section class="card wide" aria-labelledby="self-h">
+    <h2 id="self-h">Conformance self-test</h2>
+    <p class="hint">Runs the repository's <code>conformance.v0.json</code> vectors through the same Wasm kernel and compares the digest with the pinned value.</p>
+    <button id="self" type="button" disabled>Run conformance vectors</button>
+    <div id="self-verdict" class="verdict idle" role="status" aria-live="polite">Not run.</div>
+    <p id="self-detail" class="explain"></p>
+  </section>
+  <section id="log-scope" class="card wide scope">
+    <h2>What a passing check covers</h2>
+    <p>A pass means: strict canonical line bytes, intact sequence and hash links, and valid Ed25519 signatures from your pinned role/key set. It is not an operational <em>ACCEPT</em>: it does not check rollback or high-water marks, timestamps, entry limits, the full entry schema, or the v0.6 interface gate. Use the offline Python checker for the full replay.</p>
+  </section>
+</main>
+<footer class="foot">Apache-2.0 · runs offline · <code>web/check/</code></footer>
+<script src="generated/qor-verify-wasm.js"></script>
+<script src="generated/conformance-vectors.js"></script>
+<script src="check-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

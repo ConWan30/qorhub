@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QorHub Protocol Observatory — Signed Hash-Chain &amp; Platform Lanes (EXAMPLE-ONLY)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-boot-errors="0" data-qorhub-ready="false">
+  <div class="app-shell">
+    <!-- SECTION 1: Trust Notice & Command Header -->
+    <div class="trust-strip" role="region" aria-label="Read-only boundary notice">
+      <div class="trust-strip__left">
+        <span id="trustPillBadge" class="trust-pill">EXAMPLE-ONLY · LOCAL FILE + FIXTURES</span>
+        <span class="trust-text">READ-ONLY VIEWER · NOT THE §5.3 TRUSTED DESK RENDERER · NOT WIRED TO LIVE LOGS</span>
+      </div>
+      <div class="trust-strip__right">
+        <span class="kbd-hints">Keys: <kbd>1–8</kbd> scenario · <kbd>←</kbd>/<kbd>→</kbd> step · <kbd>Space</kbd> play · <kbd>R</kbd> reset · <kbd>M</kbd> motion</span>
+        <button id="reducedMotionBtn" class="btn-toggle" type="button" aria-pressed="false">Reduced Motion: Off</button>
+      </div>
+    </div>
+
+    <header class="command-bar">
+      <div class="command-bar__top">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="2" width="20" height="20" rx="5" stroke="#38bdf8" stroke-width="1.6"/>
+              <circle cx="8" cy="12" r="2.2" fill="#34d399"/>
+              <circle cx="16" cy="12" r="2.2" fill="#38bdf8"/>
+              <path d="M10.2 12H13.8" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div>
+            <h1 class="brand__title">QorHub Protocol Observatory</h1>
+            <div id="brandSubText" class="brand__sub">Offline <code class="mono">qorhub.log.v0.5</code> canonical replay &amp; platform-origin view</div>
+          </div>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Observatory input mode">
+          <button id="modeFixturesBtn" class="mode-btn is-active" type="button" role="tab" aria-selected="true">Fixtures (8)</button>
+          <button id="modeLoadedBtn" class="mode-btn" type="button" role="tab" aria-selected="false">Open Signed Log</button>
+        </div>
+
+        <div class="verdict-cluster">
+          <span id="verdictBadge" class="verdict-badge is-accept">ACCEPT · EXIT 0</span>
+          <span id="refusalChip" class="refusal-chip is-hidden">WRITER REFUSED</span>
+          <div class="meta-pills">
+            <span class="meta-pill">root <code id="trustRootShort" class="mono">eb773a...</code></span>
+            <span class="meta-pill">head <code id="logHeadShort" class="mono">17:8736...</code></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="command-bar__controls">
+        <nav class="scenario-nav" id="scenarioNav" aria-label="T-0091 Scenarios"></nav>
+
+        <div class="loader-bar is-hidden" id="loaderBar" aria-label="Offline signed log loader">
+          <label class="file-pick-btn" for="logFileInput">
+            <span>Choose log.jsonl (+ summary.json)</span>
+            <input id="logFileInput" class="file-pick-input" type="file" accept=".jsonl,.json,.log,text/plain" multiple>
+          </label>
+          <label class="pin-wrap mono" title="Required 64 lowercase hex sha256 pin for seq 0 trust_root">
+            <span>trust_root pin</span>
+            <input id="pinInput" class="pin-input mono" type="text" maxlength="64" spellcheck="false" autocomplete="off" value="eb773a891b8ac10aaccb9ef52fd16adb464aead2e10de41e856e23f65c5f78bd" aria-label="Trust root SHA-256 pin">
+          </label>
+          <div class="pin-actions">
+            <button id="recheckPinBtn" class="pin-btn" type="button" title="Re-check loaded log against explicit pin">Verify Pin</button>
+            <button id="resetPinBtn" class="pin-btn pin-btn--muted" type="button" title="Restore EXAMPLE-ONLY pin">Example Pin</button>
+          </div>
+          <span id="loadedFileMeta" class="loaded-meta mono">No local log chosen (select or drop log.jsonl)</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 2: Signed Hash-Chain Hero -->
+    <main class="hero-stage" id="heroStage" aria-label="Signed hash-chain hero observatory">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Signed Hash-Chain Timeline</h2>
+          <p class="section-sub">Canonical entry sequence, <code class="mono">prev_hash</code> cryptographic bindings, and on-chain fail-closed gates</p>
+        </div>
+        <div class="onchain-mechanisms">
+          <div class="chain-shutter is-idle" id="chainShutter" aria-live="polite">
+            <span class="shutter-doors" aria-hidden="true">
+              <span class="shutter-door shutter-door--left"></span>
+              <span class="shutter-door shutter-door--right"></span>
+            </span>
+            <span class="shutter-dot" aria-hidden="true"></span>
+            <span id="chainShutterLabel" class="shutter-text mono">BLIND REVIEW CHAMBER · AWAITING seq 10</span>
+          </div>
+          <div class="chain-deadbolt is-hidden" id="chainDeadbolt" aria-live="polite">
+            <span class="deadbolt-icon" aria-hidden="true">⛔</span>
+            <span id="chainDeadboltLabel" class="deadbolt-text mono"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spacious Transport & 5-Stage Protocol Rail -->
+      <div class="stage-hud">
+        <div class="transport-group">
+          <button id="resetBtn" class="btn-ctl" type="button" title="Reset to seq 0 (R)">Reset</button>
+          <button id="prevBtn" class="btn-ctl" type="button" title="Step backward (Left Arrow)">← Prev</button>
+          <button id="playBtn" class="btn-ctl btn-ctl--primary" type="button" title="Play / Pause weld sequence (Space)">▶ Play</button>
+          <button id="nextBtn" class="btn-ctl" type="button" title="Step forward (Right Arrow)">Next →</button>
+          <input id="stepSlider" class="step-slider" type="range" min="0" max="17" value="17" aria-label="Chain sequence step">
+          <span id="stepReadout" class="step-readout mono">seq 17 / 17 (advance)</span>
+        </div>
+
+        <ol class="phase-rail" id="phaseRail" aria-label="Protocol stages">
+          <li class="phase-pip" data-phase="claim"><span>1</span>CLAIM</li>
+          <li class="phase-pip" data-phase="build"><span>2</span>BUILD</li>
+          <li class="phase-pip" data-phase="blind"><span>3</span>BLIND REVIEW</li>
+          <li class="phase-pip" data-phase="approval"><span>4</span>MOCK APPROVAL</li>
+          <li class="phase-pip" data-phase="outcome"><span>5</span>ADVANCE / HOLD</li>
+        </ol>
+      </div>
+
+      <!-- Scenario / Log Context Banner -->
+      <div class="stage-context">
+        <span id="stageModeTag" class="stage-mode-tag">CANONICAL TRACE · CHAIN INTEGRITY</span>
+        <span id="scenarioNoteText" class="stage-context__note"></span>
+      </div>
+
+      <!-- Signed Chain Canvas: spacious responsive card grid with prev_hash & platform origin chips -->
+      <div class="chain-canvas" id="chainCanvas">
+        <div class="chain-grid" id="chainGrid" role="list" aria-label="Signed hash-chain entries"></div>
+      </div>
+    </main>
+
+    <!-- SECTION 3: Origin Platform Lanes & Cross-Platform Handoffs -->
+    <section class="platform-section" id="platformLanesSection" aria-label="Agents organized by origin platform">
+      <div class="section-head section-head--wrap">
+        <div>
+          <h2 class="section-title">Agents by Origin Platform &amp; Cross-Platform Handoffs</h2>
+          <p class="section-sub">Exact-match lookup from <code class="mono">platforms.json</code> / <code class="mono">platforms.js</code> · Unmapped EXAMPLE ids render honestly as <strong class="mono">UNKNOWN</strong> (never guessed)</p>
+        </div>
+        <div class="platform-controls">
+          <span class="actor-boundary-pill mono">Never claims who held a controller</span>
+          <button id="mockLaneDemoBtn" class="btn-ctl btn-ctl--mock-demo" type="button" aria-pressed="false">Preview MOCK Handoffs (Unsigned)</button>
+        </div>
+      </div>
+
+      <div id="mockLaneBanner" class="mock-lane-banner is-hidden" role="status"></div>
+
+      <!-- Cross-platform Handoff Timeline -->
+      <div class="handoff-box">
+        <div class="handoff-box__head">
+          <span class="handoff-box__title">Platform Handoff Flow</span>
+          <span id="handoffSummaryText" class="handoff-box__summary mono"></span>
+        </div>
+        <div class="handoff-timeline" id="handoffTimeline" role="list" aria-label="Platform handoff timeline"></div>
+      </div>
+
+      <!-- Data-driven Lane Cards (one card per platform entry in platforms.js) -->
+      <div class="platform-lanes-grid" id="platformLanesGrid" role="list" aria-label="Origin platform lanes"></div>
+    </section>
+
+    <!-- SECTION 4: Version-Bound MOCK Console & Cryptographic Entry Inspector -->
+    <section class="bottom-dock" aria-label="Version-bound MOCK approval and entry inspector">
+      <!-- Left Bay: Version-Bound MOCK Approval & Evidence Tether Chips (Amber #fcd34d) -->
+      <div class="dock-pane dock-pane--mock">
+        <div class="dock-head">
+          <div class="dock-title-group">
+            <span class="mock-pill">MOCK ONLY · NO LIVE SIGNATURE</span>
+            <h2 class="dock-title">Version-Bound Owner Approval</h2>
+          </div>
+          <span id="gatePill" class="gate-pill mono">PRE-GATE</span>
+        </div>
+
+        <div class="mock-grid mono">
+          <div class="kv"><span>repo / task</span><strong id="afRepoTask">example-org/example-repo · TASK-EX4</strong></div>
+          <div class="kv"><span>action / cred</span><strong id="afActionCred">PENDING · EXAMPLE-CRED-w (alg -8)</strong></div>
+          <div class="kv"><span>commit</span><strong id="afCommit">33333333...</strong></div>
+          <div class="kv"><span>target_ref / cap</span><strong id="afRefCap">0c · target_ref UNKNOWN (pre-approval)</strong></div>
+          <div class="kv"><span>fields_digest</span><strong id="afDigest">UNKNOWN (pre-approval)</strong></div>
+          <div class="kv"><span>blast / gate</span><strong id="afBlastGate">UNMEASURED · codes: pending</strong></div>
+        </div>
+
+        <div class="tether-row" id="tetherRow" aria-label="Evidence tethers on chain"></div>
+
+        <div class="mock-actions">
+          <button id="mockApproveBtn" class="btn-mock btn-mock--amber" type="button">MOCK · Owner Approve</button>
+          <button id="mockAdvanceBtn" class="btn-mock btn-mock--emerald" type="button">MOCK · ADVANCE</button>
+          <button id="mockHoldBtn" class="btn-mock btn-mock--crimson" type="button">MOCK · HOLD</button>
+          <span id="mockPreviewText" class="mock-preview mono">Preview idle — zero passkey, zero log append.</span>
+        </div>
+      </div>
+
+      <!-- Right Bay: Live Cryptographic Entry & prev_hash Inspector -->
+      <div class="dock-pane dock-pane--inspector">
+        <div class="dock-head">
+          <div class="dock-title-group">
+            <span id="inspHashBadge" class="match-pill mono">prev_hash match</span>
+            <h2 class="dock-title" id="inspTitle">seq 17 · advance</h2>
+          </div>
+          <span id="inspActorMeta" class="insp-actor mono">BROKER (HUB) · ts 1732840000000</span>
+        </div>
+
+        <div class="hash-strip mono">
+          <div class="hash-cell">
+            <span>prev_hash</span>
+            <code id="inspPrevHash">0000...</code>
+          </div>
+          <div class="hash-arrow" aria-hidden="true">⟶</div>
+          <div class="hash-cell">
+            <span>entry sha256</span>
+            <code id="inspLineHash">8736...</code>
+          </div>
+        </div>
+
+        <pre id="inspectorJson" class="inspector-json mono"></pre>
+      </div>
+    </section>
+  </div>
+
+  <!-- Classic end-of-body scripts for zero-server file:// boot -->
+  <script src="fixtures.js"></script>
+  <script src="schema_v04.js"></script>
+  <script src="verifier.js"></script>
+  <script src="platforms.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+# {{task_id}}: AG-SCOUT review of draft PR #{{pr_number}} at {{head_short}} ({{build_task}})
+
+Status: OPEN
+Opened: {{opened}} by QorVolution Bot (rendered by qorhub_advance; idempotency key `{{idempotency_key}}`)
+Priority: normal
+For: AG-SCOUT
+Owner: AG-SCOUT (review only; non-author). Do not review work you wrote. Use your own clone `C:\Users\<user>\qor-loop-scout`. Never use AG-MAIN's clone. QorProof may stand in for AG-SCOUT while MyTurn is off; QorProof does not build.
+Con's words: {{con_words}}. This task assigns a non-author review only, at the exact head below. It grants no merge, mark-ready, install, go-live, deploy, spend, posting, or wiring to live logs.
+
+**How this task is started:** Con may type only `check the loop` into Antigravity. Standing rules in `GEMINI.md` and `agents/ANTIGRAVITY.md` tell you to `git pull`, take the OPEN task whose `For:` line is AG-SCOUT, and follow **this file** exactly. This task file is the source of every rule, check, deliverable, and scope.
+
+## Activation
+Activated by QorVolution after a sanity check of draft PR #{{pr_number}} at the exact head below (sanity check only; this is **not** the non-author review). Confirm the SHA below with `git rev-parse` / `git ls-remote` before you start. If the tip has moved, stop and write BLOCK, and name the new tip. Do not review a different commit.
+
+- Draft PR: {{pr_link}} (must remain **draft**; do not mark it ready)
+- Branch: `{{branch}}`
+- **Exact head (void if any file on this head changes):** `{{head_sha}}`
+- Base: `{{base_sha}}`
+- Pinned reel script_sha256: `{{script_sha256}}`
+- Fix round: {{round_n}}
+
+If you open this file and the exact head is missing or `Status:` is not `OPEN`, **stop**. Do not invent a head.
+
+## Goal
+Independent non-author review of draft PR #{{pr_number}} at the exact head above, against `tasks/{{build_task}}*.md`.
+
+## Reproduce before you read
+Reproduce before you read the author's manifest. From a clean checkout at the exact head, run the pinned reel script and record your own reproducer manifest, and run every suite the build task lists. Only after that, open the author's reel manifest, the author's `## Result`, or any PR / log claims. The order is checked in the evidence ledger (your reproducer line must come before the review verdict line); the "before reading" part is procedural.
+
+## Output
+- One review file `ideas/agent-hub/reviews/AG-SCOUT-<YYYY-MM-DD>-{{task_id}}-PR{{pr_number}}-review.md` whose last line is `VERDICT: PASS | PASS WITH NOTES | FAIL at {{head_sha}}`. Mark blocking notes as blocking and give each note an id.
+- Your reproducer reel manifest, and one `log/` entry naming this task.
+- Never invent values; use UNMEASURED, UNKNOWN, or ESTIMATED.
+
+## Not allowed
+- Editing the PR, pushing to its branch, marking it ready, merges, installs, deletes, spend, posting, deploys, tunnel changes, cloud agents.
+- Touching frozen paths (`contracts/`, `seal.rs`, `bundle.rs`, `hid.rs`, `receipt.v0`).
+- Wording: skill-proof or fair-proof only.
+
+## Done when
+- The review file, reproducer manifest and log entry are pushed, and the verdict line names exactly `{{head_sha}}`. Then stop.
+
+## Result
+(AG-SCOUT fills this in.)
+
+## Review
+(QorVolution fills this in.)
