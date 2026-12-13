@@ -16,7 +16,7 @@ jobs:
     if: github.repository == 'ConWan30/qorhub' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build and test the local Wasm bundle
@@ -31,7 +31,7 @@ jobs:
           cp web/check/{index.html,styles.css,app.js,check-core.js,qorhub-logo.svg} _site/check/
           cp web/check/generated/{qor-verify-wasm.js,conformance-vectors.js} _site/check/generated/
           cp -R web/check/samples/stage01 _site/check/samples/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
@@ -45,4 +45,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
