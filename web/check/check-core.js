@@ -278,6 +278,113 @@
     return Object.assign(failClosed(code, raw), counts);
   }
 
+  var ROLE_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  var PUBKEY_HEX_RE = /^[0-9a-f]{64}$/;
+  var KEY_ID_HEX_RE = /^ed25519:([0-9a-f]{64})$/;
+  var LOG_SCOPE_BOUNDARY = "Scope boundary: checks canonical JSON formatting, sequence continuity, hash links, and Ed25519 signatures against the caller-pinned keys only. Chain validity does not establish that tests ran, that all events were recorded, that no rollback occurred, or who operated any machine.";
+  var SIDECAR_SCOPE_BOUNDARY = "Scope boundary: checks sidecar canonical JSON formatting, privacy invariants, Ed25519 signature against the caller-pinned key, and match against the caller-supplied parent receipt digest only. It does not check the parent receipt itself, does not decide a match winner, does not establish who operated a controller, and an ABSTAIN_UNCERTAIN or PARTIAL outcome is not an operational PASS.";
+
+  function hexToBytes(hex) {
+    if (typeof hex !== "string" || !PUBKEY_HEX_RE.test(hex)) return null;
+    var out = new Uint8Array(32);
+    for (var i = 0; i < 32; i++) {
+      out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  }
+
+  function pubkeyFingerprintHex(pubkeyHex) {
+    var bytes = hexToBytes(pubkeyHex);
+    if (!bytes) return null;
+    return sha256Hex(bytes);
+  }
+
+  function buildPinnedKeysJson(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { ok: false, code: "SCHEMA_ERROR", error: "Add at least one role and 64-hex public key." };
+    }
+    var normalized = [];
+    var fingerprints = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i] || {};
+      var role = typeof row.role === "string" ? row.role : "";
+      var pubkey = typeof row.pubkey === "string" ? row.pubkey : "";
+      if (!ROLE_RE.test(role)) {
+        return { ok: false, code: "SCHEMA_ERROR", error: "Each row needs a valid role (for example RUNNER)." };
+      }
+      var fp = pubkeyFingerprintHex(pubkey);
+      if (!fp) {
+        return { ok: false, code: "BAD_KEY_ID", error: "Public key must be exactly 64 lowercase hex characters." };
+      }
+      normalized.push({ role: role, key_id: "ed25519:" + pubkey });
+      fingerprints.push({ role: role, pubkey: pubkey, fingerprint: fp });
+    }
+    return {
+      ok: true,
+      pinsJson: JSON.stringify(normalized),
+      fingerprints: fingerprints
+    };
+  }
+
+  function parsePinnedKeysJson(pinsText) {
+    if (typeof pinsText !== "string") return { ok: false, rows: [] };
+    var parsed;
+    try {
+      parsed = JSON.parse(pinsText);
+    } catch (e) {
+      return { ok: false, rows: [] };
+    }
+    if (!Array.isArray(parsed) || parsed.length === 0) return { ok: false, rows: [] };
+    var rows = [];
+    for (var i = 0; i < parsed.length; i++) {
+      var item = parsed[i];
+      if (!item || typeof item !== "object" || Array.isArray(item)) return { ok: false, rows: [] };
+      var keys = Object.keys(item);
+      if (keys.length !== 2) return { ok: false, rows: [] };
+      var role = typeof item.role === "string" ? item.role : "";
+      var m = typeof item.key_id === "string" ? KEY_ID_HEX_RE.exec(item.key_id) : null;
+      if (!ROLE_RE.test(role) || !m) return { ok: false, rows: [] };
+      rows.push({ role: role, pubkey: m[1], fingerprint: pubkeyFingerprintHex(m[1]) });
+    }
+    return { ok: true, rows: rows };
+  }
+
+  function formatPlainReport(opts) {
+    var mode = opts && opts.mode === "sidecar" ? "sidecar" : "log";
+    var verdict = (opts && opts.verdict) || { pass: false, code: "UNKNOWN", label: "FAIL CLOSED: UNKNOWN" };
+    var lines = [
+      "QorHub Offline Check (" + (mode === "sidecar" ? "QorTrio Sidecar v1" : "Log Chain v0.6") + ")",
+      "Result: " + String(verdict.label || "")
+    ];
+    if (!verdict.pass && verdict.code) {
+      lines.push("Error code: " + String(verdict.code));
+    }
+    if (mode === "sidecar") {
+      var fp = opts && typeof opts.keyFingerprint === "string" && PUBKEY_HEX_RE.test(opts.keyFingerprint)
+        ? opts.keyFingerprint
+        : "NONE (invalid or missing key)";
+      lines.push("Caller-pinned key SHA-256: " + fp);
+      if (opts && typeof opts.expectedParent === "string" && opts.expectedParent.length > 0) {
+        var parentText = PUBKEY_HEX_RE.test(opts.expectedParent)
+          ? opts.expectedParent
+          : "NONE (invalid or missing digest)";
+        lines.push("Expected parent receipt SHA-256: " + parentText);
+      }
+      lines.push(SIDECAR_SCOPE_BOUNDARY);
+    } else {
+      var list = opts && Array.isArray(opts.fingerprints) ? opts.fingerprints : [];
+      if (list.length === 0) {
+        lines.push("Caller-pinned key SHA-256: NONE (invalid or missing pins)");
+      } else {
+        for (var i = 0; i < list.length; i++) {
+          lines.push("Caller-pinned key SHA-256 (" + list[i].role + "): " + list[i].fingerprint);
+        }
+      }
+      lines.push(LOG_SCOPE_BOUNDARY);
+    }
+    return lines.join("\n");
+  }
+
   root.QorCheck = {
     PINNED_PASS_LABEL: PINNED_PASS_LABEL,
     CONFORMANCE_PASS_LABEL: CONFORMANCE_PASS_LABEL,
@@ -288,6 +395,11 @@
     decodeFileBytes: decodeFileBytes,
     loadVerifier: loadVerifier,
     sha256Hex: sha256Hex,
+    hexToBytes: hexToBytes,
+    pubkeyFingerprintHex: pubkeyFingerprintHex,
+    buildPinnedKeysJson: buildPinnedKeysJson,
+    parsePinnedKeysJson: parsePinnedKeysJson,
+    formatPlainReport: formatPlainReport,
     checkWasmDigest: checkWasmDigest,
     loadVerifierChecked: loadVerifierChecked,
     pinnedVerdict: pinnedVerdict,

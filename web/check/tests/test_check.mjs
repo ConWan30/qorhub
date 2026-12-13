@@ -610,5 +610,289 @@ test("pilot transitions highlight exactly one selection and reset motion on manu
   assert.equal(get("verdict").dataset.pulse, undefined);
 });
 
+function richPageHarness(opts = {}) {
+  const els = {};
+  const copied = [];
+  const mkNode = (tag, id = "") => {
+    let v = "";
+    const node = {
+      tagName: tag,
+      id,
+      value: "",
+      textContent: "",
+      className: "",
+      disabled: true,
+      hidden: false,
+      children: [],
+      parentNode: null,
+      listeners: {},
+      files: [],
+      dataset: {},
+      setAttribute(name, value) { this[name] = value; },
+      appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx !== -1) this.children.splice(idx, 1);
+        child.parentNode = null;
+      },
+      classList: { add() {}, remove() {} },
+      addEventListener(t, f) { this.listeners[t] = f; }
+    };
+    if (id.endsWith("-text")) {
+      Object.defineProperty(node, "value", {
+        get() { return v; },
+        set(x) { v = String(x).replace(/\r\n?/g, "\n"); },
+      });
+    }
+    return node;
+  };
+  const get = (id) => (els[id] ||= mkNode("div", id));
+  get("simple-role-0").value = "RUNNER";
+  get("simple-key-0").value = "";
+  get("copy-report").hidden = true;
+  get("copy-report").disabled = true;
+  const nav = opts.navigator !== undefined
+    ? opts.navigator
+    : { clipboard: { writeText(txt) { copied.push(txt); return Promise.resolve(); } } };
+  const page = sandbox({
+    document: { getElementById: get, createElement: (tag) => mkNode(tag) },
+    navigator: nav,
+    crypto: opts.crypto,
+    FileReader: function () {},
+  });
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "samples/stage01/samples.js"), "utf8"), page);
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), page, { filename: "app.js" });
+  return { els, get, page, copied };
+}
+
+test("12 T-0030 simple key helper: canonical pin JSON, Stage 01 fingerprints, and fail-closed errors", () => {
+  const stage01 = richPageHarness().page.QOR_STAGE01;
+  const prSample = stage01.pr;
+  const matchSample = stage01.match;
+  const prKey = JSON.parse(prSample.pins)[0].key_id.slice(8);
+
+  assert.equal(Q.pubkeyFingerprintHex(prKey), prSample.fp);
+  assert.equal(Q.pubkeyFingerprintHex(matchSample.pub), matchSample.fp);
+  assert.equal(Q.pubkeyFingerprintHex(prKey.toUpperCase()), null);
+  assert.equal(Q.pubkeyFingerprintHex("abcd"), null);
+
+  const built = Q.buildPinnedKeysJson([{ role: "RUNNER", pubkey: prKey }, { role: "REVIEWER", pubkey: matchSample.pub }]);
+  assert.equal(built.ok, true);
+  assert.equal(
+    built.pinsJson,
+    JSON.stringify([
+      { role: "RUNNER", key_id: "ed25519:" + prKey },
+      { role: "REVIEWER", key_id: "ed25519:" + matchSample.pub },
+    ])
+  );
+  assert.equal(built.fingerprints.length, 2);
+  assert.equal(built.fingerprints[0].fingerprint, prSample.fp);
+  assert.equal(built.fingerprints[1].fingerprint, matchSample.fp);
+
+  const parsed = Q.parsePinnedKeysJson(built.pinsJson);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.rows.length, 2);
+  assert.equal(parsed.rows[1].pubkey, matchSample.pub);
+
+  assert.equal(Q.buildPinnedKeysJson([]).code, "SCHEMA_ERROR");
+  assert.equal(Q.buildPinnedKeysJson([{ role: "", pubkey: prKey }]).code, "SCHEMA_ERROR");
+  assert.equal(Q.buildPinnedKeysJson([{ role: "BAD ROLE!", pubkey: prKey }]).code, "SCHEMA_ERROR");
+  assert.equal(Q.buildPinnedKeysJson([{ role: "RUNNER", pubkey: prKey.toUpperCase() }]).code, "BAD_KEY_ID");
+  assert.equal(Q.buildPinnedKeysJson([{ role: "RUNNER", pubkey: "1234" }]).code, "BAD_KEY_ID");
+});
+
+test("13 T-0030 simple key DOM flow: live fingerprint, fail closed without fallback, Add key row, and PASS", () => {
+  const { get, page } = richPageHarness();
+  const prSample = page.QOR_STAGE01.pr;
+  const prPub = JSON.parse(prSample.pins)[0].key_id.slice(8);
+
+  get("log-text").value = prSample.valid;
+  get("log-text").listeners.input();
+
+  // Invalid key fails closed with BAD_KEY_ID (never falls back to embedded key)
+  get("simple-key-0").value = "not-hex";
+  get("simple-key-0").listeners.input();
+  assert.match(get("simple-fp-0").textContent, /Invalid key/);
+  assert.equal(get("pin-text").value, "");
+  get("run").listeners.click();
+  assert.equal(get("verdict").textContent, "FAIL CLOSED: BAD_KEY_ID");
+  assert.equal(get("verdict").className, "verdict fail");
+
+  // Valid key updates live SHA-256 fingerprint, syncs JSON, and passes pinned verification
+  get("simple-key-0").value = prPub;
+  get("simple-key-0").listeners.input();
+  assert.equal(get("simple-fp-0").textContent, "SHA-256 fingerprint: " + prSample.fp);
+  assert.equal(get("pin-text").value, JSON.stringify([{ role: "RUNNER", key_id: "ed25519:" + prPub }]));
+  get("run").listeners.click();
+  assert.equal(get("verdict").textContent, Q.PINNED_PASS_LABEL);
+  assert.equal(get("verdict").className, "verdict pass");
+
+  // Adding an extra row adds a child row element and clears verdict until filled
+  get("add-key").listeners.click();
+  assert.equal(get("simple-rows").children.length, 1);
+  assert.equal(get("verdict").textContent, "No check run yet.");
+  assert.equal(get("copy-report").hidden, true);
+  assert.equal(get("copy-report").disabled, true);
+});
+
+test("14 T-0030 copy plain-text result button: hidden pre-check, honest PASS/FAIL/ABSTAIN reports, zero banned text", () => {
+  const { get, page, copied } = richPageHarness();
+  const prSample = page.QOR_STAGE01.pr;
+  const matchSample = page.QOR_STAGE01.match;
+  const prPub = JSON.parse(prSample.pins)[0].key_id.slice(8);
+  const banned = /\b(proven|proves|anti-cheat|verified skill|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+
+  assert.equal(get("copy-report").hidden, true);
+  assert.equal(get("copy-report").disabled, true);
+
+  // 1. Log PASS report
+  get("log-text").value = prSample.valid;
+  get("log-text").listeners.input();
+  get("simple-key-0").value = prPub;
+  get("simple-key-0").listeners.input();
+  get("run").listeners.click();
+  assert.equal(get("copy-report").hidden, false);
+  assert.equal(get("copy-report").disabled, false);
+  get("copy-report").listeners.click();
+  assert.equal(copied.length, 1);
+  assert.ok(copied[0].includes(Q.PINNED_PASS_LABEL));
+  assert.ok(copied[0].includes(prSample.fp));
+  assert.ok(copied[0].includes("Scope boundary:"));
+  assert.doesNotMatch(copied[0], /\*\*|^>/m);
+  assert.equal(copied[0].match(banned), null);
+
+  // 2. Log FAIL CLOSED report
+  get("log-text").value = prSample.tampered;
+  get("log-text").listeners.input();
+  assert.equal(get("copy-report").hidden, true);
+  get("run").listeners.click();
+  get("copy-report").listeners.click();
+  assert.equal(copied.length, 2);
+  assert.ok(copied[1].includes("FAIL CLOSED: BAD_SIGNATURE"));
+  assert.ok(copied[1].includes("Error code: BAD_SIGNATURE"));
+  assert.ok(copied[1].includes("Scope boundary:"));
+  assert.equal(copied[1].match(banned), null);
+
+  // 3. Sidecar ABSTAIN_UNCERTAIN report + live pubkey fingerprint
+  get("mode").value = "sidecar";
+  get("mode").listeners.change();
+  assert.equal(get("copy-report").hidden, true);
+  get("parent").value = matchSample.parent;
+  get("pubkey").value = matchSample.pub;
+  get("pubkey").listeners.input();
+  assert.equal(get("side-key-fp").textContent, "SHA-256 fingerprint: " + matchSample.fp);
+  get("side-text").value = matchSample.valid;
+  get("side-run").listeners.click();
+  get("copy-report").listeners.click();
+  assert.equal(copied.length, 3);
+  assert.ok(copied[2].includes("QorTrio: ABSTAIN_UNCERTAIN (caller-pinned)"));
+  assert.ok(copied[2].includes(matchSample.fp));
+  assert.ok(copied[2].includes(matchSample.parent));
+  assert.ok(copied[2].includes("Scope boundary:"));
+  assert.doesNotMatch(copied[2], /\*\*|^>/m);
+  assert.equal(copied[2].match(banned), null);
+});
+
+async function testAsync(name, fn) {
+  try { await fn(); passed++; results.push("ok   " + name); }
+  catch (e) { results.push("FAIL " + name + " :: " + e.message); process.exitCode = 1; }
+}
+
+await testAsync("15 T-0030 strict untrimmed fingerprints, SHOULD-1/2 sync, and BLOCK-1/2 async races", async () => {
+  const stage01 = richPageHarness().page.QOR_STAGE01;
+  const prSample = stage01.pr;
+  const matchSample = stage01.match;
+  const prPub = JSON.parse(prSample.pins)[0].key_id.slice(8);
+
+  // BLOCK-3: parsePinnedKeysJson & buildPinnedKeysJson reject leading/trailing whitespace and extra keys
+  assert.equal(Q.buildPinnedKeysJson([{ role: "RUNNER", pubkey: prPub + " " }]).code, "BAD_KEY_ID");
+  assert.equal(Q.buildPinnedKeysJson([{ role: " RUNNER", pubkey: prPub }]).code, "SCHEMA_ERROR");
+  assert.equal(Q.parsePinnedKeysJson(JSON.stringify([{ role: "RUNNER", key_id: " ed25519:" + prPub }])).ok, false);
+  assert.equal(Q.parsePinnedKeysJson(JSON.stringify([{ role: "RUNNER", key_id: "ed25519:" + prPub, extra: 1 }])).ok, false);
+
+  // SHOULD-1: malformed expectedParent cannot inject Markdown into formatPlainReport
+  const injected = Q.formatPlainReport({
+    mode: "sidecar",
+    verdict: { pass: false, code: "PINNED_PARENT_INVALID", label: "FAIL CLOSED: PINNED_PARENT_INVALID" },
+    keyFingerprint: null,
+    expectedParent: "**bold**\n> quote"
+  });
+  assert.ok(injected.includes("Expected parent receipt SHA-256: NONE (invalid or missing digest)"));
+  assert.doesNotMatch(injected, /\*\*|^>/m);
+
+  // BLOCK-3 DOM: sidecar whitespace pubkey fails closed AND does not print valid fingerprint in Copy Report
+  const hSide = richPageHarness();
+  hSide.get("mode").value = "sidecar";
+  hSide.get("mode").listeners.change();
+  hSide.get("parent").value = matchSample.parent;
+  hSide.get("pubkey").value = matchSample.pub + " ";
+  hSide.get("pubkey").listeners.input();
+  assert.match(hSide.get("side-key-fp").textContent, /Invalid key/);
+  hSide.get("side-text").value = matchSample.valid;
+  hSide.get("side-run").listeners.click();
+  assert.equal(hSide.get("verdict").textContent, "FAIL CLOSED: PINNED_PUBKEY_INVALID");
+  hSide.get("copy-report").listeners.click();
+  await Promise.resolve();
+  assert.equal(hSide.copied.length, 1);
+  assert.ok(hSide.copied[0].includes("Caller-pinned key SHA-256: NONE"));
+  assert.ok(!hSide.copied[0].includes(matchSample.fp));
+
+  // SHOULD-2: + Add key clears stale pin-text and switching pin-mode tabs clears verdict
+  const hSync = richPageHarness();
+  hSync.get("log-text").value = prSample.valid;
+  hSync.get("log-text").listeners.input();
+  hSync.get("simple-key-0").value = prPub;
+  hSync.get("simple-key-0").listeners.input();
+  hSync.get("run").listeners.click();
+  assert.equal(hSync.get("verdict").textContent, Q.PINNED_PASS_LABEL);
+  hSync.get("add-key").listeners.click();
+  assert.equal(hSync.get("pin-text").value, "");
+  assert.equal(hSync.get("verdict").textContent, "No check run yet.");
+  hSync.get("pin-mode-json").listeners.click();
+  assert.equal(hSync.get("verdict").textContent, "No check run yet.");
+
+  // BLOCK-1: stale out-of-order crypto.subtle.digest cannot overwrite newer fingerprint
+  const deferreds = [];
+  const hRace = richPageHarness({
+    crypto: {
+      subtle: {
+        digest(_alg, bytes) {
+          return new Promise((resolve, reject) => deferreds.push({ bytes, resolve, reject }));
+        }
+      }
+    }
+  });
+  hRace.get("simple-key-0").value = prPub;
+  hRace.get("simple-key-0").listeners.input();
+  hRace.get("simple-key-0").value = matchSample.pub;
+  hRace.get("simple-key-0").listeners.input();
+  assert.equal(deferreds.length, 2);
+  // Resolve stale Key A out-of-order and wait microtasks -> Key B fingerprint must stay intact
+  deferreds[0].resolve(Buffer.from(prSample.fp, "hex").buffer);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(hRace.get("simple-fp-0").textContent, "SHA-256 fingerprint: " + matchSample.fp);
+  // Reject second digest cleanly -> still keeps synchronous SHA-256 fallback without crashing
+  deferreds[1].reject(new Error("WebCrypto unavailable"));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(hRace.get("simple-fp-0").textContent, "SHA-256 fingerprint: " + matchSample.fp);
+
+  // BLOCK-2: missing clipboard and rejected writeText never falsely claim "Copied"
+  for (const [navObj, expectedStatus] of [
+    [{}, /Clipboard unavailable/],
+    [{ clipboard: { writeText() { return Promise.reject(new Error("denied")); } } }, /Clipboard copy blocked/]
+  ]) {
+    const hClip = richPageHarness({ navigator: navObj });
+    hClip.get("log-text").value = prSample.valid;
+    hClip.get("log-text").listeners.input();
+    hClip.get("simple-key-0").value = prPub;
+    hClip.get("simple-key-0").listeners.input();
+    hClip.get("run").listeners.click();
+    hClip.get("copy-report").listeners.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(hClip.get("copy-status").textContent, expectedStatus);
+    assert.doesNotMatch(hClip.get("copy-status").textContent, /Copied/);
+  }
+});
+
 console.log(results.join("\n"));
 console.log(`check-page tests: ${passed}/${results.length} passed`);

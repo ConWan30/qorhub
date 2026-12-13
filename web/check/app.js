@@ -8,6 +8,15 @@
   /* Exact decoded file text, kept in JS because a textarea's value normalizes CRLF/CR to LF. */
   var rawFile = { log: null, pins: null, side: null };
   var pending = {};
+  var pinSource = "simple";
+  var simpleTouched = false;
+  var extraRows = [];
+  var lastReport = "";
+  var digestSeq = 0;
+
+  function setPressed(el, val) {
+    if (el && typeof el.setAttribute === "function") el.setAttribute("aria-pressed", String(Boolean(val)));
+  }
 
   function show(box, detail, rawEl, v) {
     box.textContent = v.label;
@@ -18,6 +27,28 @@
     if (rawEl) rawEl.textContent = v.raw || "";
   }
 
+  function clearCopyReport() {
+    lastReport = "";
+    var copyBtn = $("copy-report");
+    if (copyBtn) {
+      copyBtn.hidden = true;
+      copyBtn.disabled = true;
+    }
+    var copyStatus = $("copy-status");
+    if (copyStatus) copyStatus.textContent = "";
+  }
+
+  function enableCopyReport(reportText) {
+    lastReport = reportText || "";
+    var copyBtn = $("copy-report");
+    if (copyBtn && lastReport) {
+      copyBtn.hidden = false;
+      copyBtn.disabled = false;
+    }
+    var copyStatus = $("copy-status");
+    if (copyStatus) copyStatus.textContent = "";
+  }
+
   function clearVerdict() {
     var v = $("verdict");
     v.textContent = IDLE_TEXT;
@@ -25,6 +56,167 @@
     delete v.dataset.pulse;
     $("explain").textContent = "";
     $("raw").textContent = "";
+    clearCopyReport();
+  }
+
+  function computeCryptoDigestInto(pubkeyHex, targetEl, prefix) {
+    if (!targetEl) return;
+    var seq = String(++digestSeq);
+    if (targetEl.dataset) targetEl.dataset.fpSeq = seq;
+    var fp = Q.pubkeyFingerprintHex(pubkeyHex);
+    if (!fp) {
+      targetEl.textContent = pubkeyHex ? "Invalid key: expected 64 lowercase hex characters." : "";
+      return;
+    }
+    targetEl.textContent = prefix + fp;
+    var subtle = globalThis.crypto && globalThis.crypto.subtle;
+    var bytes = Q.hexToBytes(pubkeyHex);
+    if (subtle && typeof subtle.digest === "function" && bytes) {
+      Promise.resolve(subtle.digest("SHA-256", bytes))
+        .then(function (buf) {
+          if (targetEl.dataset && targetEl.dataset.fpSeq !== seq) return;
+          var arr = new Uint8Array(buf);
+          var hex = "";
+          for (var i = 0; i < arr.length; i++) hex += ("00" + arr[i].toString(16)).slice(-2);
+          targetEl.textContent = prefix + hex;
+        })
+        .catch(function () {});
+    }
+  }
+
+  function getRowRecords() {
+    var out = [];
+    var r0Role = $("simple-role-0");
+    var r0Key = $("simple-key-0");
+    var r0Fp = $("simple-fp-0");
+    if (r0Role && r0Key) {
+      out.push({ roleEl: r0Role, keyEl: r0Key, fpEl: r0Fp });
+    }
+    for (var i = 0; i < extraRows.length; i++) out.push(extraRows[i]);
+    return out;
+  }
+
+  function readSimpleRows() {
+    var recs = getRowRecords();
+    var out = [];
+    for (var i = 0; i < recs.length; i++) {
+      out.push({ role: recs[i].roleEl.value, pubkey: recs[i].keyEl.value });
+    }
+    return out;
+  }
+
+  function updateRowFingerprintsAndSync() {
+    var recs = getRowRecords();
+    for (var i = 0; i < recs.length; i++) {
+      var rawKey = String(recs[i].keyEl.value || "");
+      computeCryptoDigestInto(rawKey, recs[i].fpEl, "SHA-256 fingerprint: ");
+    }
+    var built = Q.buildPinnedKeysJson(readSimpleRows());
+    var errEl = $("simple-err");
+    if (errEl) errEl.textContent = built.ok ? "" : built.error;
+    var pinText = $("pin-text");
+    if (built.ok) {
+      rawFile.pins = null;
+      if (pinText) pinText.value = built.pinsJson;
+    } else if (simpleTouched) {
+      rawFile.pins = null;
+      if (pinText) pinText.value = "";
+    }
+  }
+
+  function bindRowEvents(rec) {
+    var onRowChange = function () {
+      pinSource = "simple";
+      simpleTouched = true;
+      updateRowFingerprintsAndSync();
+      clearVerdict();
+    };
+    rec.roleEl.addEventListener("input", onRowChange);
+    rec.keyEl.addEventListener("input", onRowChange);
+  }
+
+  function createExtraRow(roleVal, keyVal) {
+    var container = $("simple-rows");
+    if (!container || typeof document.createElement !== "function") return null;
+    var row = document.createElement("div");
+    row.className = "pin-row";
+
+    var lblRole = document.createElement("label");
+    lblRole.textContent = "Role";
+    var roleEl = document.createElement("input");
+    roleEl.type = "text";
+    roleEl.value = roleVal || "";
+    roleEl.spellcheck = false;
+    roleEl.autocomplete = "off";
+    roleEl.placeholder = "REVIEWER";
+    lblRole.appendChild(roleEl);
+
+    var lblKey = document.createElement("label");
+    lblKey.textContent = "Ed25519 public key (64 lowercase hex)";
+    var keyEl = document.createElement("input");
+    keyEl.type = "text";
+    keyEl.value = keyVal || "";
+    keyEl.spellcheck = false;
+    keyEl.autocomplete = "off";
+    keyEl.placeholder = "64 lowercase hex characters";
+    lblKey.appendChild(keyEl);
+
+    var fpEl = document.createElement("p");
+    fpEl.className = "fp-line hint";
+
+    var removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "secondary";
+    removeBtn.textContent = "Remove key";
+
+    row.appendChild(lblRole);
+    row.appendChild(lblKey);
+    row.appendChild(fpEl);
+    row.appendChild(removeBtn);
+    container.appendChild(row);
+
+    var rec = { roleEl: roleEl, keyEl: keyEl, fpEl: fpEl, rowEl: row };
+    extraRows.push(rec);
+    bindRowEvents(rec);
+    removeBtn.addEventListener("click", function () {
+      var idx = extraRows.indexOf(rec);
+      if (idx !== -1) extraRows.splice(idx, 1);
+      if (row.parentNode) row.parentNode.removeChild(row);
+      pinSource = "simple";
+      simpleTouched = true;
+      updateRowFingerprintsAndSync();
+      clearVerdict();
+    });
+    return rec;
+  }
+
+  function syncJsonIntoSimpleForm(text) {
+    var parsed = Q.parsePinnedKeysJson(text);
+    if (!parsed.ok) return;
+    while (extraRows.length > 0) {
+      var extra = extraRows.pop();
+      if (extra.rowEl && extra.rowEl.parentNode) extra.rowEl.parentNode.removeChild(extra.rowEl);
+    }
+    var r0 = parsed.rows[0];
+    if ($("simple-role-0")) $("simple-role-0").value = r0.role;
+    if ($("simple-key-0")) $("simple-key-0").value = r0.pubkey;
+    computeCryptoDigestInto(r0.pubkey, $("simple-fp-0"), "SHA-256 fingerprint: ");
+    for (var i = 1; i < parsed.rows.length; i++) {
+      var created = createExtraRow(parsed.rows[i].role, parsed.rows[i].pubkey);
+      if (created) computeCryptoDigestInto(parsed.rows[i].pubkey, created.fpEl, "SHA-256 fingerprint: ");
+    }
+    if ($("simple-err")) $("simple-err").textContent = "";
+  }
+
+  function setPinMode(mode) {
+    pinSource = mode === "json" ? "json" : "simple";
+    var simpleBox = $("simple-pin-box");
+    var jsonBox = $("json-pin-box");
+    if (simpleBox) simpleBox.hidden = pinSource !== "simple";
+    if (jsonBox) jsonBox.hidden = pinSource !== "json";
+    setPressed($("pin-mode-simple"), pinSource === "simple");
+    setPressed($("pin-mode-json"), pinSource === "json");
+    clearVerdict();
   }
 
   function readInto(file, key, target) {
@@ -40,10 +232,16 @@
       if (d.ok) {
         rawFile[key] = d.text;
         target.value = d.text;
+        if (key === "pins") {
+          pinSource = "json";
+          syncJsonIntoSimpleForm(d.text);
+        }
       } else {
         rawFile[key] = null;
         target.value = "";
-        show($("verdict"), $("explain"), $("raw"), { pass: false, label: "FAIL CLOSED: " + d.code, explanation: Q.explain(d.code) });
+        var failRes = { pass: false, code: d.code, label: "FAIL CLOSED: " + d.code, explanation: Q.explain(d.code) };
+        show($("verdict"), $("explain"), $("raw"), failRes);
+        enableCopyReport(Q.formatPlainReport({ mode: $("mode").value, verdict: failRes, fingerprints: [] }));
       }
     };
     reader.readAsArrayBuffer(file);
@@ -112,6 +310,21 @@
     });
   }
 
+  if ($("pin-mode-simple")) $("pin-mode-simple").addEventListener("click", function () { setPinMode("simple"); });
+  if ($("pin-mode-json")) $("pin-mode-json").addEventListener("click", function () { setPinMode("json"); });
+  if ($("simple-role-0") && $("simple-key-0")) {
+    bindRowEvents({ roleEl: $("simple-role-0"), keyEl: $("simple-key-0"), fpEl: $("simple-fp-0") });
+  }
+  if ($("add-key")) {
+    $("add-key").addEventListener("click", function () {
+      pinSource = "simple";
+      simpleTouched = true;
+      createExtraRow("", "");
+      updateRowFingerprintsAndSync();
+      clearVerdict();
+    });
+  }
+
   $("log-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "log", $("log-text")); });
   $("pin-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "pins", $("pin-text")); });
   $("mode").addEventListener("change", function () {
@@ -127,10 +340,21 @@
   });
   $("side-text").addEventListener("input", function () { onEdit("side"); });
   $("parent").addEventListener("input", clearVerdict);
-  $("pubkey").addEventListener("input", clearVerdict);
+  $("pubkey").addEventListener("input", function () {
+    computeCryptoDigestInto(String($("pubkey").value || ""), $("side-key-fp"), "SHA-256 fingerprint: ");
+    clearVerdict();
+  });
   $("side-run").addEventListener("click", function () {
-    show($("verdict"), $("explain"), $("raw"),
-      Q.sidecarVerdict(verifier, inputText("side", $("side-text")), $("parent").value, $("pubkey").value));
+    var pubVal = $("pubkey").value;
+    var parentVal = $("parent").value;
+    var res = Q.sidecarVerdict(verifier, inputText("side", $("side-text")), parentVal, pubVal);
+    show($("verdict"), $("explain"), $("raw"), res);
+    enableCopyReport(Q.formatPlainReport({
+      mode: "sidecar",
+      verdict: res,
+      keyFingerprint: Q.pubkeyFingerprintHex(String(pubVal || "")),
+      expectedParent: String(parentVal || "")
+    }));
   });
   var drop = $("drop");
   ["dragenter", "dragover"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
@@ -138,12 +362,64 @@
   drop.addEventListener("drop", function (e) { var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) readInto(f, "log", $("log-text")); });
 
   $("log-text").addEventListener("input", function () { onEdit("log"); });
-  $("pin-text").addEventListener("input", function () { onEdit("pins"); });
+  $("pin-text").addEventListener("input", function () {
+    pinSource = "json";
+    onEdit("pins");
+    syncJsonIntoSimpleForm($("pin-text").value);
+  });
 
   $("run").addEventListener("click", function () {
-    show($("verdict"), $("explain"), $("raw"),
-      Q.pinnedVerdict(verifier, inputText("log", $("log-text")), inputText("pins", $("pin-text"))));
+    var logTxt = inputText("log", $("log-text"));
+    var pinsRaw = inputText("pins", $("pin-text"));
+    var simpleRows = readSimpleRows();
+    var allEmptySimple = simpleRows.length > 0 && simpleRows.every(function (r) { return !String(r.pubkey || "").trim(); });
+    var useSimple = pinSource === "simple" && (simpleTouched || !pinsRaw);
+    if (pinSource === "simple" && !simpleTouched && allEmptySimple && pinsRaw) {
+      useSimple = false;
+    }
+
+    var res;
+    var fingerprints = [];
+    if (useSimple && simpleRows.length > 0) {
+      var built = Q.buildPinnedKeysJson(simpleRows);
+      if (!built.ok) {
+        if ($("simple-err")) $("simple-err").textContent = built.error;
+        res = { pass: false, code: built.code, label: "FAIL CLOSED: " + built.code, explanation: built.error, raw: null };
+        show($("verdict"), $("explain"), $("raw"), res);
+        enableCopyReport(Q.formatPlainReport({ mode: "log", verdict: res, fingerprints: [] }));
+        return;
+      }
+      if ($("simple-err")) $("simple-err").textContent = "";
+      fingerprints = built.fingerprints;
+      res = Q.pinnedVerdict(verifier, logTxt, built.pinsJson);
+    } else {
+      res = Q.pinnedVerdict(verifier, logTxt, pinsRaw);
+      var parsedPins = Q.parsePinnedKeysJson(pinsRaw);
+      if (parsedPins.ok) fingerprints = parsedPins.rows;
+    }
+    show($("verdict"), $("explain"), $("raw"), res);
+    enableCopyReport(Q.formatPlainReport({ mode: "log", verdict: res, fingerprints: fingerprints }));
   });
+
+  if ($("copy-report")) {
+    $("copy-report").addEventListener("click", function () {
+      if (!lastReport) return;
+      var statusEl = $("copy-status");
+      var clip = globalThis.navigator && globalThis.navigator.clipboard;
+      if (!clip || typeof clip.writeText !== "function") {
+        if (statusEl) statusEl.textContent = "Clipboard unavailable in this browser context.";
+        return;
+      }
+      Promise.resolve(clip.writeText(lastReport))
+        .then(function () {
+          if (statusEl) statusEl.textContent = "Copied plain-text result.";
+        })
+        .catch(function () {
+          if (statusEl) statusEl.textContent = "Clipboard copy blocked by browser permissions.";
+        });
+    });
+  }
+
   $("self").addEventListener("click", function () {
     var v = Q.conformanceVerdict(verifier, globalThis.QOR_CONFORMANCE_V0);
     show($("self-verdict"), $("self-detail"), null, v);

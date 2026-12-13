@@ -49,9 +49,26 @@
   </section>
   <section id="pin-panel" class="card" aria-labelledby="pin-h">
     <h2 id="pin-h">2. Pinned trusted keys</h2>
-    <p class="hint">A JSON array you obtained separately, for example <code>[{"role":"RUNNER","key_id":"ed25519:&lt;64 lowercase hex&gt;"}]</code>. Keys inside the log are not trusted on their own.</p>
-    <label class="pick small">Load pins file<input id="pin-file" type="file" accept=".json,application/json,text/plain"></label>
-    <textarea id="pin-text" rows="5" spellcheck="false" placeholder='[{"role":"RUNNER","key_id":"ed25519:…"}]'></textarea>
+    <p class="hint">Keys inside the log are not trusted on their own. Enter the role and 64-hex Ed25519 public key obtained out-of-band, or switch to Advanced JSON.</p>
+    <div class="pin-tabs" role="group" aria-label="Pinned key input mode">
+      <button id="pin-mode-simple" type="button" class="secondary" aria-pressed="true">Simple key form</button>
+      <button id="pin-mode-json" type="button" class="secondary" aria-pressed="false">Advanced JSON</button>
+    </div>
+    <div id="simple-pin-box">
+      <div id="simple-rows">
+        <div class="pin-row" data-row="0">
+          <label>Role<input id="simple-role-0" type="text" value="RUNNER" spellcheck="false" autocomplete="off" placeholder="RUNNER"></label>
+          <label>Ed25519 public key (64 lowercase hex)<input id="simple-key-0" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex characters"></label>
+          <p id="simple-fp-0" class="fp-line hint" role="status"></p>
+        </div>
+      </div>
+      <button id="add-key" type="button" class="secondary">+ Add key</button>
+      <p id="simple-err" class="hint bad" role="alert"></p>
+    </div>
+    <div id="json-pin-box" hidden>
+      <label class="pick small">Load pins file<input id="pin-file" type="file" accept=".json,application/json,text/plain"></label>
+      <textarea id="pin-text" rows="5" spellcheck="false" placeholder='[{"role":"RUNNER","key_id":"ed25519:…"}]'></textarea>
+    </div>
     <button id="run" type="button" disabled>Check chain against pinned keys</button>
   </section>
   <section id="side-panel" class="card" hidden>
@@ -64,12 +81,17 @@
     <p class="hint">Use independent values, each 64 lowercase hex characters. This checks the signed correlations against your pins, not the receipt itself.</p>
     <label>Expected parent_receipt_jcs_sha256<input type="text" id="parent" spellcheck="false" autocomplete="off"></label>
     <label>Pinned Ed25519 public key<input type="text" id="pubkey" spellcheck="false" autocomplete="off"></label>
+    <p id="side-key-fp" class="fp-line hint" role="status"></p>
     <button id="side-run" type="button" disabled>Check sidecar</button>
   </section>
   <section class="card wide" aria-labelledby="out-h">
     <h2 id="out-h">Result</h2>
     <div id="verdict" class="verdict idle" role="status" aria-live="polite">No check run yet.</div>
     <p id="explain" class="explain"></p>
+    <div class="copy-bar">
+      <button id="copy-report" type="button" class="secondary" hidden disabled>Copy plain-text result</button>
+      <span id="copy-status" class="hint" role="status" aria-live="polite"></span>
+    </div>
     <details><summary>Kernel output (canonical JSON)</summary><pre id="raw"></pre></details>
   </section>
   <section class="card wide" aria-labelledby="self-h">

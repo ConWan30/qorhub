@@ -21,7 +21,14 @@ textarea { width: 100%; background: #0b1016; color: var(--ink); border: 1px soli
 .pick { color: var(--accent); cursor: pointer; text-decoration: underline; }
 .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pick.small { display: inline-block; margin-bottom: 6px; }
+.pin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.pin-row { padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: #141833; }
+.fp-line { font-size: .82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 4px 0 0; min-height: 1.2em; }
+.hint.bad { color: var(--fail); margin: 6px 0 0; }
+.copy-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
 button, .launch { margin-top: 10px; width: 100%; padding: 12px; font-size: 1rem; font-weight: 600; border-radius: 8px; border: 1px solid transparent; background: var(--pass); color: var(--bg); cursor: pointer; transition: background .2s, color .2s, transform .2s; }
+button.secondary { background: #272c51; color: var(--ink); border-color: var(--line); font-size: .9rem; padding: 8px 12px; margin-top: 4px; }
+button.secondary[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: transparent; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 @media (min-width: 820px) { button { width: auto; } }
 .verdict { margin-top: 10px; padding: 12px; border-radius: 8px; font-weight: 700; overflow-wrap: anywhere; border: 1px solid var(--line); }
