@@ -1,15 +1,20 @@
 name: "QorHub Offline Verify"
-description: "Independently check a qorhub.log.v0.6 chain or qortrio.sidecar.v1 artifact offline using a caller-pinned Ed25519 public key."
+description: "Independently check a qorhub.log.v0.6 chain, qortrio.sidecar.v1 artifact, or qor-receipt/v0 envelope offline using caller-pinned Ed25519 public key(s)."
 inputs:
   mode:
-    description: "Artifact mode: 'log' (qorhub.log.v0.6) or 'sidecar' (qortrio.sidecar.v1)."
+    description: "Artifact mode: 'log' (qorhub.log.v0.6), 'sidecar' (qortrio.sidecar.v1), or 'receipt' (qor-receipt/v0)."
     required: true
   artifact_path:
-    description: "Path to the .jsonl log or .json sidecar file to check."
+    description: "Path to the .jsonl log, .json sidecar, or .json receipt file to check."
     required: true
   pinned_pubkey_hex:
-    description: "Caller-supplied 64-character lowercase hex Ed25519 public key. Fails closed if missing or malformed."
-    required: true
+    description: "Caller-supplied 64-character lowercase hex Ed25519 public key (required for 'log' and 'sidecar'; optional referee pin shortcut for 'receipt' when 'pins' is omitted). Fails closed if missing or malformed."
+    required: false
+    default: ""
+  pins:
+    description: "Caller-supplied JSON string or path to a JSON file containing receipt pins ({\"referee\":\"<64-hex>\",\"players\":[{\"handle\":\"home\",\"pubkey\":\"<64-hex>\"}]}) for 'receipt' mode."
+    required: false
+    default: ""
   expected_receipt_sha256:
     description: "Expected 64-character lowercase hex qor-receipt/v0 JCS SHA-256 digest (required when mode is 'sidecar')."
     required: false
@@ -41,6 +46,7 @@ runs:
         QORHUB_MODE: ${{ inputs.mode }}
         QORHUB_ARTIFACT_PATH: ${{ inputs.artifact_path }}
         QORHUB_PINNED_PUBKEY_HEX: ${{ inputs.pinned_pubkey_hex }}
+        QORHUB_PINS: ${{ inputs.pins }}
         QORHUB_EXPECTED_RECEIPT_SHA256: ${{ inputs.expected_receipt_sha256 }}
         QORHUB_PINNED_ROLE: ${{ inputs.pinned_role }}
       run: |

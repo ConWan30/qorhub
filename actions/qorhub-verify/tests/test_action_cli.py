@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "ideas" / "agent-hub-contract"))
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat  # noqa: E402
+from qorhub_contract import jcs_bytes, sha256_hex  # noqa: E402
 CLI_SCRIPT = REPO_ROOT / "scripts" / "qorhub_check.sh"
 ACTION_DIR = REPO_ROOT / "actions" / "qorhub-verify"
 SAMPLES = REPO_ROOT / "web" / "check" / "samples" / "stage01"
@@ -75,6 +82,7 @@ class TestQorHubActionAndCli(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 check=False,
             )
             summary = summary_path.read_text(encoding="utf-8") if summary_path.exists() else ""
@@ -385,6 +393,300 @@ class TestQorHubActionAndCli(unittest.TestCase):
             self.assertEqual(o2["result"], "FAIL CLOSED")
             self.assertEqual(o2["error_code"], "WASM_BUILD_FAILED")
             assert_no_banned_wording(self, s2, "wasm build failure summary")
+
+    @staticmethod
+    def _build_signed_receipt(
+        home_seed: int = 1,
+        ref_seed: int = 2,
+        match_id: str = "m1",
+    ) -> tuple[str, str, str, str]:
+        home_sk = Ed25519PrivateKey.from_private_bytes(bytes([home_seed]) * 32)
+        ref_sk = Ed25519PrivateKey.from_private_bytes(bytes([ref_seed]) * 32)
+        home_pub = home_sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        ref_pub = ref_sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        home_kid = sha256_hex(bytes.fromhex(home_pub))[:16]
+        ref_kid = sha256_hex(bytes.fromhex(ref_pub))[:16]
+        unsigned = {
+            "agreement": {"mismatches": [], "timelines_agree": None},
+            "challenges": [],
+            "checkpoints": {},
+            "match": {
+                "ended_ms": 2,
+                "game": "demo",
+                "match_id": match_id,
+                "mode": "single",
+                "platform": "pc",
+                "scorebug_profile": "test",
+                "started_ms": 1,
+            },
+            "players": [
+                {"key_kind": "software", "player_id": "p", "pubkey": home_pub, "role": "home"}
+            ],
+            "referee": {"key_id": ref_kid, "key_kind": "local", "pubkey": ref_pub},
+            "result": {
+                "away_score": 0,
+                "final_t_ms": 2,
+                "home_score": 1,
+                "method": "end_menu_read",
+                "quarter": 1,
+                "winner": "home",
+            },
+            "schema": "qor-receipt/v0",
+            "signals": {},
+            "trust_tier": "single-\u0061ttested",
+        }
+        payload = jcs_bytes(unsigned)
+        signed = dict(
+            unsigned,
+            signatures={
+                "players": {"home": {"key_id": home_kid, "sig": home_sk.sign(payload).hex()}},
+                "referee": {"key_id": ref_kid, "sig": ref_sk.sign(payload).hex()},
+            },
+        )
+        receipt_sha = sha256_hex(jcs_bytes(signed))
+        return jcs_bytes(signed).decode("utf-8"), home_pub, ref_pub, receipt_sha
+
+    def test_receipt_mode_valid_inline_file_pubkey_and_env(self) -> None:
+        receipt_str, home_pub, ref_pub, receipt_sha = self._build_signed_receipt()
+        ref_fp = hashlib.sha256(bytes.fromhex(ref_pub)).hexdigest()
+        home_fp = hashlib.sha256(bytes.fromhex(home_pub)).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            receipt_path = tmp_dir / "receipt.json"
+            receipt_path.write_text(receipt_str, encoding="utf-8")
+            pins_path = tmp_dir / "pins.json"
+            pins_obj = {
+                "referee": ref_pub,
+                "players": [{"handle": "home", "pubkey": home_pub}],
+            }
+            pins_path.write_text(json.dumps(pins_obj), encoding="utf-8")
+
+            # 1. Inline --pins JSON
+            p1, s1, o1 = self._run_cli(
+                [
+                    "--mode",
+                    "receipt",
+                    "--artifact",
+                    str(receipt_path),
+                    "--pins",
+                    json.dumps({"referee": ref_pub}),
+                    "--json",
+                ]
+            )
+            self.assertEqual(p1.returncode, 0, p1.stderr + p1.stdout)
+            d1 = json.loads(p1.stdout)
+            self.assertTrue(d1["ok"])
+            self.assertEqual(d1["result"], "PASS")
+            self.assertEqual(d1["verdict"], "PASS")
+            self.assertEqual(d1["error_code"], "")
+            self.assertEqual(d1["schema"], "qor-receipt/v0")
+            self.assertEqual(d1["match_id"], "m1")
+            self.assertEqual(d1["receipt_jcs_sha256"], receipt_sha)
+            self.assertEqual(d1["verified_signers"], ["home", "referee"])
+            self.assertEqual(d1["key_fingerprint_sha256"], ref_fp)
+            self.assertIn(
+                "Receipt envelope signatures only; does not replay match evidence or decide a winner",
+                d1["scope_boundary"],
+            )
+            self.assertEqual(o1["result"], "PASS")
+            self.assertEqual(o1["verdict"], "PASS")
+            self.assertEqual(o1["key_fingerprint_sha256"], ref_fp)
+            self.assertIn("`PASS`", s1)
+            self.assertIn("`m1`", s1)
+            self.assertIn("`home, referee`", s1)
+            self.assertIn(ref_fp, s1)
+            self.assertIn(
+                "Receipt envelope signatures only; does not replay match evidence or decide a winner",
+                s1,
+            )
+            assert_no_banned_wording(self, s1, "receipt valid summary")
+
+            # 2. --pins file path (referee + player)
+            p2, s2, _ = self._run_cli(
+                [
+                    "--mode",
+                    "receipt",
+                    "--artifact",
+                    str(receipt_path),
+                    "--pins",
+                    str(pins_path),
+                    "--json",
+                ]
+            )
+            self.assertEqual(p2.returncode, 0, p2.stderr + p2.stdout)
+            d2 = json.loads(p2.stdout)
+            self.assertTrue(d2["ok"])
+            self.assertEqual(d2["verdict"], "PASS")
+            self.assertIn(home_fp, s2)
+            self.assertIn(ref_fp, s2)
+            assert_no_banned_wording(self, s2, "receipt file pins summary")
+
+            # 3. --pubkey shortcut
+            p3, _, _ = self._run_cli(
+                [
+                    "--mode",
+                    "receipt",
+                    "--artifact",
+                    str(receipt_path),
+                    "--pubkey",
+                    ref_pub,
+                    "--json",
+                ]
+            )
+            self.assertEqual(p3.returncode, 0, p3.stderr + p3.stdout)
+            self.assertEqual(json.loads(p3.stdout)["verdict"], "PASS")
+
+            # 4. Env var invocation matching action.yml contract
+            p4, s4, o4 = self._run_cli(
+                [],
+                extra_env={
+                    "QORHUB_MODE": "receipt",
+                    "QORHUB_ARTIFACT_PATH": str(receipt_path),
+                    "QORHUB_PINS": json.dumps(pins_obj),
+                    "QORHUB_PINNED_PUBKEY_HEX": "",
+                },
+            )
+            self.assertEqual(p4.returncode, 0, p4.stderr + p4.stdout)
+            self.assertEqual(o4["result"], "PASS")
+            self.assertIn(ref_fp, s4)
+
+    def test_receipt_mode_fail_closed_cases(self) -> None:
+        receipt_str, home_pub, ref_pub, _ = self._build_signed_receipt()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            receipt_path = tmp_dir / "receipt.json"
+            receipt_path.write_text(receipt_str, encoding="utf-8")
+
+            tampered_path = tmp_dir / "receipt-tampered.json"
+            tampered_path.write_text(
+                receipt_str.replace('"home_score":1', '"home_score":2', 1),
+                encoding="utf-8",
+            )
+
+            bad_json_path = tmp_dir / "receipt-bad.json"
+            bad_json_path.write_text("{not json", encoding="utf-8")
+
+            # Tampered receipt -> BAD_SIGNATURE
+            p_tamp, s_tamp, o_tamp = self._run_cli(
+                [
+                    "--mode",
+                    "receipt",
+                    "--artifact",
+                    str(tampered_path),
+                    "--pins",
+                    json.dumps({"referee": ref_pub}),
+                    "--json",
+                ]
+            )
+            self.assertEqual(p_tamp.returncode, 1)
+            d_tamp = json.loads(p_tamp.stdout)
+            self.assertFalse(d_tamp["ok"])
+            self.assertEqual(d_tamp["result"], "FAIL CLOSED")
+            self.assertEqual(d_tamp["error_code"], "BAD_SIGNATURE")
+            self.assertEqual(o_tamp["error_code"], "BAD_SIGNATURE")
+            assert_no_banned_wording(self, s_tamp, "receipt tampered summary")
+
+            # Wrong referee / player pin -> INTERFACE_ROLE_KEY_MISMATCH
+            for args in [
+                ["--pins", json.dumps({"referee": WRONG_HEX64})],
+                ["--pubkey", WRONG_HEX64],
+                ["--pins", json.dumps({"players": [{"handle": "home", "pubkey": WRONG_HEX64}]})],
+            ]:
+                p_wrong, _, o_wrong = self._run_cli(
+                    ["--mode", "receipt", "--artifact", str(receipt_path), *args, "--json"]
+                )
+                self.assertEqual(p_wrong.returncode, 1, f"args={args}")
+                self.assertEqual(json.loads(p_wrong.stdout)["error_code"], "INTERFACE_ROLE_KEY_MISMATCH")
+                self.assertEqual(o_wrong["error_code"], "INTERFACE_ROLE_KEY_MISMATCH")
+
+            # Missing trust root -> NO_TRUST_ROOT
+            for args in [
+                [],
+                ["--pins", "{}"],
+                ["--pins", '{"referee":null,"players":[]}'],
+            ]:
+                p_empty, s_empty, o_empty = self._run_cli(
+                    ["--mode", "receipt", "--artifact", str(receipt_path), *args, "--json"]
+                )
+                self.assertEqual(p_empty.returncode, 1, f"args={args}")
+                d_empty = json.loads(p_empty.stdout)
+                self.assertEqual(d_empty["result"], "FAIL CLOSED")
+                self.assertEqual(d_empty["error_code"], "NO_TRUST_ROOT")
+                self.assertEqual(o_empty["error_code"], "NO_TRUST_ROOT")
+                assert_no_banned_wording(self, s_empty, "receipt missing root summary")
+
+            # Malformed pins / inputs
+            malformed_cases = [
+                (["--pins", json.dumps({"referee": ref_pub, "extra": 1})], "SCHEMA_ERROR"),
+                (
+                    [
+                        "--pins",
+                        json.dumps(
+                            {
+                                "players": [
+                                    {"handle": "home", "pubkey": home_pub},
+                                    {"handle": "home", "pubkey": home_pub},
+                                ]
+                            }
+                        ),
+                    ],
+                    "SCHEMA_ERROR",
+                ),
+                (["--pins", json.dumps({"referee": ref_pub}), "--pubkey", ref_pub], "SCHEMA_ERROR"),
+                (["--pins", json.dumps({"referee": ref_pub.upper()})], "PINNED_PUBKEY_INVALID"),
+                (["--pins", json.dumps({"referee": "zz" * 32})], "PINNED_PUBKEY_INVALID"),
+                (["--pubkey", ref_pub.upper()], "PINNED_PUBKEY_INVALID"),
+                (["--pins", "not-json"], "JSON_PARSE_ERROR"),
+            ]
+            for extra_args, expected_code in malformed_cases:
+                p_mal, _, _ = self._run_cli(
+                    ["--mode", "receipt", "--artifact", str(receipt_path), *extra_args, "--json"]
+                )
+                self.assertEqual(p_mal.returncode, 1, f"extra_args={extra_args}")
+                self.assertEqual(
+                    json.loads(p_mal.stdout)["error_code"],
+                    expected_code,
+                    f"extra_args={extra_args}",
+                )
+
+            # Malformed receipt JSON -> JSON_PARSE_ERROR
+            p_bad_json, _, _ = self._run_cli(
+                [
+                    "--mode",
+                    "receipt",
+                    "--artifact",
+                    str(bad_json_path),
+                    "--pins",
+                    json.dumps({"referee": ref_pub}),
+                    "--json",
+                ]
+            )
+            self.assertEqual(p_bad_json.returncode, 1)
+            self.assertEqual(json.loads(p_bad_json.stdout)["error_code"], "JSON_PARSE_ERROR")
+
+    def test_receipt_mode_match_id_sanitized_in_step_summary(self) -> None:
+        injected_match_id = "m1`\n- **Result:** `FAIL CLOSED`\n`injected"
+        receipt_str, _, ref_pub, _ = self._build_signed_receipt(match_id=injected_match_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt_path = Path(tmp) / "receipt-injected.json"
+            receipt_path.write_text(receipt_str, encoding="utf-8")
+            proc, summary, gh_out = self._run_cli(
+                [
+                    "--mode",
+                    "receipt",
+                    "--artifact",
+                    str(receipt_path),
+                    "--pins",
+                    json.dumps({"referee": ref_pub}),
+                    "--json",
+                ]
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            self.assertEqual(gh_out["result"], "PASS")
+            self.assertIn("- **Result:** `PASS`", summary)
+            self.assertNotIn("- **Result:** `FAIL CLOSED`", summary)
+            self.assertIn("m1' - **Result:** 'FAIL CLOSED' 'injected", summary)
+            assert_no_banned_wording(self, summary, "receipt injected match_id summary")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@
   "use strict";
 
   var PINNED_PASS_LABEL = "CRYPTOGRAPHIC CHAIN VALID (caller-pinned; no rollback/high-water check)";
+  var RECEIPT_PASS_LABEL = "Qor Receipt v0: ENVELOPE SIGNATURES VALID (caller-pinned; signatures only)";
   var CONFORMANCE_PASS_LABEL = "CONFORMANCE VECTORS MATCH";
   var EXPECTED_VECTORS = 34;
   var VECTORS_DIGEST_PIN = "3b76c4e1647fde36b02d5bcf00af4435a60707ab243a91ff550051c204fc1110";
@@ -18,7 +19,7 @@
   // binds the raw rustc export ABI of that version (return slot pointer, then ptr/len pairs).
   var REQUIRED_EXPORTS = [
     "memory", "__wbindgen_malloc", "__wbindgen_free",
-    "verify_log_chain_pinned", "verify_sidecar_v1", "run_conformance_vectors", "canonicalize_jcs"
+    "verify_log_chain_pinned", "verify_sidecar_v1", "verify_receipt_v0_pinned", "run_conformance_vectors", "canonicalize_jcs"
   ];
 
   var EXPLAIN = {
@@ -31,7 +32,7 @@
     BAD_KEY_ID: "A pinned key is not ed25519: followed by 64 lowercase hex characters.",
     SEQ_GAP: "Entry sequence numbers skip or repeat.",
     PREV_HASH_MISMATCH: "An entry does not link to the hash of the entry before it.",
-    NO_TRUST_ROOT: "The log does not open with a trust root entry.",
+    NO_TRUST_ROOT: "No trust root was provided (missing trust root entry or pinned key).",
     TRUNCATED_LOG: "The log is empty or its last line is cut off.",
     NON_CANONICAL_LINE: "A line is not in strict canonical JSON form.",
     NON_CANONICAL_BYTES: "The input is not in strict canonical JSON form.",
@@ -40,9 +41,10 @@
     BOM_FORBIDDEN: "A byte order mark is not allowed.",
     DUPLICATE_KEY: "A JSON object repeats a key.",
     FLOAT_FORBIDDEN: "Floating point numbers are not allowed.",
+    INT_OUT_OF_RANGE: "An integer value exceeds the safe JSON integer range.",
     JSON_PARSE_ERROR: "The input is not valid JSON.",
     PARSE_ERROR: "A log line is not valid JSON.",
-    SCHEMA_ERROR: "The input does not have the expected shape (pins must be a JSON array of {role, key_id}).",
+    SCHEMA_ERROR: "The input or pins JSON does not have the expected shape (Log pins: [{role, key_id}]; Receipt pins: {\"referee\", \"players\"}).",
     VECTORS_MISMATCH: "At least one conformance vector did not match its expected result.",
     CONTRACT_SCHEMA_INVALID: "The vector document is empty or not a qorhub.vectors.v0 document.",
     INPUT_NOT_UTF8: "The file is not valid UTF-8 text.",
@@ -130,6 +132,7 @@
     return {
       verifySidecarV1: function (json, parent, key) { return call("verify_sidecar_v1", [json, parent, key]); },
       verifyLogChainPinned: function (log, pins) { return call("verify_log_chain_pinned", [log, pins]); },
+      verifyReceiptV0Pinned: function (receipt, pins) { return call("verify_receipt_v0_pinned", [receipt, pins]); },
       runConformanceVectors: function (doc) { return call("run_conformance_vectors", [doc]); },
       canonicalizeJcs: function (text) { return call("canonicalize_jcs", [text]); }
     };
@@ -253,6 +256,13 @@
     }
     return {
       pass: r.verdict === "PASS", code: null, raw: raw,
+      verdict: r.verdict,
+      summary: {
+        pass: s.pass_count,
+        fail: s.fail_count,
+        abstain: s.abstain_count,
+        notScorable: s.not_scorable_count
+      },
       tone: r.verdict === "PARTIAL" || r.verdict === "ABSTAIN_UNCERTAIN" ? "idle" : null,
       label: "QorTrio: " + r.verdict + " (caller-pinned)",
       explanation: "Signature and parent digest match your pins. Correlations: PASS " + s.pass_count +
@@ -262,6 +272,36 @@
   }
 
   /* Gate: built-in conformance self-test verdict. */
+  function verifyReceiptV0WithKernel(verifier, receiptText, pinsJson) {
+    var bad = checkWellFormed(receiptText) || checkWellFormed(pinsJson);
+    if (bad) return failClosed(bad);
+    var raw = verifier.verifyReceiptV0Pinned(receiptText, pinsJson);
+    var r = parseResult(raw);
+    if (!r) return failClosed("RESULT_SHAPE_INVALID", raw);
+    if (r.ok === false && typeof r.code === "string") return failClosed(r.code, raw);
+    if (r.ok === true && r.verdict === "PASS" && r.trust === "caller-pinned" &&
+        r.scope === "receipt-signatures-only" && r.schema === "qor-receipt/v0" &&
+        typeof r.match_id === "string" && r.match_id.length > 0 &&
+        typeof r.receipt_jcs_sha256 === "string" && /^[0-9a-f]{64}$/.test(r.receipt_jcs_sha256) &&
+        Array.isArray(r.verified_signers) && r.verified_signers.length > 0 &&
+        r.verified_signers.every(function (s) { return typeof s === "string" && s.length > 0; })) {
+      return {
+        pass: true,
+        code: null,
+        verdict: r.verdict,
+        label: RECEIPT_PASS_LABEL,
+        matchId: r.match_id,
+        receiptSha256: r.receipt_jcs_sha256,
+        verifiedSigners: r.verified_signers,
+        explanation: "Envelope signatures match your pinned key(s) for match " + r.match_id +
+          " (signers: " + r.verified_signers.join(", ") + "). Receipt JCS SHA-256: " +
+          r.receipt_jcs_sha256 + ". Receipt envelope signatures only; does not replay match evidence or decide a winner.",
+        raw: raw
+      };
+    }
+    return failClosed("RESULT_SHAPE_INVALID", raw);
+  }
+
   function conformanceVerdict(verifier, doc) {
     var bad = checkWellFormed(doc);
     if (bad) return failClosed(bad);
@@ -283,6 +323,10 @@
   var KEY_ID_HEX_RE = /^ed25519:([0-9a-f]{64})$/;
   var LOG_SCOPE_BOUNDARY = "Scope boundary: checks canonical JSON formatting, sequence continuity, hash links, and Ed25519 signatures against the caller-pinned keys only. Chain validity does not establish that tests ran, that all events were recorded, that no rollback occurred, or who operated any machine.";
   var SIDECAR_SCOPE_BOUNDARY = "Scope boundary: checks sidecar canonical JSON formatting, privacy invariants, Ed25519 signature against the caller-pinned key, and match against the caller-supplied parent receipt digest only. It does not check the parent receipt itself, does not decide a match winner, does not establish who operated a controller, and an ABSTAIN_UNCERTAIN or PARTIAL outcome is not an operational PASS.";
+  var RECEIPT_SCOPE_BOUNDARY = "Scope boundary: Receipt envelope signatures only; does not replay match evidence or decide a winner.";
+  var LOG_CANNOT_TELL = "What this result cannot tell you: Chain validity checks canonical JSON bytes, sequence continuity, hash links, and Ed25519 signatures against your caller-pinned keys only. It is not operational approval: it does not show that tests ran, that all events were recorded, that no rollback occurred, or who operated any machine.";
+  var SIDECAR_CANNOT_TELL = "What this result cannot tell you: Checks sidecar canonical JSON, privacy invariants, Ed25519 signature against your caller-pinned key, and match to the supplied parent receipt digest only. It does not check the parent receipt itself, does not decide a match winner, does not show who operated a controller, and ABSTAIN_UNCERTAIN or PARTIAL is not a PASS.";
+  var RECEIPT_CANNOT_TELL = "What this result cannot tell you: Receipt envelope signatures only; does not replay match evidence or decide a winner. Checking passes Ed25519 envelope signatures and key_id hashes against your caller-pinned referee or player keys only; it does not check checkpoint timelines, challenge outcomes, or who operated a controller.";
 
   function hexToBytes(hex) {
     if (typeof hex !== "string" || !PUBKEY_HEX_RE.test(hex)) return null;
@@ -349,11 +393,109 @@
     return { ok: true, rows: rows };
   }
 
+  function buildReceiptPinsJson(refereeHex, playerRows) {
+    var referee = null;
+    var fingerprints = [];
+    if (refereeHex !== undefined && refereeHex !== null && refereeHex !== "") {
+      if (typeof refereeHex !== "string" || !PUBKEY_HEX_RE.test(refereeHex)) {
+        return { ok: false, code: "PINNED_PUBKEY_INVALID", error: "Referee public key must be exactly 64 lowercase hex characters." };
+      }
+      referee = refereeHex;
+      fingerprints.push({ role: "REFEREE", pubkey: refereeHex, fingerprint: pubkeyFingerprintHex(refereeHex) });
+    }
+    if (playerRows !== undefined && playerRows !== null && !Array.isArray(playerRows)) {
+      return { ok: false, code: "SCHEMA_ERROR", error: "Player rows must be an array of {handle, pubkey}." };
+    }
+    var list = Array.isArray(playerRows) ? playerRows : [];
+    var players = [];
+    var seenHandles = {};
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        return { ok: false, code: "SCHEMA_ERROR", error: "Each player row must specify handle and pubkey." };
+      }
+      var handle = typeof row.handle === "string" ? row.handle : "";
+      if (!handle.trim()) {
+        return { ok: false, code: "SCHEMA_ERROR", error: "Each player row needs a non-empty handle (for example home or away)." };
+      }
+      if (Object.prototype.hasOwnProperty.call(seenHandles, handle)) {
+        return { ok: false, code: "SCHEMA_ERROR", error: "Duplicate player handle: " + handle };
+      }
+      seenHandles[handle] = true;
+      var pubkey = typeof row.pubkey === "string" ? row.pubkey : "";
+      if (!PUBKEY_HEX_RE.test(pubkey)) {
+        return { ok: false, code: "PINNED_PUBKEY_INVALID", error: "Player public key must be exactly 64 lowercase hex characters." };
+      }
+      players.push({ handle: handle, pubkey: pubkey });
+      fingerprints.push({ role: "PLAYER:" + handle, handle: handle, pubkey: pubkey, fingerprint: pubkeyFingerprintHex(pubkey) });
+    }
+    if (referee === null && players.length === 0) {
+      return { ok: false, code: "NO_TRUST_ROOT", error: "Supply a referee public key or at least one player handle and public key." };
+    }
+    return {
+      ok: true,
+      pinsJson: JSON.stringify({ referee: referee, players: players }),
+      fingerprints: fingerprints
+    };
+  }
+
+  function parseReceiptPinsJson(pinsText) {
+    if (typeof pinsText !== "string") return { ok: false, referee: "", players: [], fingerprints: [] };
+    var parsed;
+    try {
+      parsed = JSON.parse(pinsText);
+    } catch (e) {
+      return { ok: false, referee: "", players: [], fingerprints: [] };
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, referee: "", players: [], fingerprints: [] };
+    }
+    var topKeys = Object.keys(parsed);
+    for (var k = 0; k < topKeys.length; k++) {
+      if (topKeys[k] !== "referee" && topKeys[k] !== "players") {
+        return { ok: false, referee: "", players: [], fingerprints: [] };
+      }
+    }
+    var refHex = "";
+    var fingerprints = [];
+    if (parsed.referee !== undefined && parsed.referee !== null) {
+      if (typeof parsed.referee !== "string" || !PUBKEY_HEX_RE.test(parsed.referee)) {
+        return { ok: false, referee: "", players: [], fingerprints: [] };
+      }
+      refHex = parsed.referee;
+      fingerprints.push({ role: "REFEREE", pubkey: refHex, fingerprint: pubkeyFingerprintHex(refHex) });
+    }
+    var players = [];
+    var seen = {};
+    if (parsed.players !== undefined) {
+      if (!Array.isArray(parsed.players)) return { ok: false, referee: "", players: [], fingerprints: [] };
+      for (var i = 0; i < parsed.players.length; i++) {
+        var item = parsed.players[i];
+        if (!item || typeof item !== "object" || Array.isArray(item) || Object.keys(item).length !== 2) {
+          return { ok: false, referee: "", players: [], fingerprints: [] };
+        }
+        var handle = typeof item.handle === "string" ? item.handle : "";
+        var pubkey = typeof item.pubkey === "string" ? item.pubkey : "";
+        if (!handle.trim() || Object.prototype.hasOwnProperty.call(seen, handle) || !PUBKEY_HEX_RE.test(pubkey)) {
+          return { ok: false, referee: "", players: [], fingerprints: [] };
+        }
+        seen[handle] = true;
+        players.push({ handle: handle, pubkey: pubkey });
+        fingerprints.push({ role: "PLAYER:" + handle, handle: handle, pubkey: pubkey, fingerprint: pubkeyFingerprintHex(pubkey) });
+      }
+    }
+    if (!refHex && players.length === 0) {
+      return { ok: false, referee: "", players: [], fingerprints: [] };
+    }
+    return { ok: true, referee: refHex, players: players, fingerprints: fingerprints };
+  }
+
   function formatPlainReport(opts) {
-    var mode = opts && opts.mode === "sidecar" ? "sidecar" : "log";
+    var mode = opts && (opts.mode === "sidecar" || opts.mode === "receipt") ? opts.mode : "log";
     var verdict = (opts && opts.verdict) || { pass: false, code: "UNKNOWN", label: "FAIL CLOSED: UNKNOWN" };
+    var modeName = mode === "sidecar" ? "QorTrio Sidecar v1" : mode === "receipt" ? "Qor Receipt v0" : "Log Chain v0.6";
     var lines = [
-      "QorHub Offline Check (" + (mode === "sidecar" ? "QorTrio Sidecar v1" : "Log Chain v0.6") + ")",
+      "QorHub Offline Check (" + modeName + ")",
       "Result: " + String(verdict.label || "")
     ];
     if (!verdict.pass && verdict.code) {
@@ -371,6 +513,22 @@
         lines.push("Expected parent receipt SHA-256: " + parentText);
       }
       lines.push(SIDECAR_SCOPE_BOUNDARY);
+    } else if (mode === "receipt") {
+      if (verdict.pass && typeof verdict.matchId === "string" && stripControlChars(verdict.matchId)) {
+        lines.push("Match ID: " + stripControlChars(verdict.matchId));
+      }
+      if (verdict.pass && typeof verdict.receiptSha256 === "string" && PUBKEY_HEX_RE.test(verdict.receiptSha256)) {
+        lines.push("Receipt JCS SHA-256: " + verdict.receiptSha256);
+      }
+      var rList = opts && Array.isArray(opts.fingerprints) ? opts.fingerprints : [];
+      if (rList.length === 0) {
+        lines.push("Caller-pinned key SHA-256: NONE (invalid or missing pins)");
+      } else {
+        for (var j = 0; j < rList.length; j++) {
+          lines.push("Caller-pinned key SHA-256 (" + stripControlChars(rList[j].role) + "): " + rList[j].fingerprint);
+        }
+      }
+      lines.push(RECEIPT_SCOPE_BOUNDARY);
     } else {
       var list = opts && Array.isArray(opts.fingerprints) ? opts.fingerprints : [];
       if (list.length === 0) {
@@ -385,8 +543,454 @@
     return lines.join("\n");
   }
 
+  var SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
+  var HTTP_SCHEME_RE = new RegExp("https?:" + "//", "gi");
+
+  function stripControlChars(text) {
+    return String(text).replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
+  }
+
+  function neutralizeUris(text) {
+    return text.replace(HTTP_SCHEME_RE, "[blocked-uri]/").replace(/url\s*\(/gi, "url[");
+  }
+
+  function escapeXmlStrict(text) {
+    return neutralizeUris(stripControlChars(text))
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/=/g, "&#61;");
+  }
+
+  function escapeMarkdownValue(text) {
+    return escapeXmlStrict(text).replace(/`/g, "&#96;");
+  }
+
+  function wrapTextLines(text, maxLen) {
+    var clean = stripControlChars(text);
+    if (!clean) return [""];
+    var words = clean.split(/\s+/);
+    var lines = [];
+    var cur = "";
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (!cur) {
+        while (w.length > maxLen) {
+          lines.push(w.slice(0, maxLen));
+          w = w.slice(maxLen);
+        }
+        cur = w;
+      } else if (cur.length + 1 + w.length <= maxLen) {
+        cur += " " + w;
+      } else {
+        lines.push(cur);
+        while (w.length > maxLen) {
+          lines.push(w.slice(0, maxLen));
+          w = w.slice(maxLen);
+        }
+        cur = w;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function normalizeSummaryCounts(rawSummary) {
+    if (rawSummary === undefined || rawSummary === null) return null;
+    if (typeof rawSummary !== "object" || Array.isArray(rawSummary)) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    var pass = rawSummary.pass !== undefined ? rawSummary.pass : rawSummary.pass_count;
+    var fail = rawSummary.fail !== undefined ? rawSummary.fail : rawSummary.fail_count;
+    var abstain = rawSummary.abstain !== undefined ? rawSummary.abstain : rawSummary.abstain_count;
+    var notScorable = rawSummary.notScorable !== undefined ? rawSummary.notScorable : rawSummary.not_scorable_count;
+    var nums = [pass, fail, abstain, notScorable];
+    for (var i = 0; i < nums.length; i++) {
+      if (!Number.isInteger(nums[i]) || nums[i] < 0) throw new Error("REPORT_SHAPE_INVALID");
+    }
+    return { pass: pass, fail: fail, abstain: abstain, notScorable: notScorable };
+  }
+
+  function normalizeScopeReport(report) {
+    if (!report || typeof report !== "object" || Array.isArray(report)) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    if (report.mode !== "log" && report.mode !== "sidecar" && report.mode !== "receipt") {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    if (typeof report.ok !== "boolean") {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    if (typeof report.verdictLabel !== "string") {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    var verdictLabel = stripControlChars(report.verdictLabel);
+    if (!verdictLabel) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    var errorCode = null;
+    if (report.errorCode !== undefined && report.errorCode !== null) {
+      if (typeof report.errorCode !== "string") throw new Error("REPORT_SHAPE_INVALID");
+      var cleanedErr = stripControlChars(report.errorCode);
+      if (cleanedErr) errorCode = cleanedErr;
+    }
+    if (!Array.isArray(report.trustedFingerprints)) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    var fps = [];
+    for (var i = 0; i < report.trustedFingerprints.length; i++) {
+      var item = report.trustedFingerprints[i];
+      if (typeof item === "string") {
+        fps.push({ role: "SIGNER", fingerprint: PUBKEY_HEX_RE.test(item) ? item : null });
+      } else if (item && typeof item === "object" && !Array.isArray(item)) {
+        var r = typeof item.role === "string" && stripControlChars(item.role) ? stripControlChars(item.role) : "SIGNER";
+        var f = typeof item.fingerprint === "string" && PUBKEY_HEX_RE.test(item.fingerprint) ? item.fingerprint : null;
+        fps.push({ role: r, fingerprint: f });
+      } else {
+        throw new Error("REPORT_SHAPE_INVALID");
+      }
+    }
+    if (typeof report.wasmSha256 !== "string" || !PUBKEY_HEX_RE.test(report.wasmSha256)) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    var entries = null;
+    if (report.entries !== undefined && report.entries !== null) {
+      if (!Number.isInteger(report.entries) || report.entries < 0) throw new Error("REPORT_SHAPE_INVALID");
+      entries = report.entries;
+    }
+    var parentDigest = null;
+    if (report.parentDigest !== undefined && report.parentDigest !== null) {
+      if (typeof report.parentDigest !== "string") throw new Error("REPORT_SHAPE_INVALID");
+      if (report.parentDigest.length > 0) {
+        parentDigest = PUBKEY_HEX_RE.test(report.parentDigest)
+          ? report.parentDigest
+          : "NONE (invalid or missing digest)";
+      }
+    }
+    var receiptSha256 = null;
+    if (report.receiptSha256 !== undefined && report.receiptSha256 !== null) {
+      if (typeof report.receiptSha256 !== "string") throw new Error("REPORT_SHAPE_INVALID");
+      if (report.receiptSha256.length > 0) {
+        receiptSha256 = PUBKEY_HEX_RE.test(report.receiptSha256)
+          ? report.receiptSha256
+          : "NONE (invalid or missing digest)";
+      }
+    }
+    var matchId = null;
+    if (report.matchId !== undefined && report.matchId !== null) {
+      if (typeof report.matchId !== "string") throw new Error("REPORT_SHAPE_INVALID");
+      var cleanedMatch = stripControlChars(report.matchId);
+      if (cleanedMatch) matchId = cleanedMatch;
+    }
+    var verifiedSigners = null;
+    if (report.verifiedSigners !== undefined && report.verifiedSigners !== null) {
+      if (!Array.isArray(report.verifiedSigners)) throw new Error("REPORT_SHAPE_INVALID");
+      verifiedSigners = [];
+      for (var si = 0; si < report.verifiedSigners.length; si++) {
+        if (typeof report.verifiedSigners[si] !== "string") throw new Error("REPORT_SHAPE_INVALID");
+        var cleanedSigner = stripControlChars(report.verifiedSigners[si]);
+        if (cleanedSigner) verifiedSigners.push(cleanedSigner);
+      }
+    }
+    var summary = normalizeSummaryCounts(report.summary !== undefined ? report.summary : report.counts);
+    var baseScope = report.mode === "sidecar"
+      ? SIDECAR_CANNOT_TELL
+      : report.mode === "receipt"
+        ? RECEIPT_CANNOT_TELL
+        : LOG_CANNOT_TELL;
+    var scopeText = baseScope;
+    if (report.scopeNote !== undefined && report.scopeNote !== null) {
+      if (typeof report.scopeNote !== "string") throw new Error("REPORT_SHAPE_INVALID");
+      var customScope = stripControlChars(report.scopeNote);
+      if (customScope && customScope !== baseScope) {
+        scopeText = baseScope + " Additional note: " + customScope;
+      }
+    }
+    var statusTag = "FAIL";
+    var tone = "fail";
+    if (!errorCode) {
+      if (report.mode === "sidecar") {
+        var sideVerdict = typeof report.verdict === "string" ? report.verdict : "";
+        if (!sideVerdict) {
+          if (/\bABSTAIN_UNCERTAIN\b/.test(verdictLabel)) sideVerdict = "ABSTAIN_UNCERTAIN";
+          else if (/\bPARTIAL\b/.test(verdictLabel)) sideVerdict = "PARTIAL";
+          else if (report.ok) sideVerdict = "PASS";
+          else sideVerdict = "FAIL";
+        }
+        if (sideVerdict === "PASS" && report.ok) {
+          statusTag = "PASS";
+          tone = "pass";
+        } else if (sideVerdict === "PARTIAL" || sideVerdict === "ABSTAIN_UNCERTAIN") {
+          statusTag = sideVerdict;
+          tone = "uncertain";
+        } else {
+          statusTag = "FAIL";
+          tone = "fail";
+        }
+      } else if (report.ok) {
+        statusTag = "PASS";
+        tone = "pass";
+      }
+    }
+    return {
+      mode: report.mode,
+      verdictLabel: verdictLabel,
+      ok: report.ok,
+      errorCode: errorCode,
+      statusTag: statusTag,
+      tone: tone,
+      trustedFingerprints: fps,
+      entries: entries,
+      parentDigest: parentDigest,
+      receiptSha256: receiptSha256,
+      matchId: matchId,
+      verifiedSigners: verifiedSigners,
+      summary: summary,
+      wasmSha256: report.wasmSha256,
+      scopeText: scopeText
+    };
+  }
+
+  function buildScopeReport(opts) {
+    if (!opts || typeof opts !== "object") throw new Error("REPORT_SHAPE_INVALID");
+    var mode = opts.mode === "sidecar" ? "sidecar" : opts.mode === "receipt" ? "receipt" : "log";
+    var verdict = opts.verdict;
+    if (!verdict || typeof verdict !== "object") throw new Error("REPORT_SHAPE_INVALID");
+    var fps = [];
+    if (mode === "sidecar") {
+      if (typeof opts.keyFingerprint === "string" && PUBKEY_HEX_RE.test(opts.keyFingerprint)) {
+        fps.push({ role: "SIGNER", fingerprint: opts.keyFingerprint });
+      }
+    } else if (Array.isArray(opts.fingerprints)) {
+      for (var i = 0; i < opts.fingerprints.length; i++) {
+        var row = opts.fingerprints[i] || {};
+        fps.push({
+          role: typeof row.role === "string" ? row.role : "SIGNER",
+          fingerprint: typeof row.fingerprint === "string" && PUBKEY_HEX_RE.test(row.fingerprint) ? row.fingerprint : null
+        });
+      }
+    }
+    var defaultScope = mode === "sidecar"
+      ? SIDECAR_CANNOT_TELL
+      : mode === "receipt"
+        ? RECEIPT_CANNOT_TELL
+        : LOG_CANNOT_TELL;
+    var report = {
+      mode: mode,
+      verdict: typeof verdict.verdict === "string" ? verdict.verdict : null,
+      verdictLabel: String(verdict.label || ""),
+      ok: Boolean(verdict.pass),
+      errorCode: !verdict.pass && verdict.code ? String(verdict.code) : null,
+      trustedFingerprints: fps,
+      entries: mode === "log" && Number.isInteger(verdict.entries) ? verdict.entries : null,
+      parentDigest: mode === "sidecar" && typeof opts.expectedParent === "string" && opts.expectedParent.length > 0
+        ? opts.expectedParent
+        : null,
+      receiptSha256: mode === "receipt" && typeof verdict.receiptSha256 === "string" ? verdict.receiptSha256 : null,
+      matchId: mode === "receipt" && typeof verdict.matchId === "string" ? verdict.matchId : null,
+      verifiedSigners: mode === "receipt" && Array.isArray(verdict.verifiedSigners) ? verdict.verifiedSigners : null,
+      summary: mode === "sidecar" && verdict.summary ? verdict.summary : null,
+      wasmSha256: opts.wasmSha256,
+      scopeNote: typeof opts.scopeNote === "string" ? opts.scopeNote : defaultScope
+    };
+    normalizeScopeReport(report);
+    return report;
+  }
+
+  function formatScopeCardMarkdown(report) {
+    var r = normalizeScopeReport(report);
+    var modeTitle = r.mode === "sidecar"
+      ? "QorTrio Sidecar v1"
+      : r.mode === "receipt"
+        ? "Qor Receipt v0"
+        : "Log Chain v0.6";
+    var lines = [
+      "### QorHub Offline Check - Scope-Labelled Card (`" + modeTitle + "`)",
+      "",
+      "- **Verdict:** `" + escapeMarkdownValue(r.verdictLabel) + "`",
+      "- **Status:** `" + escapeMarkdownValue(r.statusTag) + "`"
+    ];
+    if (r.errorCode) {
+      lines.push("- **Error code:** `" + escapeMarkdownValue(r.errorCode) + "`");
+    }
+    if (r.mode === "sidecar") {
+      if (r.summary) {
+        lines.push("- **Correlations:** `PASS " + r.summary.pass + " · FAIL " + r.summary.fail +
+          " · ABSTAIN_UNCERTAIN " + r.summary.abstain + " · NOT_SCORABLE " + r.summary.notScorable + "`");
+      }
+      if (r.trustedFingerprints.length === 0 || !r.trustedFingerprints[0].fingerprint) {
+        lines.push("- **Caller-pinned key SHA-256:** `NONE (invalid or missing key)`");
+      } else {
+        lines.push("- **Caller-pinned key SHA-256:** `" + r.trustedFingerprints[0].fingerprint + "`");
+      }
+      if (r.parentDigest) {
+        lines.push("- **Expected parent receipt SHA-256:** `" + escapeMarkdownValue(r.parentDigest) + "`");
+      }
+    } else if (r.mode === "receipt") {
+      if (r.matchId) {
+        lines.push("- **Match ID:** `" + escapeMarkdownValue(r.matchId) + "`");
+      }
+      if (r.receiptSha256) {
+        lines.push("- **Receipt JCS SHA-256:** `" + escapeMarkdownValue(r.receiptSha256) + "`");
+      }
+      if (r.verifiedSigners && r.verifiedSigners.length > 0) {
+        lines.push("- **Envelope signers:** `" + escapeMarkdownValue(r.verifiedSigners.join(", ")) + "`");
+      }
+      if (r.trustedFingerprints.length === 0) {
+        lines.push("- **Caller-pinned key SHA-256:** `NONE (invalid or missing pins)`");
+      } else {
+        for (var j = 0; j < r.trustedFingerprints.length; j++) {
+          var rItem = r.trustedFingerprints[j];
+          var rFpText = rItem.fingerprint || "NONE (invalid or missing key)";
+          lines.push("- **Caller-pinned key SHA-256 (`" + escapeMarkdownValue(rItem.role) + "`):** `" + rFpText + "`");
+        }
+      }
+    } else {
+      if (r.entries !== null) {
+        lines.push("- **Entries checked:** `" + r.entries + "`");
+      }
+      if (r.trustedFingerprints.length === 0) {
+        lines.push("- **Caller-pinned key SHA-256:** `NONE (invalid or missing pins)`");
+      } else {
+        for (var i = 0; i < r.trustedFingerprints.length; i++) {
+          var item = r.trustedFingerprints[i];
+          var fpText = item.fingerprint || "NONE (invalid or missing key)";
+          lines.push("- **Caller-pinned key SHA-256 (`" + escapeMarkdownValue(item.role) + "`):** `" + fpText + "`");
+        }
+      }
+    }
+    lines.push("- **Kernel (`qor-verify-wasm`) SHA-256:** `" + r.wasmSha256 + "`");
+    lines.push("");
+    lines.push("**What this result cannot tell you:** " + escapeMarkdownValue(r.scopeText.replace(/^What this result cannot tell you:\s*/, "")));
+    return lines.join("\n");
+  }
+
+  function renderScopeCardSvg(report) {
+    var r = normalizeScopeReport(report);
+    var modeTitle = r.mode === "sidecar"
+      ? "QorTrio Sidecar (v1)"
+      : r.mode === "receipt"
+        ? "Qor Receipt (v0)"
+        : "Log Chain (v0.6)";
+    var palette = r.tone === "pass"
+      ? { stroke: "#57f2ca", fill: "#13343b", ink: "#57f2ca" }
+      : r.tone === "uncertain"
+        ? { stroke: "#b4a9ff", fill: "#25234a", ink: "#b4a9ff" }
+        : { stroke: "#ff8292", fill: "#381d31", ink: "#ff8292" };
+
+    var verdictLines = wrapTextLines(r.verdictLabel, 72);
+    var errorLines = r.errorCode ? wrapTextLines("Error code: " + r.errorCode, 84) : [];
+    var detailLines = [];
+    if (r.mode === "sidecar") {
+      if (r.summary) {
+        detailLines.push("Correlations: PASS " + r.summary.pass + " · FAIL " + r.summary.fail +
+          " · ABSTAIN_UNCERTAIN " + r.summary.abstain + " · NOT_SCORABLE " + r.summary.notScorable);
+      }
+      if (r.trustedFingerprints.length === 0 || !r.trustedFingerprints[0].fingerprint) {
+        detailLines.push("Caller-pinned key SHA-256: NONE (invalid or missing key)");
+      } else {
+        detailLines = detailLines.concat(wrapTextLines("Caller-pinned key SHA-256: " + r.trustedFingerprints[0].fingerprint, 84));
+      }
+      if (r.parentDigest) {
+        detailLines = detailLines.concat(wrapTextLines("Expected parent receipt SHA-256: " + r.parentDigest, 84));
+      }
+    } else if (r.mode === "receipt") {
+      if (r.matchId) {
+        detailLines = detailLines.concat(wrapTextLines("Match ID: " + r.matchId, 84));
+      }
+      if (r.receiptSha256) {
+        detailLines = detailLines.concat(wrapTextLines("Receipt JCS SHA-256: " + r.receiptSha256, 84));
+      }
+      if (r.verifiedSigners && r.verifiedSigners.length > 0) {
+        detailLines = detailLines.concat(wrapTextLines("Envelope signers: " + r.verifiedSigners.join(", "), 84));
+      }
+      if (r.trustedFingerprints.length === 0) {
+        detailLines.push("Caller-pinned key SHA-256: NONE (invalid or missing pins)");
+      } else {
+        for (var j = 0; j < r.trustedFingerprints.length; j++) {
+          var rItem = r.trustedFingerprints[j];
+          var rFpText = rItem.fingerprint || "NONE (invalid or missing key)";
+          detailLines = detailLines.concat(wrapTextLines("Caller-pinned key SHA-256 (" + rItem.role + "): " + rFpText, 84));
+        }
+      }
+    } else {
+      if (r.entries !== null) {
+        detailLines.push("Entries checked: " + r.entries);
+      }
+      if (r.trustedFingerprints.length === 0) {
+        detailLines.push("Caller-pinned key SHA-256: NONE (invalid or missing pins)");
+      } else {
+        for (var i = 0; i < r.trustedFingerprints.length; i++) {
+          var item = r.trustedFingerprints[i];
+          var fpText = item.fingerprint || "NONE (invalid or missing key)";
+          detailLines = detailLines.concat(wrapTextLines("Caller-pinned key SHA-256 (" + item.role + "): " + fpText, 84));
+        }
+      }
+    }
+    detailLines = detailLines.concat(wrapTextLines("Kernel qor-verify-wasm SHA-256: " + r.wasmSha256, 84));
+
+    var scopeBody = r.scopeText.replace(/^What this result cannot tell you:\s*/, "");
+    var scopeLines = wrapTextLines(scopeBody, 90);
+
+    var verdictBoxY = 82;
+    var verdictBoxH = 50 + verdictLines.length * 22 + (errorLines.length > 0 ? 4 + errorLines.length * 18 : 0);
+    var detailStartY = verdictBoxY + verdictBoxH + 26;
+    var detailH = detailLines.length * 20;
+    var scopeBoxY = detailStartY + detailH + 14;
+    var scopeBoxH = 44 + scopeLines.length * 18;
+    var totalH = scopeBoxY + scopeBoxH + 46;
+
+    var out = [];
+    out.push('<svg xmlns="' + SVG_NS + '" viewBox="0 0 840 ' + totalH + '" width="840" height="' + totalH + '" role="img" aria-label="QorHub offline check scope-labelled card: ' + escapeXmlStrict(r.statusTag) + '">');
+    out.push("  <title>QorHub Offline Check Card - " + escapeXmlStrict(modeTitle) + " - " + escapeXmlStrict(r.statusTag) + "</title>");
+    out.push('  <rect width="840" height="' + totalH + '" rx="16" fill="#10132b"/>');
+    out.push('  <rect x="16" y="16" width="808" height="' + (totalH - 32) + '" rx="12" fill="#191e3b" stroke="#41476c" stroke-width="1.5"/>');
+    out.push('  <text x="36" y="46" fill="#b4a9ff" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700">QorHub /check · Scope-Labelled Card</text>');
+    out.push('  <text x="36" y="66" fill="#c6c8e3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13">' + escapeXmlStrict(modeTitle) + "</text>");
+    out.push('  <rect x="612" y="30" width="192" height="28" rx="14" fill="#272c51" stroke="#41476c" stroke-width="1"/>');
+    out.push('  <text x="708" y="48" text-anchor="middle" fill="#c6c8e3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">OFFLINE · CALLER-PINNED</text>');
+
+    out.push('  <rect x="36" y="' + verdictBoxY + '" width="768" height="' + verdictBoxH + '" rx="10" fill="' + palette.fill + '" stroke="' + palette.stroke + '" stroke-width="1.5"/>');
+    out.push('  <rect x="50" y="' + (verdictBoxY + 12) + '" width="166" height="22" rx="11" fill="#10132b" stroke="' + palette.stroke + '" stroke-width="1"/>');
+    out.push('  <text x="133" y="' + (verdictBoxY + 27) + '" text-anchor="middle" fill="' + palette.ink + '" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">' + escapeXmlStrict(r.statusTag) + "</text>");
+
+    var vy = verdictBoxY + 56;
+    for (var vi = 0; vi < verdictLines.length; vi++) {
+      out.push('  <text x="50" y="' + vy + '" fill="' + palette.ink + '" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700">' + escapeXmlStrict(verdictLines[vi]) + "</text>");
+      vy += 22;
+    }
+    if (errorLines.length > 0) {
+      vy += 4;
+      for (var ei = 0; ei < errorLines.length; ei++) {
+        out.push('  <text x="50" y="' + vy + '" fill="#ff8292" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">' + escapeXmlStrict(errorLines[ei]) + "</text>");
+        vy += 18;
+      }
+    }
+
+    var dy = detailStartY;
+    for (var di = 0; di < detailLines.length; di++) {
+      out.push('  <text x="36" y="' + dy + '" fill="#f6f5ff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">' + escapeXmlStrict(detailLines[di]) + "</text>");
+      dy += 20;
+    }
+
+    out.push('  <rect x="36" y="' + scopeBoxY + '" width="768" height="' + scopeBoxH + '" rx="10" fill="#141833" stroke="#41476c" stroke-width="1"/>');
+    out.push('  <text x="50" y="' + (scopeBoxY + 24) + '" fill="#f6f5ff" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="700">What this result cannot tell you</text>');
+    var sy = scopeBoxY + 46;
+    for (var si = 0; si < scopeLines.length; si++) {
+      out.push('  <text x="50" y="' + sy + '" fill="#c6c8e3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12">' + escapeXmlStrict(scopeLines[si]) + "</text>");
+      sy += 18;
+    }
+
+    out.push('  <text x="36" y="' + (totalH - 26) + '" fill="#c6c8e3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">Generated offline in browser (no uploads or analytics) · Apache-2.0 · web/check/</text>');
+    out.push("</svg>");
+    return out.join("\n");
+  }
+
   root.QorCheck = {
     PINNED_PASS_LABEL: PINNED_PASS_LABEL,
+    RECEIPT_PASS_LABEL: RECEIPT_PASS_LABEL,
     CONFORMANCE_PASS_LABEL: CONFORMANCE_PASS_LABEL,
     EXPECTED_VECTORS: EXPECTED_VECTORS,
     VECTORS_DIGEST_PIN: VECTORS_DIGEST_PIN,
@@ -399,11 +1003,17 @@
     pubkeyFingerprintHex: pubkeyFingerprintHex,
     buildPinnedKeysJson: buildPinnedKeysJson,
     parsePinnedKeysJson: parsePinnedKeysJson,
+    buildReceiptPinsJson: buildReceiptPinsJson,
+    parseReceiptPinsJson: parseReceiptPinsJson,
     formatPlainReport: formatPlainReport,
+    buildScopeReport: buildScopeReport,
+    formatScopeCardMarkdown: formatScopeCardMarkdown,
+    renderScopeCardSvg: renderScopeCardSvg,
     checkWasmDigest: checkWasmDigest,
     loadVerifierChecked: loadVerifierChecked,
     pinnedVerdict: pinnedVerdict,
     sidecarVerdict: sidecarVerdict,
+    verifyReceiptV0WithKernel: verifyReceiptV0WithKernel,
     conformanceVerdict: conformanceVerdict
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

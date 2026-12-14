@@ -42,6 +42,17 @@ cargo build --locked --profile release-ffi -p qor_core
 
 The initial build needs locally available dependencies or access to the package registry. The verifier itself needs no network. To regenerate the illustration, run `python3 docs/demo/render_demo.py` with Pillow 13, DejaVu Sans and FFmpeg installed; without FFmpeg the script produces just the GIF.
 
+### Stage 02 offline issue & CI check
+
+Attach caller-pinned `qorhub.log.v0.6` work logs or Track B `qortrio.sidecar.v1` records to external repositories or league match archives without a backend, account, or workflow secrets:
+
+- [scripts/qorhub_issue.py](scripts/qorhub_issue.py): offline Ed25519 keygen and locked `qorhub.log.v0.6` issuer (`trust_root` and `hop` entries).
+- [scripts/qorhub_issue_sidecar.py](scripts/qorhub_issue_sidecar.py): offline Track B `qortrio.sidecar.v1` signer bound to a read-only `qor-receipt/v0` JCS SHA-256 digest.
+- [scripts/qorhub_check.sh](scripts/qorhub_check.sh): portable local CLI check running the compiled `qor-verify-wasm` kernel in `log` or `sidecar` mode against a caller-pinned public key.
+- [actions/qorhub-verify/README.md](actions/qorhub-verify/README.md): offline GitHub Action (`pull_request`, read-only permissions) matching `scripts/qorhub_check.sh`.
+- [docs/pilot/stage02/QUICKSTART.md](docs/pilot/stage02/QUICKSTART.md): 3-minute setup guide for external repositories.
+- [docs/pilot/stage02/LEAGUE-QUICKSTART.md](docs/pilot/stage02/LEAGUE-QUICKSTART.md): 3-minute Track B setup guide for non-gambling, non-wager competitive leagues.
+
 ## From records to results
 
 ![MCP and A2A transcripts become logs. The Rust core supplies strict canonical JSON and Ed25519 checks to bindings with distinct scopes.](docs/assets/qorhub-architecture.svg)
@@ -58,7 +69,7 @@ The initial build needs locally available dependencies or access to the package 
 
 ## Repository guide
 
-- Visibility: prepared for public release; publication requires owner approval.
+- Repositories: [ConWan30/qorhub](https://github.com/ConWan30/qorhub) (public Apache-2.0 release; GitHub Pages at [conwan30.github.io/qorhub/](https://conwan30.github.io/qorhub/) and [/check/](https://conwan30.github.io/qorhub/check/)); `ConWan30/qorhub-private` (active engineering and agent-loop repository).
 - Commit identity: `ConWan30 <218774523+ConWan30@users.noreply.github.com>` only
 
 <details>
@@ -157,7 +168,7 @@ Exports the committed `HEAD` with `git archive` into a fresh temporary directory
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) before opening a Draft PR, and copy [tasks/TASK-TEMPLATE.md](tasks/TASK-TEMPLATE.md) for each unit of work.
+Active engineering tasks and builder Draft PRs run in `ConWan30/qorhub-private` under `AGENTS.md` and `tasks/TASK-TEMPLATE.md`. Issues, bug reports, and Apache-2.0 contributions on the public release target [ConWan30/qorhub](https://github.com/ConWan30/qorhub).
 
 ## License
 

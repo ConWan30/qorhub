@@ -4,7 +4,7 @@ use qor_verify_core::jcs::{canonicalize, parse_strict, sha256_hex, Value};
 use qor_verify_core::sidecar::SIDECAR_SIGNING_DOMAIN;
 use qor_verify_wasm::{
     canonicalize_jcs, run_conformance_vectors, verify_log_chain, verify_log_chain_pinned,
-    verify_sidecar_v1,
+    verify_receipt_v0_pinned, verify_sidecar_v1,
 };
 
 fn parse_out(text: &str) -> Value {
@@ -325,4 +325,150 @@ fn verify_sidecar_v1_wasm_happy_and_negative() {
         get(&bad_bio, "error_code").as_str(),
         Some("RAW_BIOMETRIC_FORBIDDEN")
     );
+}
+
+fn signed_receipt_v0(home_seed: u8, ref_seed: u8, match_id: &str) -> (String, String, String) {
+    let home_sk = signing_key(home_seed);
+    let ref_sk = signing_key(ref_seed);
+    let home_pub = hex(&home_sk.verifying_key().to_bytes());
+    let ref_pub = hex(&ref_sk.verifying_key().to_bytes());
+    let home_kid = sha256_hex(&home_sk.verifying_key().to_bytes())[..16].to_owned();
+    let ref_kid = sha256_hex(&ref_sk.verifying_key().to_bytes())[..16].to_owned();
+
+    let unsigned = format!(
+        "{{\"agreement\":{{\"mismatches\":[],\"timelines_agree\":null}},\"challenges\":[],\"checkpoints\":{{}},\"match\":{{\"ended_ms\":2,\"game\":\"demo\",\"match_id\":\"{match_id}\",\"mode\":\"single\",\"platform\":\"pc\",\"scorebug_profile\":\"test\",\"started_ms\":1}},\"players\":[{{\"key_kind\":\"software\",\"player_id\":\"p\",\"pubkey\":\"{home_pub}\",\"role\":\"home\"}}],\"referee\":{{\"key_id\":\"{ref_kid}\",\"key_kind\":\"local\",\"pubkey\":\"{ref_pub}\"}},\"result\":{{\"away_score\":0,\"final_t_ms\":2,\"home_score\":1,\"method\":\"end_menu_read\",\"quarter\":1,\"winner\":\"home\"}},\"schema\":\"qor-receipt/v0\",\"signals\":{{}},\"trust_tier\":\"single-\\u0061ttested\"}}"
+    );
+    let payload = canonicalize(&parse_strict(unsigned.as_bytes()).unwrap());
+    let home_sig = hex(&home_sk.sign(&payload).to_bytes());
+    let ref_sig = hex(&ref_sk.sign(&payload).to_bytes());
+    let mut signed = unsigned;
+    signed.pop();
+    signed.push_str(&format!(
+        ",\"signatures\":{{\"players\":{{\"home\":{{\"key_id\":\"{home_kid}\",\"sig\":\"{home_sig}\"}}}},\"referee\":{{\"key_id\":\"{ref_kid}\",\"sig\":\"{ref_sig}\"}}}}}}"
+    ));
+    (signed, home_pub, ref_pub)
+}
+
+#[test]
+fn verify_receipt_v0_pinned_wasm_happy_and_negative() {
+    let (receipt, home_pub, ref_pub) = signed_receipt_v0(1, 2, "m1");
+    let ref_pins = format!("{{\"referee\":\"{ref_pub}\"}}");
+    let raw_ok = verify_receipt_v0_pinned(&receipt, &ref_pins);
+    let ok_out = parse_out(&raw_ok);
+    assert_eq!(get(&ok_out, "ok"), &Value::Bool(true));
+    assert_eq!(get(&ok_out, "verdict").as_str(), Some("PASS"));
+    assert_eq!(get(&ok_out, "schema").as_str(), Some("qor-receipt/v0"));
+    assert_eq!(get(&ok_out, "match_id").as_str(), Some("m1"));
+    assert_eq!(
+        get(&ok_out, "scope").as_str(),
+        Some("receipt-signatures-only")
+    );
+    assert_eq!(get(&ok_out, "trust").as_str(), Some("caller-pinned"));
+    assert_eq!(
+        get(&ok_out, "receipt_jcs_sha256").as_str(),
+        Some("75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad")
+    );
+    let signers = get(&ok_out, "verified_signers").as_array().unwrap();
+    assert_eq!(
+        signers,
+        &[
+            Value::String(String::from("home")),
+            Value::String(String::from("referee"))
+        ]
+    );
+    assert_eq!(raw_ok.as_bytes(), canonicalize(&ok_out));
+
+    // Player-only pin and combined pin also pass.
+    let player_only = format!(
+        "{{\"players\":[{{\"handle\":\"home\",\"pubkey\":\"{home_pub}\"}}],\"referee\":null}}"
+    );
+    assert_eq!(
+        get(&parse_out(&verify_receipt_v0_pinned(&receipt, &player_only)), "verdict").as_str(),
+        Some("PASS")
+    );
+    let both_pins = format!(
+        "{{\"players\":[{{\"handle\":\"home\",\"pubkey\":\"{home_pub}\"}}],\"referee\":\"{ref_pub}\"}}"
+    );
+    assert_eq!(
+        get(&parse_out(&verify_receipt_v0_pinned(&receipt, &both_pins)), "verdict").as_str(),
+        Some("PASS")
+    );
+
+    // Tampered receipt -> BAD_SIGNATURE
+    let tampered = receipt.replace("\"home_score\":1", "\"home_score\":2");
+    let bad_sig = parse_out(&verify_receipt_v0_pinned(&tampered, &ref_pins));
+    assert_eq!(get(&bad_sig, "ok"), &Value::Bool(false));
+    assert_eq!(get(&bad_sig, "code").as_str(), Some("BAD_SIGNATURE"));
+
+    // Wrong pin (referee or player) -> INTERFACE_ROLE_KEY_MISMATCH
+    let wrong_pub = hex(&signing_key(99).verifying_key().to_bytes());
+    for wrong_pins in [
+        format!("{{\"referee\":\"{wrong_pub}\"}}"),
+        format!("{{\"players\":[{{\"handle\":\"home\",\"pubkey\":\"{wrong_pub}\"}}]}}"),
+        format!("{{\"players\":[{{\"handle\":\"away\",\"pubkey\":\"{home_pub}\"}}]}}"),
+    ] {
+        let out = parse_out(&verify_receipt_v0_pinned(&receipt, &wrong_pins));
+        assert_eq!(get(&out, "ok"), &Value::Bool(false), "{wrong_pins}");
+        assert_eq!(
+            get(&out, "code").as_str(),
+            Some("INTERFACE_ROLE_KEY_MISMATCH"),
+            "{wrong_pins}"
+        );
+    }
+
+    // Empty / missing trust roots -> NO_TRUST_ROOT
+    for empty_pins in [
+        "{}",
+        "{\"referee\":null}",
+        "{\"players\":[]}",
+        "{\"players\":[],\"referee\":null}",
+    ] {
+        let out = parse_out(&verify_receipt_v0_pinned(&receipt, empty_pins));
+        assert_eq!(get(&out, "ok"), &Value::Bool(false), "{empty_pins}");
+        assert_eq!(
+            get(&out, "code").as_str(),
+            Some("NO_TRUST_ROOT"),
+            "{empty_pins}"
+        );
+    }
+
+    // Extra keys, bad types, duplicate player handles -> SCHEMA_ERROR
+    for bad_schema_pins in [
+        "[]".to_owned(),
+        format!("{{\"extra\":1,\"referee\":\"{ref_pub}\"}}"),
+        "{\"referee\":123}".to_owned(),
+        "{\"players\":null}".to_owned(),
+        format!("{{\"players\":[{{\"extra\":1,\"handle\":\"home\",\"pubkey\":\"{home_pub}\"}}]}}"),
+        format!("{{\"players\":[{{\"handle\":\"\",\"pubkey\":\"{home_pub}\"}}]}}"),
+        format!("{{\"players\":[{{\"handle\":\"home\",\"pubkey\":\"{home_pub}\"}},{{\"handle\":\"home\",\"pubkey\":\"{home_pub}\"}}]}}"),
+    ] {
+        let out = parse_out(&verify_receipt_v0_pinned(&receipt, &bad_schema_pins));
+        assert_eq!(get(&out, "ok"), &Value::Bool(false), "{bad_schema_pins}");
+        assert_eq!(
+            get(&out, "code").as_str(),
+            Some("SCHEMA_ERROR"),
+            "{bad_schema_pins}"
+        );
+    }
+
+    // Malformed hex pubkey -> PINNED_PUBKEY_INVALID
+    for bad_hex in [
+        ref_pub.to_uppercase(),
+        ref_pub[..62].to_owned(),
+        format!("{}zz", &ref_pub[..62]),
+        format!("ed25519:{ref_pub}"),
+    ] {
+        for pins in [
+            format!("{{\"referee\":\"{bad_hex}\"}}"),
+            format!("{{\"players\":[{{\"handle\":\"home\",\"pubkey\":\"{bad_hex}\"}}]}}"),
+        ] {
+            let out = parse_out(&verify_receipt_v0_pinned(&receipt, &pins));
+            assert_eq!(get(&out, "ok"), &Value::Bool(false), "{pins}");
+            assert_eq!(
+                get(&out, "code").as_str(),
+                Some("PINNED_PUBKEY_INVALID"),
+                "{pins}"
+            );
+        }
+    }
 }

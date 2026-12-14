@@ -45,6 +45,11 @@ fn verify_sidecar_v1(
     qor_verify_wasm::verify_sidecar_v1(sidecar_json, expected_parent_sha256, pinned_pubkey_hex)
 }
 
+#[pyfunction]
+fn verify_receipt_v0_pinned(receipt_json: &str, pins_json: &str) -> String {
+    qor_verify_wasm::verify_receipt_v0_pinned(receipt_json, pins_json)
+}
+
 #[pymodule]
 fn qorhub_verify_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(canonicalize_jcs, m)?)?;
@@ -52,5 +57,6 @@ fn qorhub_verify_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(verify_log_chain_pinned, m)?)?;
     m.add_function(wrap_pyfunction!(run_conformance_vectors, m)?)?;
     m.add_function(wrap_pyfunction!(verify_sidecar_v1, m)?)?;
+    m.add_function(wrap_pyfunction!(verify_receipt_v0_pinned, m)?)?;
     Ok(())
 }

@@ -40,6 +40,7 @@
     <select id="mode" autocomplete="off">
       <option value="log" selected>Log Chain (v0.6)</option>
       <option value="sidecar">QorTrio Sidecar (v1)</option>
+      <option value="receipt">Qor Receipt (v0)</option>
     </select>
   </label>
   <section id="log-panel" class="card" aria-labelledby="log-h">
@@ -84,12 +85,45 @@
     <p id="side-key-fp" class="fp-line hint" role="status"></p>
     <button id="side-run" type="button" disabled>Check sidecar</button>
   </section>
+  <section id="receipt-panel" class="card" hidden aria-labelledby="receipt-h">
+    <h2 id="receipt-h"><label for="receipt-text">1. Receipt JSON (<code>qor-receipt/v0</code>)</label></h2>
+    <label class="pick small">Choose a local file<input id="receipt-file" type="file" accept=".json,application/json,text/plain"></label>
+    <textarea id="receipt-text" rows="9" spellcheck="false" placeholder="…or paste qor-receipt/v0 JSON here"></textarea>
+  </section>
+  <section id="receipt-trust-panel" class="card" hidden aria-labelledby="receipt-trust-h">
+    <h2 id="receipt-trust-h">2. Pinned referee &amp; player keys</h2>
+    <p class="hint">Receipt envelope signatures only; does not replay match evidence or decide a winner. Enter a 64-hex referee key, player key(s), or switch to Advanced JSON.</p>
+    <div class="pin-tabs" role="group" aria-label="Receipt pinned key input mode">
+      <button id="receipt-pin-mode-simple" type="button" class="secondary" aria-pressed="true">Simple key form</button>
+      <button id="receipt-pin-mode-json" type="button" class="secondary" aria-pressed="false">Advanced JSON</button>
+    </div>
+    <div id="receipt-simple-box">
+      <label>Referee Ed25519 public key (optional 64 lowercase hex)<input id="receipt-referee" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex characters"></label>
+      <p id="receipt-referee-fp" class="fp-line hint" role="status"></p>
+      <div id="receipt-players-rows">
+        <div class="pin-row" data-player-row="0">
+          <label>Player handle (role, e.g. home or away)<input id="receipt-player-handle-0" type="text" spellcheck="false" autocomplete="off" placeholder="home"></label>
+          <label>Player Ed25519 public key (64 lowercase hex)<input id="receipt-player-key-0" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex characters"></label>
+          <p id="receipt-player-fp-0" class="fp-line hint" role="status"></p>
+        </div>
+      </div>
+      <button id="add-receipt-player" type="button" class="secondary">+ Add player</button>
+      <p id="receipt-simple-err" class="hint bad" role="alert"></p>
+    </div>
+    <div id="receipt-json-box" hidden>
+      <label class="pick small">Load pins file<input id="receipt-pins-file" type="file" accept=".json,application/json,text/plain"></label>
+      <textarea id="receipt-pins-json" rows="5" spellcheck="false" placeholder='{"referee":"…","players":[{"handle":"home","pubkey":"…"}]}'></textarea>
+    </div>
+    <button id="receipt-run" type="button" disabled>Check receipt signatures</button>
+  </section>
   <section class="card wide" aria-labelledby="out-h">
     <h2 id="out-h">Result</h2>
     <div id="verdict" class="verdict idle" role="status" aria-live="polite">No check run yet.</div>
     <p id="explain" class="explain"></p>
     <div class="copy-bar">
       <button id="copy-report" type="button" class="secondary" hidden disabled>Copy plain-text result</button>
+      <button id="copy-card-md" type="button" class="secondary" hidden disabled>Copy Markdown card</button>
+      <button id="download-card-svg" type="button" class="secondary" hidden disabled>Download SVG card</button>
       <span id="copy-status" class="hint" role="status" aria-live="polite"></span>
     </div>
     <details><summary>Kernel output (canonical JSON)</summary><pre id="raw"></pre></details>
@@ -104,6 +138,10 @@
   <section id="log-scope" class="card wide scope">
     <h2>What a passing check covers</h2>
     <p>A pass means: strict canonical line bytes, intact sequence and hash links, and valid Ed25519 signatures from your pinned role/key set. It is not an operational <em>ACCEPT</em>: it does not check rollback or high-water marks, timestamps, entry limits, the full entry schema, or the v0.6 interface gate. Use the offline Python checker for the full replay.</p>
+  </section>
+  <section id="receipt-scope" class="card wide scope" hidden>
+    <h2>What a passing receipt check covers</h2>
+    <p>Receipt envelope signatures only; does not replay match evidence or decide a winner. A pass means canonical JSON bytes, matching key_id hashes, and valid Ed25519 envelope signatures against your caller-pinned referee or player keys. It does not check checkpoint timelines, challenge outcomes, or who operated a controller.</p>
   </section>
 </main>
 <footer class="foot">Apache-2.0 · runs offline · <code>web/check/</code></footer>

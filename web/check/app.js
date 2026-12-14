@@ -6,12 +6,18 @@
   var verifier = null;
   var IDLE_TEXT = "No check run yet.";
   /* Exact decoded file text, kept in JS because a textarea's value normalizes CRLF/CR to LF. */
-  var rawFile = { log: null, pins: null, side: null };
+  var rawFile = { log: null, pins: null, side: null, receipt: null, receiptPins: null };
   var pending = {};
   var pinSource = "simple";
   var simpleTouched = false;
   var extraRows = [];
+  var receiptPinSource = "simple";
+  var receiptSimpleTouched = false;
+  var extraReceiptPlayers = [];
   var lastReport = "";
+  var lastCardMarkdown = "";
+  var lastCardSvg = "";
+  var lastCardMode = "log";
   var digestSeq = 0;
 
   function setPressed(el, val) {
@@ -27,26 +33,112 @@
     if (rawEl) rawEl.textContent = v.raw || "";
   }
 
+  function setActionButton(id, active) {
+    var btn = $(id);
+    if (!btn) return;
+    btn.hidden = !active;
+    btn.disabled = !active;
+  }
+
   function clearCopyReport() {
     lastReport = "";
-    var copyBtn = $("copy-report");
-    if (copyBtn) {
-      copyBtn.hidden = true;
-      copyBtn.disabled = true;
+    lastCardMarkdown = "";
+    lastCardSvg = "";
+    setActionButton("copy-report", false);
+    setActionButton("copy-card-md", false);
+    setActionButton("download-card-svg", false);
+    var copyStatus = $("copy-status");
+    if (copyStatus) copyStatus.textContent = "";
+  }
+
+  function enableResultActions(opts) {
+    lastReport = Q.formatPlainReport(opts) || "";
+    lastCardMode = opts && (opts.mode === "sidecar" || opts.mode === "receipt") ? opts.mode : "log";
+    lastCardMarkdown = "";
+    lastCardSvg = "";
+    setActionButton("copy-report", Boolean(lastReport));
+    try {
+      var report = Q.buildScopeReport(opts);
+      lastCardMarkdown = Q.formatScopeCardMarkdown(report);
+      lastCardSvg = Q.renderScopeCardSvg(report);
+      setActionButton("copy-card-md", Boolean(lastCardMarkdown));
+      setActionButton("download-card-svg", Boolean(lastCardSvg));
+    } catch (e) {
+      lastCardMarkdown = "";
+      lastCardSvg = "";
+      setActionButton("copy-card-md", false);
+      setActionButton("download-card-svg", false);
     }
     var copyStatus = $("copy-status");
     if (copyStatus) copyStatus.textContent = "";
   }
 
-  function enableCopyReport(reportText) {
-    lastReport = reportText || "";
-    var copyBtn = $("copy-report");
-    if (copyBtn && lastReport) {
-      copyBtn.hidden = false;
-      copyBtn.disabled = false;
+  function copyTextWithStatus(text, successMsg) {
+    if (!text) return;
+    var statusEl = $("copy-status");
+    var clip = globalThis.navigator && globalThis.navigator.clipboard;
+    if (!clip || typeof clip.writeText !== "function") {
+      if (statusEl) statusEl.textContent = "Clipboard unavailable in this browser context.";
+      return;
     }
-    var copyStatus = $("copy-status");
-    if (copyStatus) copyStatus.textContent = "";
+    try {
+      Promise.resolve(clip.writeText(text))
+        .then(function () {
+          if (statusEl) statusEl.textContent = successMsg;
+        })
+        .catch(function () {
+          if (statusEl) statusEl.textContent = "Clipboard copy blocked by browser permissions.";
+        });
+    } catch (e) {
+      if (statusEl) statusEl.textContent = "Clipboard copy blocked by browser permissions.";
+    }
+  }
+
+  function downloadSvgCard(svgText, mode) {
+    if (!svgText) return;
+    var statusEl = $("copy-status");
+    var BlobCtor = globalThis.Blob;
+    var UrlApi = globalThis.URL;
+    if (typeof BlobCtor !== "function" || !UrlApi || typeof UrlApi.createObjectURL !== "function" ||
+        typeof document.createElement !== "function") {
+      if (statusEl) statusEl.textContent = "SVG card download unavailable in this browser context.";
+      return;
+    }
+    var url = null;
+    var link = null;
+    try {
+      var blob = new BlobCtor([svgText], { type: "image/svg+xml;charset=utf-8" });
+      url = UrlApi.createObjectURL(blob);
+      link = document.createElement("a");
+      if (!link || typeof link.click !== "function") {
+        if (statusEl) statusEl.textContent = "SVG card download unavailable in this browser context.";
+        return;
+      }
+      link.href = url;
+      link.download = mode === "sidecar"
+        ? "qorhub-sidecar-card.svg"
+        : mode === "receipt"
+          ? "qorhub-receipt-card.svg"
+          : "qorhub-log-card.svg";
+      if (document.body && typeof document.body.appendChild === "function") {
+        document.body.appendChild(link);
+      }
+      link.click();
+      if (statusEl) statusEl.textContent = "Downloaded SVG card.";
+    } catch (e) {
+      if (statusEl) statusEl.textContent = "SVG card download failed in this browser context.";
+    } finally {
+      if (link && link.parentNode && typeof link.parentNode.removeChild === "function") {
+        link.parentNode.removeChild(link);
+      }
+      if (url && typeof UrlApi.revokeObjectURL === "function") {
+        if (typeof globalThis.setTimeout === "function") {
+          globalThis.setTimeout(function () { UrlApi.revokeObjectURL(url); }, 0);
+        } else {
+          UrlApi.revokeObjectURL(url);
+        }
+      }
+    }
   }
 
   function clearVerdict() {
@@ -219,6 +311,155 @@
     clearVerdict();
   }
 
+  function getReceiptPlayerRecords() {
+    var out = [];
+    var h0 = $("receipt-player-handle-0");
+    var k0 = $("receipt-player-key-0");
+    var fp0 = $("receipt-player-fp-0");
+    if (h0 && k0) {
+      out.push({ handleEl: h0, keyEl: k0, fpEl: fp0 });
+    }
+    for (var i = 0; i < extraReceiptPlayers.length; i++) out.push(extraReceiptPlayers[i]);
+    return out;
+  }
+
+  function readReceiptPlayerRows(includeBlank) {
+    var recs = getReceiptPlayerRecords();
+    var out = [];
+    for (var i = 0; i < recs.length; i++) {
+      var h = String(recs[i].handleEl.value || "");
+      var k = String(recs[i].keyEl.value || "");
+      if (includeBlank || h !== "" || k !== "") {
+        out.push({ handle: h, pubkey: k });
+      }
+    }
+    return out;
+  }
+
+  function updateReceiptFingerprintsAndSync() {
+    var refEl = $("receipt-referee");
+    var refHex = refEl ? String(refEl.value || "") : "";
+    computeCryptoDigestInto(refHex, $("receipt-referee-fp"), "SHA-256 fingerprint: ");
+    var recs = getReceiptPlayerRecords();
+    for (var i = 0; i < recs.length; i++) {
+      var pk = String(recs[i].keyEl.value || "");
+      computeCryptoDigestInto(pk, recs[i].fpEl, "SHA-256 fingerprint: ");
+    }
+    var built = Q.buildReceiptPinsJson(refHex, readReceiptPlayerRows(false));
+    var errEl = $("receipt-simple-err");
+    if (errEl) errEl.textContent = built.ok ? "" : built.error;
+    var pinsJsonEl = $("receipt-pins-json");
+    if (built.ok) {
+      rawFile.receiptPins = null;
+      if (pinsJsonEl) pinsJsonEl.value = built.pinsJson;
+    } else if (receiptSimpleTouched) {
+      rawFile.receiptPins = null;
+      if (pinsJsonEl) pinsJsonEl.value = "";
+    }
+  }
+
+  function bindReceiptPlayerEvents(rec) {
+    var onPlayerChange = function () {
+      receiptPinSource = "simple";
+      receiptSimpleTouched = true;
+      updateReceiptFingerprintsAndSync();
+      clearVerdict();
+    };
+    rec.handleEl.addEventListener("input", onPlayerChange);
+    rec.keyEl.addEventListener("input", onPlayerChange);
+  }
+
+  function createExtraReceiptPlayerRow(handleVal, keyVal) {
+    var container = $("receipt-players-rows");
+    if (!container || typeof document.createElement !== "function") return null;
+    var row = document.createElement("div");
+    row.className = "pin-row";
+
+    var lblHandle = document.createElement("label");
+    lblHandle.textContent = "Player handle (role, e.g. home or away)";
+    var handleEl = document.createElement("input");
+    handleEl.type = "text";
+    handleEl.value = handleVal || "";
+    handleEl.spellcheck = false;
+    handleEl.autocomplete = "off";
+    handleEl.placeholder = "away";
+    lblHandle.appendChild(handleEl);
+
+    var lblKey = document.createElement("label");
+    lblKey.textContent = "Player Ed25519 public key (64 lowercase hex)";
+    var keyEl = document.createElement("input");
+    keyEl.type = "text";
+    keyEl.value = keyVal || "";
+    keyEl.spellcheck = false;
+    keyEl.autocomplete = "off";
+    keyEl.placeholder = "64 lowercase hex characters";
+    lblKey.appendChild(keyEl);
+
+    var fpEl = document.createElement("p");
+    fpEl.className = "fp-line hint";
+
+    var removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "secondary";
+    removeBtn.textContent = "Remove player";
+
+    row.appendChild(lblHandle);
+    row.appendChild(lblKey);
+    row.appendChild(fpEl);
+    row.appendChild(removeBtn);
+    container.appendChild(row);
+
+    var rec = { handleEl: handleEl, keyEl: keyEl, fpEl: fpEl, rowEl: row };
+    extraReceiptPlayers.push(rec);
+    bindReceiptPlayerEvents(rec);
+    removeBtn.addEventListener("click", function () {
+      var idx = extraReceiptPlayers.indexOf(rec);
+      if (idx !== -1) extraReceiptPlayers.splice(idx, 1);
+      if (row.parentNode) row.parentNode.removeChild(row);
+      receiptPinSource = "simple";
+      receiptSimpleTouched = true;
+      updateReceiptFingerprintsAndSync();
+      clearVerdict();
+    });
+    return rec;
+  }
+
+  function syncReceiptJsonIntoSimpleForm(text) {
+    var parsed = Q.parseReceiptPinsJson(text);
+    if (!parsed.ok) return;
+    while (extraReceiptPlayers.length > 0) {
+      var extra = extraReceiptPlayers.pop();
+      if (extra.rowEl && extra.rowEl.parentNode) extra.rowEl.parentNode.removeChild(extra.rowEl);
+    }
+    if ($("receipt-referee")) $("receipt-referee").value = parsed.referee || "";
+    computeCryptoDigestInto(parsed.referee || "", $("receipt-referee-fp"), "SHA-256 fingerprint: ");
+    if (parsed.players.length > 0) {
+      if ($("receipt-player-handle-0")) $("receipt-player-handle-0").value = parsed.players[0].handle;
+      if ($("receipt-player-key-0")) $("receipt-player-key-0").value = parsed.players[0].pubkey;
+      computeCryptoDigestInto(parsed.players[0].pubkey, $("receipt-player-fp-0"), "SHA-256 fingerprint: ");
+      for (var i = 1; i < parsed.players.length; i++) {
+        var created = createExtraReceiptPlayerRow(parsed.players[i].handle, parsed.players[i].pubkey);
+        if (created) computeCryptoDigestInto(parsed.players[i].pubkey, created.fpEl, "SHA-256 fingerprint: ");
+      }
+    } else {
+      if ($("receipt-player-handle-0")) $("receipt-player-handle-0").value = "";
+      if ($("receipt-player-key-0")) $("receipt-player-key-0").value = "";
+      computeCryptoDigestInto("", $("receipt-player-fp-0"), "SHA-256 fingerprint: ");
+    }
+    if ($("receipt-simple-err")) $("receipt-simple-err").textContent = "";
+  }
+
+  function setReceiptPinMode(mode) {
+    receiptPinSource = mode === "json" ? "json" : "simple";
+    var simpleBox = $("receipt-simple-box");
+    var jsonBox = $("receipt-json-box");
+    if (simpleBox) simpleBox.hidden = receiptPinSource !== "simple";
+    if (jsonBox) jsonBox.hidden = receiptPinSource !== "json";
+    setPressed($("receipt-pin-mode-simple"), receiptPinSource === "simple");
+    setPressed($("receipt-pin-mode-json"), receiptPinSource === "json");
+    clearVerdict();
+  }
+
   function readInto(file, key, target) {
     onEdit(key);
     target.value = "";
@@ -235,13 +476,23 @@
         if (key === "pins") {
           pinSource = "json";
           syncJsonIntoSimpleForm(d.text);
+        } else if (key === "receiptPins") {
+          receiptPinSource = "json";
+          syncReceiptJsonIntoSimpleForm(d.text);
         }
       } else {
         rawFile[key] = null;
         target.value = "";
         var failRes = { pass: false, code: d.code, label: "FAIL CLOSED: " + d.code, explanation: Q.explain(d.code) };
         show($("verdict"), $("explain"), $("raw"), failRes);
-        enableCopyReport(Q.formatPlainReport({ mode: $("mode").value, verdict: failRes, fingerprints: [] }));
+        enableResultActions({
+          mode: $("mode").value,
+          verdict: failRes,
+          fingerprints: [],
+          keyFingerprint: null,
+          expectedParent: $("mode").value === "sidecar" ? String($("parent").value || "") : null,
+          wasmSha256: verifier ? verifier.wasmSha256 : null
+        });
       }
     };
     reader.readAsArrayBuffer(file);
@@ -272,6 +523,7 @@
       " (equals the digest recorded with them; both ship in the same staged script)";
     $("run").disabled = false;
     $("side-run").disabled = false;
+    if ($("receipt-run")) $("receipt-run").disabled = false;
     $("self").disabled = typeof globalThis.QOR_CONFORMANCE_V0 !== "string";
   } catch (e) {
     $("engine").textContent = "Kernel: not loaded (" + e.message + (e.digest ? "; runtime sha256 " + e.digest : "") + ")";
@@ -328,9 +580,15 @@
   $("log-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "log", $("log-text")); });
   $("pin-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "pins", $("pin-text")); });
   $("mode").addEventListener("change", function () {
-    var side = $("mode").value === "sidecar";
-    $("log-panel").hidden = $("pin-panel").hidden = $("log-scope").hidden = side;
-    $("side-panel").hidden = $("trust-panel").hidden = !side;
+    var mode = $("mode").value;
+    var isLog = mode !== "sidecar" && mode !== "receipt";
+    var isSide = mode === "sidecar";
+    var isReceipt = mode === "receipt";
+    $("log-panel").hidden = $("pin-panel").hidden = $("log-scope").hidden = !isLog;
+    $("side-panel").hidden = $("trust-panel").hidden = !isSide;
+    if ($("receipt-panel")) $("receipt-panel").hidden = !isReceipt;
+    if ($("receipt-trust-panel")) $("receipt-trust-panel").hidden = !isReceipt;
+    if ($("receipt-scope")) $("receipt-scope").hidden = !isReceipt;
     pending = {};
     clearVerdict();
   });
@@ -349,12 +607,13 @@
     var parentVal = $("parent").value;
     var res = Q.sidecarVerdict(verifier, inputText("side", $("side-text")), parentVal, pubVal);
     show($("verdict"), $("explain"), $("raw"), res);
-    enableCopyReport(Q.formatPlainReport({
+    enableResultActions({
       mode: "sidecar",
       verdict: res,
       keyFingerprint: Q.pubkeyFingerprintHex(String(pubVal || "")),
-      expectedParent: String(parentVal || "")
-    }));
+      expectedParent: String(parentVal || ""),
+      wasmSha256: verifier ? verifier.wasmSha256 : null
+    });
   });
   var drop = $("drop");
   ["dragenter", "dragover"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
@@ -386,7 +645,12 @@
         if ($("simple-err")) $("simple-err").textContent = built.error;
         res = { pass: false, code: built.code, label: "FAIL CLOSED: " + built.code, explanation: built.error, raw: null };
         show($("verdict"), $("explain"), $("raw"), res);
-        enableCopyReport(Q.formatPlainReport({ mode: "log", verdict: res, fingerprints: [] }));
+        enableResultActions({
+          mode: "log",
+          verdict: res,
+          fingerprints: [],
+          wasmSha256: verifier ? verifier.wasmSha256 : null
+        });
         return;
       }
       if ($("simple-err")) $("simple-err").textContent = "";
@@ -398,25 +662,126 @@
       if (parsedPins.ok) fingerprints = parsedPins.rows;
     }
     show($("verdict"), $("explain"), $("raw"), res);
-    enableCopyReport(Q.formatPlainReport({ mode: "log", verdict: res, fingerprints: fingerprints }));
+    enableResultActions({
+      mode: "log",
+      verdict: res,
+      fingerprints: fingerprints,
+      wasmSha256: verifier ? verifier.wasmSha256 : null
+    });
   });
+
+  if ($("receipt-pin-mode-simple")) $("receipt-pin-mode-simple").addEventListener("click", function () { setReceiptPinMode("simple"); });
+  if ($("receipt-pin-mode-json")) $("receipt-pin-mode-json").addEventListener("click", function () { setReceiptPinMode("json"); });
+  if ($("receipt-referee")) {
+    $("receipt-referee").addEventListener("input", function () {
+      receiptPinSource = "simple";
+      receiptSimpleTouched = true;
+      updateReceiptFingerprintsAndSync();
+      clearVerdict();
+    });
+  }
+  if ($("receipt-player-handle-0") && $("receipt-player-key-0")) {
+    bindReceiptPlayerEvents({
+      handleEl: $("receipt-player-handle-0"),
+      keyEl: $("receipt-player-key-0"),
+      fpEl: $("receipt-player-fp-0")
+    });
+  }
+  if ($("add-receipt-player")) {
+    $("add-receipt-player").addEventListener("click", function () {
+      receiptPinSource = "simple";
+      receiptSimpleTouched = true;
+      createExtraReceiptPlayerRow("", "");
+      updateReceiptFingerprintsAndSync();
+      clearVerdict();
+    });
+  }
+  if ($("receipt-file")) {
+    $("receipt-file").addEventListener("change", function (e) {
+      if (e.target.files[0]) readInto(e.target.files[0], "receipt", $("receipt-text"));
+      e.target.value = "";
+    });
+  }
+  if ($("receipt-pins-file")) {
+    $("receipt-pins-file").addEventListener("change", function (e) {
+      if (e.target.files[0]) readInto(e.target.files[0], "receiptPins", $("receipt-pins-json"));
+      e.target.value = "";
+    });
+  }
+  if ($("receipt-text")) {
+    $("receipt-text").addEventListener("input", function () { onEdit("receipt"); });
+  }
+  if ($("receipt-pins-json")) {
+    $("receipt-pins-json").addEventListener("input", function () {
+      receiptPinSource = "json";
+      onEdit("receiptPins");
+      syncReceiptJsonIntoSimpleForm($("receipt-pins-json").value);
+    });
+  }
+  if ($("receipt-run")) {
+    $("receipt-run").addEventListener("click", function () {
+      var receiptTxt = inputText("receipt", $("receipt-text"));
+      var pinsRaw = inputText("receiptPins", $("receipt-pins-json"));
+      var refVal = $("receipt-referee") ? String($("receipt-referee").value || "") : "";
+      var allPlayerRows = readReceiptPlayerRows(true);
+      var activePlayerRows = readReceiptPlayerRows(false);
+      var allEmptySimple = !refVal && allPlayerRows.every(function (r) { return !r.handle && !r.pubkey; });
+      var useSimple = receiptPinSource === "simple" && (receiptSimpleTouched || !pinsRaw);
+      if (receiptPinSource === "simple" && !receiptSimpleTouched && allEmptySimple && pinsRaw) {
+        useSimple = false;
+      }
+
+      var res;
+      var fingerprints = [];
+      if (useSimple) {
+        var built = Q.buildReceiptPinsJson(refVal, activePlayerRows);
+        if (!built.ok) {
+          if ($("receipt-simple-err")) $("receipt-simple-err").textContent = built.error;
+          res = { pass: false, code: built.code, label: "FAIL CLOSED: " + built.code, explanation: built.error, raw: null };
+          show($("verdict"), $("explain"), $("raw"), res);
+          enableResultActions({
+            mode: "receipt",
+            verdict: res,
+            fingerprints: [],
+            wasmSha256: verifier ? verifier.wasmSha256 : null
+          });
+          return;
+        }
+        if ($("receipt-simple-err")) $("receipt-simple-err").textContent = "";
+        fingerprints = built.fingerprints;
+        res = Q.verifyReceiptV0WithKernel(verifier, receiptTxt, built.pinsJson);
+      } else {
+        res = Q.verifyReceiptV0WithKernel(verifier, receiptTxt, pinsRaw);
+        var parsedPins = Q.parseReceiptPinsJson(pinsRaw);
+        if (parsedPins.ok) fingerprints = parsedPins.fingerprints;
+      }
+      show($("verdict"), $("explain"), $("raw"), res);
+      enableResultActions({
+        mode: "receipt",
+        verdict: res,
+        fingerprints: fingerprints,
+        wasmSha256: verifier ? verifier.wasmSha256 : null
+      });
+    });
+  }
+
+  clearCopyReport();
 
   if ($("copy-report")) {
     $("copy-report").addEventListener("click", function () {
-      if (!lastReport) return;
-      var statusEl = $("copy-status");
-      var clip = globalThis.navigator && globalThis.navigator.clipboard;
-      if (!clip || typeof clip.writeText !== "function") {
-        if (statusEl) statusEl.textContent = "Clipboard unavailable in this browser context.";
-        return;
-      }
-      Promise.resolve(clip.writeText(lastReport))
-        .then(function () {
-          if (statusEl) statusEl.textContent = "Copied plain-text result.";
-        })
-        .catch(function () {
-          if (statusEl) statusEl.textContent = "Clipboard copy blocked by browser permissions.";
-        });
+      copyTextWithStatus(lastReport, "Copied plain-text result.");
+    });
+  }
+
+  if ($("copy-card-md")) {
+    $("copy-card-md").addEventListener("click", function () {
+      copyTextWithStatus(lastCardMarkdown, "Copied Markdown card.");
+    });
+  }
+
+  if ($("download-card-svg")) {
+    $("download-card-svg").addEventListener("click", function () {
+      downloadSvgCard(lastCardSvg, lastCardMode);
     });
   }
 

@@ -298,6 +298,123 @@ class DifferentialTests(unittest.TestCase):
             {"error_code": "RAW_BIOMETRIC_FORBIDDEN", "message": "RAW_BIOMETRIC_FORBIDDEN", "ok": False},
         )
 
+    @classmethod
+    def _signed_receipt_v0(cls, home_seed: int, ref_seed: int, match_id: str = "m1") -> tuple[str, str, str]:
+        home_sk, home_kid_full = cls._keypair(home_seed)
+        ref_sk, ref_kid_full = cls._keypair(ref_seed)
+        home_pub = home_kid_full.removeprefix("ed25519:")
+        ref_pub = ref_kid_full.removeprefix("ed25519:")
+        home_kid = sha256_hex(bytes.fromhex(home_pub))[:16]
+        ref_kid = sha256_hex(bytes.fromhex(ref_pub))[:16]
+        unsigned = {
+            "agreement": {"mismatches": [], "timelines_agree": None},
+            "challenges": [],
+            "checkpoints": {},
+            "match": {
+                "ended_ms": 2,
+                "game": "demo",
+                "match_id": match_id,
+                "mode": "single",
+                "platform": "pc",
+                "scorebug_profile": "test",
+                "started_ms": 1,
+            },
+            "players": [
+                {"key_kind": "software", "player_id": "p", "pubkey": home_pub, "role": "home"}
+            ],
+            "referee": {"key_id": ref_kid, "key_kind": "local", "pubkey": ref_pub},
+            "result": {
+                "away_score": 0,
+                "final_t_ms": 2,
+                "home_score": 1,
+                "method": "end_menu_read",
+                "quarter": 1,
+                "winner": "home",
+            },
+            "schema": "qor-receipt/v0",
+            "signals": {},
+            "trust_tier": "single-\u0061ttested",
+        }
+        payload = jcs_bytes(unsigned)
+        signed = dict(
+            unsigned,
+            signatures={
+                "players": {"home": {"key_id": home_kid, "sig": home_sk.sign(payload).hex()}},
+                "referee": {"key_id": ref_kid, "sig": ref_sk.sign(payload).hex()},
+            },
+        )
+        return jcs_bytes(signed).decode("utf-8"), home_pub, ref_pub
+
+    def test_verify_receipt_v0_pinned_happy_and_negative_parity(self) -> None:
+        receipt_str, home_pub, ref_pub = self._signed_receipt_v0(1, 2)
+        ref_pins = json.dumps({"referee": ref_pub}, separators=(",", ":"))
+        raw_ok = rs.verify_receipt_v0_pinned(receipt_str, ref_pins)
+        parsed_ok = json.loads(raw_ok)
+        self.assertEqual(raw_ok, jcs_bytes(parsed_ok).decode("utf-8"))
+        self.assertEqual(
+            parsed_ok,
+            {
+                "match_id": "m1",
+                "ok": True,
+                "receipt_jcs_sha256": "75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad",
+                "schema": "qor-receipt/v0",
+                "scope": "receipt-signatures-only",
+                "trust": "caller-pinned",
+                "verdict": "PASS",
+                "verified_signers": ["home", "referee"],
+            },
+        )
+
+        # Player-only pin also passes.
+        player_pins = json.dumps(
+            {"players": [{"handle": "home", "pubkey": home_pub}], "referee": None},
+            separators=(",", ":"),
+        )
+        self.assertEqual(json.loads(rs.verify_receipt_v0_pinned(receipt_str, player_pins))["verdict"], "PASS")
+
+        # Tampered receipt -> BAD_SIGNATURE
+        tampered = receipt_str.replace('"home_score":1', '"home_score":2', 1)
+        raw_tamp = rs.verify_receipt_v0_pinned(tampered, ref_pins)
+        self.assertEqual(raw_tamp, '{"code":"BAD_SIGNATURE","ok":false}')
+
+        # Wrong pin -> INTERFACE_ROLE_KEY_MISMATCH
+        _, wrong_kid = self._keypair(99)
+        wrong_pub = wrong_kid.removeprefix("ed25519:")
+        for bad_pins in (
+            json.dumps({"referee": wrong_pub}),
+            json.dumps({"players": [{"handle": "home", "pubkey": wrong_pub}]}),
+        ):
+            self.assertEqual(
+                rs.verify_receipt_v0_pinned(receipt_str, bad_pins),
+                '{"code":"INTERFACE_ROLE_KEY_MISMATCH","ok":false}',
+            )
+
+        # Empty/missing pins -> NO_TRUST_ROOT
+        for empty_pins in ("{}", '{"referee":null}', '{"players":[]}', '{"players":[],"referee":null}'):
+            self.assertEqual(
+                rs.verify_receipt_v0_pinned(receipt_str, empty_pins),
+                '{"code":"NO_TRUST_ROOT","ok":false}',
+            )
+
+        # Extra key / duplicate player handle -> SCHEMA_ERROR
+        for bad_schema in (
+            "[]",
+            json.dumps({"referee": ref_pub, "extra": 1}),
+            json.dumps({"players": [{"handle": "home", "pubkey": home_pub, "extra": 1}]}),
+            json.dumps({"players": [{"handle": "home", "pubkey": home_pub}, {"handle": "home", "pubkey": home_pub}]}),
+        ):
+            self.assertEqual(
+                rs.verify_receipt_v0_pinned(receipt_str, bad_schema),
+                '{"code":"SCHEMA_ERROR","ok":false}',
+            )
+
+        # Malformed hex -> PINNED_PUBKEY_INVALID
+        for bad_hex in (ref_pub.upper(), ref_pub[:62], ref_pub[:62] + "zz", "ed25519:" + ref_pub):
+            self.assertEqual(
+                rs.verify_receipt_v0_pinned(receipt_str, json.dumps({"referee": bad_hex})),
+                '{"code":"PINNED_PUBKEY_INVALID","ok":false}',
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

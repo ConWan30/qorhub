@@ -53,6 +53,7 @@ from qorhub.forge.__main__ import _read_hex_key_arg, main as forge_cli  # noqa: 
 from qorhub.forge.constants import (  # noqa: E402
     LESSON_DOMAIN,
     LESSON_SCHEMA,
+    OID_RE,
     OWNER_PROMOTE_DOMAIN,
     OWNER_PROMOTE_SCHEMA,
     RECEIPT_DOMAIN,
@@ -70,6 +71,15 @@ from qorhub_contract.vectors import load_pin_digest  # noqa: E402
 from qorhub_write.writer import ConfirmPinError, append_entry  # noqa: E402
 
 _PINNED_VD = load_pin_digest()
+
+_TEST_AUTHOR_ENV = {
+    "GIT_AUTHOR_NAME": "ConWan30",
+    "GIT_AUTHOR_EMAIL": "218774523+ConWan30@users.noreply.github.com",
+    "GIT_COMMITTER_NAME": "ConWan30",
+    "GIT_COMMITTER_EMAIL": "218774523+ConWan30@users.noreply.github.com",
+    "GIT_AUTHOR_DATE": "2026-12-11T00:00:00Z",
+    "GIT_COMMITTER_DATE": "2026-12-11T00:00:00Z",
+}
 
 
 def _b64u(raw: bytes) -> str:
@@ -285,6 +295,30 @@ class TestForgeOverlay(unittest.TestCase):
         self.commit_sha = resolve_ref(self.gatekeeper, "refs/heads/main")
         self.assertIsNotNone(self.commit_sha)
 
+    def _commit_tree_from_commit(
+        self,
+        source_oid: str,
+        message: str,
+        *,
+        parent_oid: str | None = None,
+    ) -> str:
+        """Create a commit in self.gatekeeper using the tree of source_oid and explicit author env."""
+        cp_tree = run_git(self.gatekeeper, ["rev-parse", f"{source_oid}^{{tree}}"])
+        self.assertEqual(cp_tree.returncode, 0, cp_tree.stderr.decode("utf-8", errors="replace"))
+        tree_oid = cp_tree.stdout.decode("ascii").strip()
+        self.assertRegex(tree_oid, OID_RE)
+
+        args = ["commit-tree", tree_oid]
+        if parent_oid is not None:
+            args.extend(["-p", parent_oid])
+        args.extend(["-m", message])
+
+        cp_commit = run_git(self.gatekeeper, args, env=_TEST_AUTHOR_ENV)
+        self.assertEqual(cp_commit.returncode, 0, cp_commit.stderr.decode("utf-8", errors="replace"))
+        commit_oid = cp_commit.stdout.decode("ascii").strip()
+        self.assertRegex(commit_oid, OID_RE)
+        return commit_oid
+
     def _make_review_and_owner_approvals(
         self,
         commit_sha: str,
@@ -331,8 +365,7 @@ class TestForgeOverlay(unittest.TestCase):
         oid_2 = commit_files_to_ref(self.gatekeeper, REF_LEDGER, {"receipt.json": receipt_1}, "ledger 2")
 
         # Create an orphan commit that is not a descendant of oid_2 and attempt non-FF overwrite
-        cp_tree = run_git(self.gatekeeper, ["rev-parse", f"{oid_2}^{{tree}}"])
-        orphan = run_git(self.gatekeeper, ["commit-tree", cp_tree.stdout.decode().strip(), "-m", "orphan"]).stdout.decode().strip()
+        orphan = self._commit_tree_from_commit(oid_2, "orphan")
 
         with self.assertRaises(ForgeError) as ctx:
             check_ref_updates(self.gatekeeper, [(oid_2, orphan, REF_LEDGER)])
@@ -399,10 +432,7 @@ class TestForgeOverlay(unittest.TestCase):
         )
         bad_pol_oid = commit_files_to_ref(self.gatekeeper, "refs/heads/tmp-pol", {"policy.json": fake_pol_bytes}, "bad pol")
         # Construct fast-forward update on REF_POLICY pointing to bad commit
-        cp_bad = run_git(
-            self.gatekeeper,
-            ["commit-tree", run_git(self.gatekeeper, ["rev-parse", f"{bad_pol_oid}^{{tree}}"]).stdout.decode().strip(), "-p", old_pol, "-m", "bad pol"],
-        ).stdout.decode().strip()
+        cp_bad = self._commit_tree_from_commit(bad_pol_oid, "bad pol", parent_oid=old_pol)
         with self.assertRaises(ForgeError) as pol_gate_ctx:
             check_ref_updates(self.gatekeeper, [(old_pol, cp_bad, REF_POLICY)])
         self.assertEqual(pol_gate_ctx.exception.code, ROLE_KEY_MISMATCH)
@@ -859,18 +889,7 @@ class TestForgeOverlay(unittest.TestCase):
         old_pol = resolve_ref(self.gatekeeper, REF_POLICY)
         assert old_pol is not None
         atk_oid = commit_files_to_ref(self.gatekeeper, "refs/heads/atk-pol", {"policy.json": atk_policy}, "atk pol")
-        cp_tree = run_git(self.gatekeeper, ["rev-parse", f"{atk_oid}^{{tree}}"])
-        cp_cmt = run_git(
-            self.gatekeeper,
-            ["commit-tree", cp_tree.stdout.decode().strip(), "-p", old_pol, "-m", "atk ff pol"],
-            env={
-                "GIT_AUTHOR_NAME": "ConWan30",
-                "GIT_AUTHOR_EMAIL": "218774523+ConWan30@users.noreply.github.com",
-                "GIT_COMMITTER_NAME": "ConWan30",
-                "GIT_COMMITTER_EMAIL": "218774523+ConWan30@users.noreply.github.com",
-            },
-        )
-        atk_ff_oid = cp_cmt.stdout.decode().strip()
+        atk_ff_oid = self._commit_tree_from_commit(atk_oid, "atk ff pol", parent_oid=old_pol)
         with self.assertRaises(ForgeError) as ctx_m13:
             check_ref_updates(self.gatekeeper, [(old_pol, atk_ff_oid, REF_POLICY)])
         self.assertEqual(ctx_m13.exception.code, ROLE_KEY_MISMATCH)

@@ -20,6 +20,18 @@ const LOG_SCOPE_BOUNDARY =
 const SIDECAR_SCOPE_BOUNDARY =
   "Scope boundary: checks sidecar canonical JSON formatting, privacy invariants, Ed25519 signature against the caller-pinned key, and match against the caller-supplied parent receipt digest only. It does not check the parent receipt itself, does not decide a match winner, does not establish who operated a controller, and an ABSTAIN_UNCERTAIN or PARTIAL outcome is not an operational PASS.";
 
+const RECEIPT_SCOPE_BOUNDARY =
+  "Scope boundary: Receipt envelope signatures only; does not replay match evidence or decide a winner. Does not check checkpoints, challenges, or who held the controller.";
+
+const RECEIPT_EXPLAIN = {
+  NO_TRUST_ROOT: "At least one caller-pinned referee or player public key is required.",
+  PINNED_PUBKEY_INVALID: "Pinned public key must be exactly 64 lowercase hex characters.",
+  SCHEMA_ERROR: "Receipt or pins JSON does not match the strict qor-receipt/v0 schema.",
+  BAD_KEY_ID: "A key_id does not match the SHA-256 prefix of its Ed25519 public key.",
+  BAD_SIGNATURE: "A receipt signature does not match its canonical payload and public key.",
+  INTERFACE_ROLE_KEY_MISMATCH: "A pinned referee or player public key does not match the receipt.",
+};
+
 export function computeKeyFingerprint(pubkeyHex) {
   if (typeof pubkeyHex !== "string" || !HEX64_RE.test(pubkeyHex)) {
     return null;
@@ -48,6 +60,42 @@ export function loadCheckCore(repoRoot) {
   return ctx.QorCheck;
 }
 
+function bindWasmExport(wasmBytes, fnName) {
+  const imports = {
+    __wbindgen_placeholder__: { __wbindgen_describe() {} },
+    __wbindgen_externref_xform__: {
+      __wbindgen_externref_table_grow() { return -1; },
+      __wbindgen_externref_table_set_null() {},
+    },
+  };
+  const instance = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes), imports);
+  const ex = instance.exports;
+  if (!(fnName in ex)) {
+    throw new Error("LOADER_ABI_MISMATCH");
+  }
+  const enc = new TextEncoder();
+  const dec = new TextDecoder("utf-8", { fatal: true });
+  return (...args) => {
+    const ret = ex.__wbindgen_malloc(16, 4) >>> 0;
+    const flat = [ret];
+    for (const arg of args) {
+      const bytes = enc.encode(arg);
+      const len = bytes.length;
+      const ptr = ex.__wbindgen_malloc(len, 1) >>> 0;
+      new Uint8Array(ex.memory.buffer, ptr, len).set(bytes);
+      flat.push(ptr, len);
+    }
+    ex[fnName].apply(null, flat);
+    const view = new DataView(ex.memory.buffer);
+    const p = view.getUint32(ret, true);
+    const n = view.getUint32(ret + 4, true);
+    const text = dec.decode(new Uint8Array(ex.memory.buffer, p, n).slice());
+    ex.__wbindgen_free(p, n, 1);
+    ex.__wbindgen_free(ret, 16, 4);
+    return text;
+  };
+}
+
 export function loadWasmVerifier(repoRoot, wasmPath) {
   const Q = loadCheckCore(repoRoot);
   if (!wasmPath || !fs.existsSync(wasmPath)) {
@@ -55,11 +103,20 @@ export function loadWasmVerifier(repoRoot, wasmPath) {
   }
   const wasmBytes = new Uint8Array(fs.readFileSync(wasmPath));
   const verifier = Q.loadVerifier(wasmBytes);
+  if (typeof verifier.verifyReceiptV0Pinned !== "function") {
+    verifier.verifyReceiptV0Pinned = bindWasmExport(wasmBytes, "verify_receipt_v0_pinned");
+  }
   return { Q, verifier };
 }
 
-function makeFailure({ mode, artifactPath, keyFingerprint, expectedReceiptSha256, errorCode, detail }) {
-  return {
+function scopeBoundaryForMode(mode) {
+  if (mode === "sidecar") return SIDECAR_SCOPE_BOUNDARY;
+  if (mode === "receipt") return RECEIPT_SCOPE_BOUNDARY;
+  return LOG_SCOPE_BOUNDARY;
+}
+
+function makeFailure({ mode, artifactPath, keyFingerprint, expectedReceiptSha256, errorCode, detail, pinnedFingerprints }) {
+  const failure = {
     ok: false,
     exit_code: 1,
     mode: mode || "",
@@ -70,8 +127,40 @@ function makeFailure({ mode, artifactPath, keyFingerprint, expectedReceiptSha256
     key_fingerprint_sha256: keyFingerprint || "",
     expected_receipt_sha256: mode === "sidecar" ? (expectedReceiptSha256 || "") : "",
     detail: detail || "",
-    scope_boundary: mode === "sidecar" ? SIDECAR_SCOPE_BOUNDARY : LOG_SCOPE_BOUNDARY,
+    scope_boundary: scopeBoundaryForMode(mode),
   };
+  if (mode === "receipt" && Array.isArray(pinnedFingerprints) && pinnedFingerprints.length > 0) {
+    failure.pinned_fingerprints = pinnedFingerprints;
+  }
+  return failure;
+}
+
+function extractReceiptPinFingerprints(pinsJson) {
+  const entries = [];
+  try {
+    const parsed = JSON.parse(pinsJson);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { primary: "", entries };
+    }
+    if (typeof parsed.referee === "string") {
+      const fp = computeKeyFingerprint(parsed.referee);
+      if (fp) entries.push({ label: "referee", fingerprint: fp });
+    }
+    if (Array.isArray(parsed.players)) {
+      for (const p of parsed.players) {
+        if (p && typeof p === "object" && !Array.isArray(p) && typeof p.pubkey === "string") {
+          const fp = computeKeyFingerprint(p.pubkey);
+          if (fp) {
+            const label = typeof p.handle === "string" && p.handle ? `player:${p.handle}` : "player";
+            entries.push({ label, fingerprint: fp });
+          }
+        }
+      }
+    }
+    return { primary: entries.length > 0 ? entries[0].fingerprint : "", entries };
+  } catch {
+    return { primary: "", entries };
+  }
 }
 
 export function evaluateArtifact({
@@ -79,31 +168,119 @@ export function evaluateArtifact({
   wasmPath,
   mode,
   artifactPath,
-  pinnedPubkeyHex,
+  pinnedPubkeyHex = "",
   expectedReceiptSha256 = "",
   pinnedRole = "RUNNER",
+  pins = "",
 }) {
-  if (mode !== "log" && mode !== "sidecar") {
+  if (mode !== "log" && mode !== "sidecar" && mode !== "receipt") {
     return makeFailure({
       mode,
       artifactPath,
       keyFingerprint: "",
       expectedReceiptSha256,
       errorCode: "INVALID_MODE",
-      detail: "mode must be 'log' or 'sidecar'.",
+      detail: "mode must be 'log', 'sidecar', or 'receipt'.",
     });
   }
 
-  const keyFingerprint = computeKeyFingerprint(pinnedPubkeyHex);
-  if (!keyFingerprint) {
-    return makeFailure({
-      mode,
-      artifactPath,
-      keyFingerprint: "",
-      expectedReceiptSha256,
-      errorCode: "PINNED_PUBKEY_INVALID",
-      detail: "pinned_pubkey_hex must be exactly 64 lowercase hex characters.",
-    });
+  let keyFingerprint = "";
+  let receiptInlinePins = "";
+  let receiptPinsFile = "";
+  let receiptFingerprints = [];
+
+  if (mode === "receipt") {
+    if (typeof pins !== "string" || typeof pinnedPubkeyHex !== "string") {
+      return makeFailure({
+        mode,
+        artifactPath,
+        keyFingerprint: "",
+        expectedReceiptSha256: "",
+        errorCode: "SCHEMA_ERROR",
+        detail: "pins and pinned_pubkey_hex must be strings.",
+      });
+    }
+    if (pins.length > 0 && pinnedPubkeyHex.length > 0) {
+      return makeFailure({
+        mode,
+        artifactPath,
+        keyFingerprint: "",
+        expectedReceiptSha256: "",
+        errorCode: "SCHEMA_ERROR",
+        detail: "Provide either --pins or --pubkey in receipt mode, not both.",
+      });
+    }
+    if (pins.length > 0) {
+      if (fs.existsSync(pins)) {
+        let pStat;
+        try {
+          pStat = fs.statSync(pins);
+        } catch {
+          return makeFailure({
+            mode,
+            artifactPath,
+            keyFingerprint: "",
+            expectedReceiptSha256: "",
+            errorCode: "PINS_MISSING",
+            detail: "Pins file could not be inspected.",
+          });
+        }
+        if (!pStat.isFile()) {
+          return makeFailure({
+            mode,
+            artifactPath,
+            keyFingerprint: "",
+            expectedReceiptSha256: "",
+            errorCode: "PINS_NOT_FILE",
+            detail: "Pins path must be a regular file.",
+          });
+        }
+        if (pStat.size === 0 || pStat.size > MAX_ARTIFACT_BYTES) {
+          return makeFailure({
+            mode,
+            artifactPath,
+            keyFingerprint: "",
+            expectedReceiptSha256: "",
+            errorCode: "PINS_SIZE_INVALID",
+            detail: "Pins file must be between 1 byte and 16 MiB.",
+          });
+        }
+        receiptPinsFile = pins;
+      } else {
+        receiptInlinePins = pins;
+        const extracted = extractReceiptPinFingerprints(receiptInlinePins);
+        keyFingerprint = extracted.primary;
+        receiptFingerprints = extracted.entries;
+      }
+    } else if (pinnedPubkeyHex.length > 0) {
+      keyFingerprint = computeKeyFingerprint(pinnedPubkeyHex) || "";
+      if (!keyFingerprint) {
+        return makeFailure({
+          mode,
+          artifactPath,
+          keyFingerprint: "",
+          expectedReceiptSha256: "",
+          errorCode: "PINNED_PUBKEY_INVALID",
+          detail: "pinned_pubkey_hex must be exactly 64 lowercase hex characters.",
+        });
+      }
+      receiptInlinePins = JSON.stringify({ referee: pinnedPubkeyHex });
+      receiptFingerprints = [{ label: "referee", fingerprint: keyFingerprint }];
+    } else {
+      receiptInlinePins = "{}";
+    }
+  } else {
+    keyFingerprint = computeKeyFingerprint(pinnedPubkeyHex) || "";
+    if (!keyFingerprint) {
+      return makeFailure({
+        mode,
+        artifactPath,
+        keyFingerprint: "",
+        expectedReceiptSha256,
+        errorCode: "PINNED_PUBKEY_INVALID",
+        detail: "pinned_pubkey_hex must be exactly 64 lowercase hex characters.",
+      });
+    }
   }
 
   if (mode === "sidecar" && (typeof expectedReceiptSha256 !== "string" || !HEX64_RE.test(expectedReceiptSha256))) {
@@ -230,6 +407,113 @@ export function evaluateArtifact({
     };
   }
 
+  if (mode === "receipt") {
+    let pinsText = receiptInlinePins;
+    if (receiptPinsFile) {
+      const rawPinsBytes = new Uint8Array(fs.readFileSync(receiptPinsFile));
+      const decodedPins = Q.decodeFileBytes(rawPinsBytes);
+      if (!decodedPins.ok) {
+        return makeFailure({
+          mode,
+          artifactPath,
+          keyFingerprint,
+          expectedReceiptSha256: "",
+          errorCode: decodedPins.code,
+          detail: RECEIPT_EXPLAIN[decodedPins.code] || Q.explain(decodedPins.code),
+          pinnedFingerprints: receiptFingerprints,
+        });
+      }
+      pinsText = decodedPins.text;
+      const extracted = extractReceiptPinFingerprints(pinsText);
+      keyFingerprint = extracted.primary;
+      receiptFingerprints = extracted.entries;
+    }
+
+    const bad = Q.checkWellFormed(decoded.text) || Q.checkWellFormed(pinsText);
+    if (bad) {
+      return makeFailure({
+        mode,
+        artifactPath,
+        keyFingerprint,
+        expectedReceiptSha256: "",
+        errorCode: bad,
+        detail: RECEIPT_EXPLAIN[bad] || Q.explain(bad),
+        pinnedFingerprints: receiptFingerprints,
+      });
+    }
+
+    const raw = verifier.verifyReceiptV0Pinned(decoded.text, pinsText);
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return makeFailure({
+        mode,
+        artifactPath,
+        keyFingerprint,
+        expectedReceiptSha256: "",
+        errorCode: "RESULT_SHAPE_INVALID",
+        detail: Q.explain("RESULT_SHAPE_INVALID"),
+        pinnedFingerprints: receiptFingerprints,
+      });
+    }
+    if (parsed.ok === false && typeof parsed.code === "string") {
+      return makeFailure({
+        mode,
+        artifactPath,
+        keyFingerprint,
+        expectedReceiptSha256: "",
+        errorCode: parsed.code,
+        detail: RECEIPT_EXPLAIN[parsed.code] || Q.explain(parsed.code),
+        pinnedFingerprints: receiptFingerprints,
+      });
+    }
+    if (
+      parsed.ok !== true ||
+      parsed.verdict !== "PASS" ||
+      parsed.scope !== "receipt-signatures-only" ||
+      parsed.trust !== "caller-pinned" ||
+      parsed.schema !== "qor-receipt/v0" ||
+      typeof parsed.match_id !== "string" ||
+      parsed.match_id.length === 0 ||
+      !HEX64_RE.test(parsed.receipt_jcs_sha256) ||
+      !Array.isArray(parsed.verified_signers) ||
+      parsed.verified_signers.length < 2 ||
+      !parsed.verified_signers.every((s) => typeof s === "string" && s.length > 0)
+    ) {
+      return makeFailure({
+        mode,
+        artifactPath,
+        keyFingerprint,
+        expectedReceiptSha256: "",
+        errorCode: "RESULT_SHAPE_INVALID",
+        detail: Q.explain("RESULT_SHAPE_INVALID"),
+        pinnedFingerprints: receiptFingerprints,
+      });
+    }
+    return {
+      ok: true,
+      exit_code: 0,
+      mode,
+      artifact_path: artifactPath,
+      result: "PASS",
+      verdict: "PASS",
+      error_code: "",
+      key_fingerprint_sha256: keyFingerprint,
+      expected_receipt_sha256: "",
+      receipt_jcs_sha256: parsed.receipt_jcs_sha256,
+      schema: parsed.schema,
+      match_id: parsed.match_id,
+      verified_signers: parsed.verified_signers,
+      pinned_fingerprints: receiptFingerprints,
+      detail: "Receipt envelope signatures checked against caller-pinned key(s).",
+      scope_boundary: RECEIPT_SCOPE_BOUNDARY,
+    };
+  }
+
   // mode === "sidecar"
   const sv = Q.sidecarVerdict(verifier, decoded.text, expectedReceiptSha256, pinnedPubkeyHex);
   if (sv.code) {
@@ -288,6 +572,11 @@ export function formatStepSummary(report) {
   const safeDetail = sanitizeMarkdownInline(report.detail);
   const safeKeyFp = sanitizeMarkdownInline(report.key_fingerprint_sha256 || "NONE (invalid or missing pin)");
   const safeParent = sanitizeMarkdownInline(report.expected_receipt_sha256 || "NONE (invalid or missing digest)");
+  const safeMatchId = sanitizeMarkdownInline(report.match_id);
+  const safeReceiptSha = sanitizeMarkdownInline(report.receipt_jcs_sha256);
+  const safeSigners = Array.isArray(report.verified_signers)
+    ? report.verified_signers.map((s) => sanitizeMarkdownInline(s)).join(", ")
+    : "";
 
   const lines = [
     "### QorHub Offline Check",
@@ -299,6 +588,12 @@ export function formatStepSummary(report) {
   ];
   if (report.error_code) {
     lines.push(`- **Error code:** \`${safeError}\``);
+  }
+  if (report.mode === "receipt" && report.ok) {
+    lines.push(`- **Match ID:** \`${safeMatchId}\``);
+    lines.push(`- **Receipt JCS SHA-256:** \`${safeReceiptSha}\``);
+    lines.push(`- **Envelope signers checked:** \`${safeSigners}\``);
+    lines.push("- **Operational note:** Receipt envelope signatures only; does not replay match evidence or decide a winner.");
   }
   if (report.result === "ABSTAIN_UNCERTAIN" || report.result === "PARTIAL") {
     lines.push("- **Operational note:** Cryptographic signature and parent digest match caller pins, but this is **NOT** an operational PASS.");
@@ -313,6 +608,13 @@ export function formatStepSummary(report) {
     "#### 2. Caller-pinned key fingerprint",
     `- **Ed25519 raw pubkey SHA-256:** \`${safeKeyFp}\``,
   );
+  if (report.mode === "receipt" && Array.isArray(report.pinned_fingerprints)) {
+    for (const entry of report.pinned_fingerprints) {
+      const safeLabel = sanitizeMarkdownInline(entry.label);
+      const safeFp = sanitizeMarkdownInline(entry.fingerprint);
+      lines.push(`- **Pinned ${safeLabel} SHA-256:** \`${safeFp}\``);
+    }
+  }
   if (report.mode === "sidecar") {
     lines.push(`- **Expected parent receipt SHA-256:** \`${safeParent}\``);
   }
@@ -344,6 +646,7 @@ function parseArgs(argv, env) {
     pinnedPubkeyHex: env.QORHUB_PINNED_PUBKEY_HEX || "",
     expectedReceiptSha256: env.QORHUB_EXPECTED_RECEIPT_SHA256 || "",
     pinnedRole: env.QORHUB_PINNED_ROLE || "RUNNER",
+    pins: env.QORHUB_PINS || "",
     wasmPath: env.QORHUB_WASM_PATH || "",
     json: false,
   };
@@ -354,6 +657,7 @@ function parseArgs(argv, env) {
     else if (a === "--pubkey") opts.pinnedPubkeyHex = argv[++i] ?? "";
     else if (a === "--expected-receipt-sha256") opts.expectedReceiptSha256 = argv[++i] ?? "";
     else if (a === "--role") opts.pinnedRole = argv[++i] ?? "";
+    else if (a === "--pins") opts.pins = argv[++i] ?? "";
     else if (a === "--wasm") opts.wasmPath = argv[++i] ?? "";
     else if (a === "--json") opts.json = true;
     else if (a === "-h" || a === "--help") {
@@ -396,7 +700,7 @@ if (isMainModule()) {
   }
   if (opts.help) {
     console.log(
-      "Usage: verify.mjs --mode <log|sidecar> --artifact <path> --pubkey <64-hex> [--expected-receipt-sha256 <64-hex>] [--role <ROLE>] [--wasm <path>] [--json]"
+      "Usage: verify.mjs --mode <log|sidecar|receipt> --artifact <path> [--pubkey <64-hex>] [--pins <json-or-file>] [--expected-receipt-sha256 <64-hex>] [--role <ROLE>] [--wasm <path>] [--json]"
     );
     process.exit(0);
   }
@@ -409,6 +713,7 @@ if (isMainModule()) {
     pinnedPubkeyHex: opts.pinnedPubkeyHex,
     expectedReceiptSha256: opts.expectedReceiptSha256,
     pinnedRole: opts.pinnedRole,
+    pins: opts.pins,
   });
 
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -426,6 +731,9 @@ if (isMainModule()) {
     console.log(`Caller-pinned key SHA-256: ${report.key_fingerprint_sha256 || "NONE"}`);
     if (report.mode === "sidecar") {
       console.log(`Expected parent receipt SHA-256: ${report.expected_receipt_sha256 || "NONE"}`);
+    } else if (report.mode === "receipt" && report.receipt_jcs_sha256) {
+      console.log(`Receipt JCS SHA-256: ${sanitizeMarkdownInline(report.receipt_jcs_sha256)}`);
+      console.log(`Match ID: ${sanitizeMarkdownInline(report.match_id)}`);
     }
     console.log(report.scope_boundary);
   }

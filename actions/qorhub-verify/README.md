@@ -1,6 +1,6 @@
 # QorHub Offline Verify Action (`actions/qorhub-verify`)
 
-Portable, offline, fail-closed GitHub Action and local CLI for checking a signed `qorhub.log.v0.6` hash chain or `qortrio.sidecar.v1` artifact against a **caller-supplied Ed25519 public key**.
+Portable, offline, fail-closed GitHub Action and local CLI for checking a signed `qorhub.log.v0.6` hash chain, `qortrio.sidecar.v1` artifact, or `qor-receipt/v0` envelope against **caller-supplied Ed25519 public key(s)**.
 
 ## Security & Scope Posture
 - **Offline verification:** runs the repository's compiled `qor-verify-wasm` kernel in Node with zero network calls during verification, zero telemetry, zero secrets, and no `pull_request_target`.
@@ -8,14 +8,16 @@ Portable, offline, fail-closed GitHub Action and local CLI for checking a signed
 - **Explicit scope boundary:**
   - `log` mode checks canonical JSON formatting, sequence continuity, hash links, and Ed25519 signatures against the caller-pinned key only. It does **not** establish that tests ran, that all events were recorded, that no rollback occurred, or who operated any machine.
   - `sidecar` mode checks sidecar canonical JSON formatting, privacy invariants, Ed25519 signature against the caller-pinned key, and match against the caller-supplied parent receipt digest only. It does **not** check the parent receipt itself, does **not** decide a match winner, does **not** establish who operated a controller, and cleanly surfaces `ABSTAIN_UNCERTAIN` / `PARTIAL` without mislabeling them as an operational `PASS`.
+  - `receipt` mode (`qor-receipt/v0`) checks: Receipt envelope signatures only; does not replay match evidence or decide a winner.
 
 ## Inputs
 
 | Input | Required | Description |
 | --- | --- | --- |
-| `mode` | Yes | `log` (`qorhub.log.v0.6`) or `sidecar` (`qortrio.sidecar.v1`). |
-| `artifact_path` | Yes | Path to the `.jsonl` log or `.json` sidecar file. |
-| `pinned_pubkey_hex` | Yes | Caller-supplied 64-char lowercase hex Ed25519 public key. |
+| `mode` | Yes | `log` (`qorhub.log.v0.6`), `sidecar` (`qortrio.sidecar.v1`), or `receipt` (`qor-receipt/v0`). |
+| `artifact_path` | Yes | Path to the `.jsonl` log, `.json` sidecar, or `.json` receipt file. |
+| `pinned_pubkey_hex` | When `mode` is `log` or `sidecar` | Caller-supplied 64-char lowercase hex Ed25519 public key (also usable as a referee pin shortcut in `receipt` mode when `pins` is omitted). |
+| `pins` | In `receipt` mode (unless `pinned_pubkey_hex` is set) | Strict JSON string or file path with `{"referee":"<64-hex>","players":[{"handle":"home","pubkey":"<64-hex>"}]}` (at least one trust root required). |
 | `expected_receipt_sha256` | When `mode == sidecar` | Expected 64-char lowercase hex `qor-receipt/v0` JCS SHA-256 digest. |
 | `pinned_role` | No | Expected signer role in `log` mode (default: `RUNNER`). |
 
@@ -61,6 +63,15 @@ jobs:
           expected_receipt_sha256: "75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad"
 ```
 
+### 3. Checking a `qor-receipt/v0` envelope
+```yaml
+      - uses: ./actions/qorhub-verify
+        with:
+          mode: receipt
+          artifact_path: path/to/receipt.json
+          pins: '{"referee":"8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"}'
+```
+
 ## Reproducing Locally Without CI
 Any independent reviewer can reproduce the exact same check offline from a local checkout:
 
@@ -77,6 +88,12 @@ scripts/qorhub_check.sh \
   --artifact web/check/samples/stage01/match-valid-sidecar.json \
   --pubkey a6d2455ea3a5771aba9fcb037924114c92f9f325049f6b4269e739d9048bb869 \
   --expected-receipt-sha256 75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad
+
+# Receipt mode (example using JSON pins or a pins file)
+scripts/qorhub_check.sh \
+  --mode receipt \
+  --artifact path/to/receipt.json \
+  --pins path/to/pins.json
 ```
 
 Add `--json` for machine-readable output. Set `GITHUB_STEP_SUMMARY=/path/to/summary.md` to preview the exact Markdown summary rendered in GitHub Actions.

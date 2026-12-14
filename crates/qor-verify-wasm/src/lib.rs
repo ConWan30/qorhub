@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
 
-use qor_verify_core::jcs::{canonicalize, parse_strict, sha256_hex, validate_key_id, Value};
+use qor_verify_core::jcs::{
+    canonicalize, decode_hex, parse_strict, sha256_hex, validate_key_id, Value,
+};
 use qor_verify_core::vectors::run_vector_document;
 use qor_verify_core::{
-    verify_log_chain as verify_log_chain_core, verify_sidecar_v1 as verify_sidecar_v1_core,
-    RoleKey, VerifyError,
+    verify_log_chain as verify_log_chain_core, verify_receipt_v0 as verify_receipt_v0_core,
+    verify_sidecar_v1 as verify_sidecar_v1_core, ReceiptVerdict, RoleKey, VerifyError,
 };
 use wasm_bindgen::prelude::*;
 
@@ -290,4 +292,129 @@ pub fn verify_sidecar_v1(
         expected_parent_sha256,
         pinned_pubkey_hex,
     ))
+}
+
+struct ReceiptPins {
+    referee: Option<[u8; 32]>,
+    players: Vec<(String, [u8; 32])>,
+}
+
+fn decode_pubkey_hex_32(hex: &str) -> Result<[u8; 32], VerifyError> {
+    decode_hex(hex, 32)
+        .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok())
+        .ok_or(VerifyError::PinnedPubkeyInvalid)
+}
+
+fn parse_receipt_pins(pins_json: &str) -> Result<ReceiptPins, VerifyError> {
+    let value = parse_strict(pins_json.as_bytes())?;
+    let Value::Object(rows) = &value else {
+        return Err(VerifyError::SchemaError);
+    };
+    for (key, _) in rows {
+        if key != "referee" && key != "players" {
+            return Err(VerifyError::SchemaError);
+        }
+    }
+
+    let referee = match value.get("referee") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(hex)) => Some(decode_pubkey_hex_32(hex)?),
+        Some(_) => return Err(VerifyError::SchemaError),
+    };
+
+    let mut players: Vec<(String, [u8; 32])> = Vec::new();
+    if let Some(players_val) = value.get("players") {
+        let items = players_val.as_array().ok_or(VerifyError::SchemaError)?;
+        for item in items {
+            let Value::Object(entry_rows) = item else {
+                return Err(VerifyError::SchemaError);
+            };
+            if entry_rows.len() != 2 {
+                return Err(VerifyError::SchemaError);
+            }
+            let handle = item
+                .get("handle")
+                .and_then(Value::as_str)
+                .ok_or(VerifyError::SchemaError)?;
+            if handle.trim().is_empty() {
+                return Err(VerifyError::SchemaError);
+            }
+            if players.iter().any(|(existing, _)| existing == handle) {
+                return Err(VerifyError::SchemaError);
+            }
+            let pubkey_hex = item
+                .get("pubkey")
+                .and_then(Value::as_str)
+                .ok_or(VerifyError::SchemaError)?;
+            let pubkey = decode_pubkey_hex_32(pubkey_hex)?;
+            players.push((String::from(handle), pubkey));
+        }
+    }
+
+    if referee.is_none() && players.is_empty() {
+        return Err(VerifyError::NoTrustRoot);
+    }
+
+    Ok(ReceiptPins { referee, players })
+}
+
+fn verify_receipt_v0_pinned_impl(receipt_json: &str, pins_json: &str) -> Value {
+    let pins = match parse_receipt_pins(pins_json) {
+        Ok(pins) => pins,
+        Err(err) => return error_value(err.code()),
+    };
+    let player_refs: Vec<(&str, [u8; 32])> = pins
+        .players
+        .iter()
+        .map(|(handle, key)| (handle.as_str(), *key))
+        .collect();
+    match verify_receipt_v0_core(receipt_json.as_bytes(), pins.referee.as_ref(), &player_refs) {
+        Ok(summary) => {
+            let verdict_str = match summary.verdict {
+                ReceiptVerdict::Pass => "PASS",
+                ReceiptVerdict::Fail => "FAIL",
+            };
+            let mut rows = vec![
+                ("match_id", Value::String(summary.match_id)),
+                ("ok", Value::Bool(summary.verdict == ReceiptVerdict::Pass)),
+                (
+                    "receipt_jcs_sha256",
+                    Value::String(summary.receipt_jcs_sha256),
+                ),
+                ("schema", Value::String(summary.schema)),
+                (
+                    "scope",
+                    Value::String(String::from("receipt-signatures-only")),
+                ),
+                ("trust", Value::String(String::from("caller-pinned"))),
+                ("verdict", Value::String(String::from(verdict_str))),
+                (
+                    "verified_signers",
+                    Value::Array(
+                        summary
+                            .verified_signers
+                            .into_iter()
+                            .map(Value::String)
+                            .collect(),
+                    ),
+                ),
+            ];
+            if let Some(reason) = summary.reason {
+                rows.push(("reason", Value::String(reason)));
+            }
+            obj(rows)
+        }
+        Err(err) => error_value(err.code()),
+    }
+}
+
+/// Verify a `qor-receipt/v0` envelope against caller-pinned referee and/or player public keys.
+///
+/// `pins_json` must be a strict JSON object with optional `"referee"` (64-char lowercase hex
+/// pubkey or `null`) and optional `"players"` (array of `{"handle":"...","pubkey":"<64-hex>"}`),
+/// containing at least one trust root. Returns canonical JCS JSON; checks envelope signatures
+/// only (`scope: "receipt-signatures-only"`).
+#[wasm_bindgen]
+pub fn verify_receipt_v0_pinned(receipt_json: &str, pins_json: &str) -> String {
+    emit(&verify_receipt_v0_pinned_impl(receipt_json, pins_json))
 }

@@ -613,6 +613,9 @@ test("pilot transitions highlight exactly one selection and reset motion on manu
 function richPageHarness(opts = {}) {
   const els = {};
   const copied = [];
+  const downloads = [];
+  const revokedUrls = [];
+  let blobSeq = 0;
   const mkNode = (tag, id = "") => {
     let v = "";
     const node = {
@@ -623,6 +626,8 @@ function richPageHarness(opts = {}) {
       className: "",
       disabled: true,
       hidden: false,
+      href: "",
+      download: "",
       children: [],
       parentNode: null,
       listeners: {},
@@ -635,6 +640,10 @@ function richPageHarness(opts = {}) {
         if (idx !== -1) this.children.splice(idx, 1);
         child.parentNode = null;
       },
+      click() {
+        if (this.tagName === "a") downloads.push({ href: this.href, download: this.download });
+        if (this.listeners.click) this.listeners.click();
+      },
       classList: { add() {}, remove() {} },
       addEventListener(t, f) { this.listeners[t] = f; }
     };
@@ -646,23 +655,54 @@ function richPageHarness(opts = {}) {
     }
     return node;
   };
+  const bodyNode = mkNode("body", "body");
   const get = (id) => (els[id] ||= mkNode("div", id));
   get("simple-role-0").value = "RUNNER";
   get("simple-key-0").value = "";
+  get("receipt-referee").value = "";
+  get("receipt-player-handle-0").value = "";
+  get("receipt-player-key-0").value = "";
   get("copy-report").hidden = true;
   get("copy-report").disabled = true;
+  get("copy-card-md").hidden = true;
+  get("copy-card-md").disabled = true;
+  get("download-card-svg").hidden = true;
+  get("download-card-svg").disabled = true;
   const nav = opts.navigator !== undefined
     ? opts.navigator
     : { clipboard: { writeText(txt) { copied.push(txt); return Promise.resolve(); } } };
+  const blobPayloads = [];
+  function FakeBlob(parts, options) {
+    this.parts = parts;
+    this.type = options && options.type;
+    blobPayloads.push({ text: parts.join(""), type: this.type });
+  }
+  const fakeUrl = {
+    createObjectURL(blob) {
+      const id = "blob:qorcheck-" + (++blobSeq);
+      blob._url = id;
+      return id;
+    },
+    revokeObjectURL(u) { revokedUrls.push(u); }
+  };
+  function FileReaderFake() {
+    this.readAsArrayBuffer = (file) => {
+      this.result = file.bytes.buffer.slice(file.bytes.byteOffset, file.bytes.byteOffset + file.bytes.length);
+      this.onload();
+    };
+  }
   const page = sandbox({
-    document: { getElementById: get, createElement: (tag) => mkNode(tag) },
+    document: { body: bodyNode, getElementById: get, createElement: (tag) => mkNode(tag) },
     navigator: nav,
+    Blob: opts.Blob !== undefined ? opts.Blob : FakeBlob,
+    URL: opts.URL !== undefined ? opts.URL : fakeUrl,
     crypto: opts.crypto,
-    FileReader: function () {},
+    FileReader: FileReaderFake,
   });
   vm.runInContext(fs.readFileSync(path.join(CHECK, "samples/stage01/samples.js"), "utf8"), page);
   vm.runInContext(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), page, { filename: "app.js" });
-  return { els, get, page, copied };
+  const load = (id, text) => { els[id].listeners.change({ target: { files: [{ bytes: Buffer.from(text, "utf8") }] } }); };
+  return { els, get, page, copied, downloads, revokedUrls, blobPayloads, load };
 }
 
 test("12 T-0030 simple key helper: canonical pin JSON, Stage 01 fingerprints, and fail-closed errors", () => {
@@ -892,6 +932,693 @@ await testAsync("15 T-0030 strict untrimmed fingerprints, SHOULD-1/2 sync, and B
     assert.match(hClip.get("copy-status").textContent, expectedStatus);
     assert.doesNotMatch(hClip.get("copy-status").textContent, /Copied/);
   }
+});
+
+test("16 T-0033 scope-labelled cards (Markdown & SVG): PASS, FAIL, PARTIAL, ABSTAIN_UNCERTAIN and fail-closed", () => {
+  const stage01 = richPageHarness().page.QOR_STAGE01;
+  const prSample = stage01.pr;
+  const matchSample = stage01.match;
+  const wasmDigest = ctx.QOR_WASM_SHA256;
+  const bannedCard = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+
+  const assertSvgSafe = (svg) => {
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 840 \d+"/);
+    assert.ok(svg.includes("<title>"));
+    assert.ok(svg.includes("What this result cannot tell you"));
+    assert.ok(svg.includes(wasmDigest.slice(0, 16)));
+    const svgNoNs = svg.replace('xmlns="http://www.w3.org/2000/svg"', "");
+    assert.doesNotMatch(svgNoNs, /<script|href=|xlink:href=|url\(http|https?:\/\/|\son\w+\s*=|#(ffd700|d4af37|c9a227)/i);
+    assert.equal(svg.match(bannedCard), null);
+    for (const m of svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)) {
+      const decoded = m[1]
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&#61;/g, "=")
+        .replace(/&amp;/g, "&");
+      assert.ok(decoded.length <= 92, `SVG text line exceeds 92 chars (${decoded.length}): ${decoded}`);
+    }
+  };
+
+  // Log PASS
+  const logPass = {
+    mode: "log",
+    verdictLabel: Q.PINNED_PASS_LABEL,
+    ok: true,
+    errorCode: null,
+    trustedFingerprints: [{ role: "RUNNER", fingerprint: prSample.fp }],
+    entries: 3,
+    wasmSha256: wasmDigest,
+  };
+  const logPassMd = Q.formatScopeCardMarkdown(logPass);
+  const logPassSvg = Q.renderScopeCardSvg(logPass);
+  assert.ok(logPassMd.includes(Q.PINNED_PASS_LABEL));
+  assert.ok(logPassMd.includes("Entries checked:** `3`"));
+  assert.ok(logPassMd.includes(prSample.fp));
+  assert.ok(logPassMd.includes(wasmDigest));
+  assert.ok(logPassMd.includes("What this result cannot tell you:"));
+  assert.equal(logPassMd.match(bannedCard), null);
+  assertSvgSafe(logPassSvg);
+  assert.ok(logPassSvg.includes(prSample.fp));
+  assert.ok(logPassSvg.includes("Entries checked: 3"));
+  assert.ok(logPassSvg.includes("#57f2ca"));
+
+  // Log FAIL
+  const logFail = {
+    mode: "log",
+    verdictLabel: "FAIL CLOSED: BAD_SIGNATURE",
+    ok: false,
+    errorCode: "BAD_SIGNATURE",
+    trustedFingerprints: [{ role: "RUNNER", fingerprint: prSample.fp }],
+    entries: null,
+    wasmSha256: wasmDigest,
+  };
+  const logFailMd = Q.formatScopeCardMarkdown(logFail);
+  const logFailSvg = Q.renderScopeCardSvg(logFail);
+  assert.ok(logFailMd.includes("FAIL CLOSED: BAD_SIGNATURE"));
+  assert.ok(logFailMd.includes("Error code:** `BAD_SIGNATURE`"));
+  assert.ok(logFailMd.includes("What this result cannot tell you:"));
+  assert.equal(logFailMd.match(bannedCard), null);
+  assertSvgSafe(logFailSvg);
+  assert.ok(logFailSvg.includes("Error code: BAD_SIGNATURE"));
+  assert.ok(logFailSvg.includes("#ff8292"));
+
+  // Sidecar PASS, PARTIAL, ABSTAIN_UNCERTAIN, FAIL
+  for (const [verdict, okFlag, counts, expectedToneColor] of [
+    ["PASS", true, { pass: 6, fail: 0, abstain: 0, notScorable: 0 }, "#57f2ca"],
+    ["PARTIAL", false, { pass: 5, fail: 0, abstain: 0, notScorable: 1 }, "#b4a9ff"],
+    ["ABSTAIN_UNCERTAIN", false, { pass: 5, fail: 0, abstain: 1, notScorable: 0 }, "#b4a9ff"],
+    ["FAIL", false, { pass: 5, fail: 1, abstain: 0, notScorable: 0 }, "#ff8292"],
+  ]) {
+    const rep = {
+      mode: "sidecar",
+      verdict,
+      verdictLabel: `QorTrio: ${verdict} (caller-pinned)`,
+      ok: okFlag,
+      errorCode: null,
+      trustedFingerprints: [{ role: "SIGNER", fingerprint: matchSample.fp }],
+      parentDigest: matchSample.parent,
+      summary: counts,
+      wasmSha256: wasmDigest,
+    };
+    const md = Q.formatScopeCardMarkdown(rep);
+    const svg = Q.renderScopeCardSvg(rep);
+    assert.ok(md.includes(`QorTrio: ${verdict} (caller-pinned)`));
+    assert.ok(md.includes(`Status:** \`${verdict}\``));
+    assert.ok(md.includes(matchSample.fp));
+    assert.ok(md.includes(matchSample.parent));
+    assert.ok(md.includes("What this result cannot tell you:"));
+    assert.equal(md.match(bannedCard), null);
+    assertSvgSafe(svg);
+    assert.ok(svg.includes(`>${verdict}<`));
+    assert.ok(svg.includes(expectedToneColor));
+    assert.ok(svg.includes(matchSample.fp));
+    assert.ok(svg.includes(matchSample.parent));
+  }
+
+  // Fail closed on missing/invalid report shape
+  for (const bad of [
+    null,
+    undefined,
+    [],
+    {},
+    { mode: "other", ok: true, verdictLabel: "x", trustedFingerprints: [], wasmSha256: wasmDigest },
+    { mode: "log", ok: "yes", verdictLabel: "x", trustedFingerprints: [], wasmSha256: wasmDigest },
+    { mode: "log", ok: true, verdictLabel: "   ", trustedFingerprints: [], wasmSha256: wasmDigest },
+    { mode: "log", ok: true, verdictLabel: "x", trustedFingerprints: null, wasmSha256: wasmDigest },
+    { mode: "log", ok: true, verdictLabel: "x", trustedFingerprints: [], wasmSha256: "short" },
+    { mode: "log", ok: true, verdictLabel: "x", trustedFingerprints: [], wasmSha256: wasmDigest, entries: -1 },
+    { mode: "sidecar", ok: false, verdictLabel: "x", trustedFingerprints: [], wasmSha256: wasmDigest, summary: { pass: -1, fail: 0, abstain: 0, notScorable: 0 } },
+  ]) {
+    assert.throws(() => Q.formatScopeCardMarkdown(bad), /REPORT_SHAPE_INVALID/);
+    assert.throws(() => Q.renderScopeCardSvg(bad), /REPORT_SHAPE_INVALID/);
+  }
+});
+
+test("17 T-0033 adversarial escaping in scope cards: XSS, attributes, URIs, and Markdown injection", () => {
+  const wasmDigest = ctx.QOR_WASM_SHA256;
+  const payload = '<script>alert(1)</script> onload="alert(1)" href="https://evil.example" xlink:href="x" url(http://evil.example) &"\'<>\r\n> **injected** `code`';
+  const adversarialReport = {
+    mode: "sidecar",
+    verdictLabel: "FAIL CLOSED: " + payload,
+    ok: false,
+    errorCode: payload,
+    trustedFingerprints: [{ role: payload, fingerprint: "not-a-hex-fingerprint" }],
+    parentDigest: "**bold**\n> quote",
+    wasmSha256: wasmDigest,
+    scopeNote: payload,
+  };
+
+  const md = Q.formatScopeCardMarkdown(adversarialReport);
+  const svg = Q.renderScopeCardSvg(adversarialReport);
+
+  // Strict escaping present and no active tags/attributes/URLs
+  for (const out of [md, svg.replace('xmlns="http://www.w3.org/2000/svg"', "")]) {
+    assert.ok(out.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert.ok(out.includes("&amp;&quot;&#39;&lt;&gt;"));
+    assert.ok(out.includes("NONE (invalid or missing digest)"));
+    assert.ok(out.includes("NONE (invalid or missing key)"));
+    assert.ok(out.includes("What this result cannot tell you"));
+    assert.doesNotMatch(out, /<script/i);
+    assert.doesNotMatch(out, /\bonload\s*=/i);
+    assert.doesNotMatch(out, /xlink:href\s*=/i);
+    assert.doesNotMatch(out, /url\s*\(\s*http/i);
+    assert.doesNotMatch(out, /https?:\/\//i);
+    assert.ok(!out.includes("\r"));
+  }
+  assert.doesNotMatch(svg, /\bhref\s*=/i);
+  assert.doesNotMatch(md, /^>/m);
+});
+
+await testAsync("18 T-0033 DOM wiring: card buttons hidden pre-check, active post-check, reset on edit/mode, honest failure", async () => {
+  const h = richPageHarness();
+  const prSample = h.page.QOR_STAGE01.pr;
+  const matchSample = h.page.QOR_STAGE01.match;
+  const prPub = JSON.parse(prSample.pins)[0].key_id.slice(8);
+
+  // Hidden & disabled pre-check
+  for (const id of ["copy-report", "copy-card-md", "download-card-svg"]) {
+    assert.equal(h.get(id).hidden, true, id);
+    assert.equal(h.get(id).disabled, true, id);
+  }
+
+  // Run log check -> enabled
+  h.get("log-text").value = prSample.valid;
+  h.get("log-text").listeners.input();
+  h.get("simple-key-0").value = prPub;
+  h.get("simple-key-0").listeners.input();
+  h.get("run").listeners.click();
+  for (const id of ["copy-report", "copy-card-md", "download-card-svg"]) {
+    assert.equal(h.get(id).hidden, false, id);
+    assert.equal(h.get(id).disabled, false, id);
+  }
+
+  // Copy Markdown card
+  h.get("copy-card-md").listeners.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(h.copied.length, 1);
+  assert.ok(h.copied[0].includes("Scope-Labelled Card"));
+  assert.ok(h.copied[0].includes(prSample.fp));
+  assert.ok(h.copied[0].includes("What this result cannot tell you:"));
+  assert.equal(h.get("copy-status").textContent, "Copied Markdown card.");
+
+  // Download SVG card
+  h.get("download-card-svg").listeners.click();
+  assert.equal(h.downloads.length, 1);
+  assert.equal(h.downloads[0].download, "qorhub-log-card.svg");
+  assert.match(h.downloads[0].href, /^blob:qorcheck-/);
+  assert.equal(h.revokedUrls.length, 1);
+  assert.equal(h.blobPayloads[0].type, "image/svg+xml;charset=utf-8");
+  assert.ok(h.blobPayloads[0].text.includes('xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(h.blobPayloads[0].text.includes(prSample.fp));
+  assert.equal(h.get("copy-status").textContent, "Downloaded SVG card.");
+
+  // Edit resets all buttons and status
+  h.get("log-text").listeners.input();
+  for (const id of ["copy-report", "copy-card-md", "download-card-svg"]) {
+    assert.equal(h.get(id).hidden, true, id);
+    assert.equal(h.get(id).disabled, true, id);
+  }
+  assert.equal(h.get("copy-status").textContent, "");
+
+  // Switch to sidecar -> run ABSTAIN_UNCERTAIN -> copy & download
+  h.get("mode").value = "sidecar";
+  h.get("mode").listeners.change();
+  h.get("parent").value = matchSample.parent;
+  h.get("pubkey").value = matchSample.pub;
+  h.get("pubkey").listeners.input();
+  h.get("side-text").value = matchSample.valid;
+  h.get("side-run").listeners.click();
+  h.get("copy-card-md").listeners.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(h.copied.length, 2);
+  assert.ok(h.copied[1].includes("ABSTAIN_UNCERTAIN"));
+  assert.ok(h.copied[1].includes(matchSample.parent));
+  h.get("download-card-svg").listeners.click();
+  assert.equal(h.downloads.length, 2);
+  assert.equal(h.downloads[1].download, "qorhub-sidecar-card.svg");
+  assert.ok(h.blobPayloads[1].text.includes("ABSTAIN_UNCERTAIN"));
+  assert.ok(h.blobPayloads[1].text.includes(matchSample.fp));
+
+  // Mode switch clears buttons
+  h.get("mode").value = "log";
+  h.get("mode").listeners.change();
+  assert.equal(h.get("copy-card-md").hidden, true);
+  assert.equal(h.get("download-card-svg").hidden, true);
+
+  // Honest error status on clipboard rejection and Blob/URL download failure
+  const hErr = richPageHarness({
+    navigator: { clipboard: { writeText() { return Promise.reject(new Error("denied")); } } },
+    URL: { createObjectURL() { throw new Error("blob blocked"); }, revokeObjectURL() {} }
+  });
+  hErr.get("log-text").value = prSample.valid;
+  hErr.get("log-text").listeners.input();
+  hErr.get("simple-key-0").value = prPub;
+  hErr.get("simple-key-0").listeners.input();
+  hErr.get("run").listeners.click();
+  hErr.get("copy-card-md").listeners.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.match(hErr.get("copy-status").textContent, /Clipboard copy blocked/);
+  assert.doesNotMatch(hErr.get("copy-status").textContent, /Copied/);
+  hErr.get("download-card-svg").listeners.click();
+  assert.match(hErr.get("copy-status").textContent, /SVG card download failed/);
+  assert.doesNotMatch(hErr.get("copy-status").textContent, /Downloaded/);
+
+  const hSyncThrow = richPageHarness({
+    navigator: { clipboard: { writeText() { throw new Error("sync deny"); } } }
+  });
+  hSyncThrow.get("log-text").value = prSample.valid;
+  hSyncThrow.get("log-text").listeners.input();
+  hSyncThrow.get("simple-key-0").value = prPub;
+  hSyncThrow.get("simple-key-0").listeners.input();
+  hSyncThrow.get("run").listeners.click();
+  hSyncThrow.get("copy-card-md").listeners.click();
+  assert.match(hSyncThrow.get("copy-status").textContent, /Clipboard copy blocked/);
+  assert.doesNotMatch(hSyncThrow.get("copy-status").textContent, /Copied/);
+
+  const hNoBlob = richPageHarness({ Blob: null, URL: null });
+  hNoBlob.get("log-text").value = prSample.valid;
+  hNoBlob.get("log-text").listeners.input();
+  hNoBlob.get("simple-key-0").value = prPub;
+  hNoBlob.get("simple-key-0").listeners.input();
+  hNoBlob.get("run").listeners.click();
+  hNoBlob.get("download-card-svg").listeners.click();
+  assert.match(hNoBlob.get("copy-status").textContent, /SVG card download unavailable/);
+  assert.doesNotMatch(hNoBlob.get("copy-status").textContent, /Downloaded/);
+});
+
+function receiptKey(seed) {
+  const der = Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.alloc(32, seed)]);
+  const priv = crypto.createPrivateKey({ key: der, format: "der", type: "pkcs8" });
+  const pub = crypto.createPublicKey(priv).export({ format: "der", type: "spki" }).subarray(-32);
+  const pubHex = pub.toString("hex");
+  const fp = sha(pub);
+  return { priv, pubHex, fp, keyId16: fp.slice(0, 16) };
+}
+
+function buildSignedReceiptV0(opts = {}) {
+  const pHome = opts.home || receiptKey(1);
+  const ref = opts.referee || receiptKey(2);
+  const pAway = opts.away || null;
+  const players = [{ role: "home", player_id: "p", pubkey: pHome.pubHex, key_kind: "software" }];
+  if (pAway) players.push({ role: "away", player_id: "p2", pubkey: pAway.pubHex, key_kind: "software" });
+  const unsigned = {
+    schema: "qor-receipt/v0",
+    match: {
+      match_id: opts.matchId || "m1",
+      game: "demo",
+      platform: "pc",
+      scorebug_profile: "test",
+      mode: pAway ? "dual" : "single",
+      started_ms: 1,
+      ended_ms: 2
+    },
+    result: { home_score: 1, away_score: 0, quarter: 1, final_t_ms: 2, winner: "home", method: "end_menu_read" },
+    players,
+    referee: { pubkey: ref.pubHex, key_id: ref.keyId16, key_kind: "local" },
+    challenges: [],
+    checkpoints: {},
+    agreement: { timelines_agree: null, mismatches: [] },
+    signals: {},
+    trust_tier: pAway ? "dual-\u0061ttested" : "single-\u0061ttested"
+  };
+  const msg = Buffer.from(jcs(unsigned), "utf8");
+  const signFor = (declaredKey, signingKey) => ({
+    key_id: declaredKey.keyId16,
+    sig: crypto.sign(null, msg, (signingKey || declaredKey).priv).toString("hex")
+  });
+  const playerSigs = { home: signFor(pHome, opts.homeSigner) };
+  if (pAway) playerSigs.away = signFor(pAway, opts.awaySigner);
+  return jcs({
+    ...unsigned,
+    signatures: { players: playerSigs, referee: signFor(ref, opts.refSigner) }
+  });
+}
+
+test("19 T-0035 receipt loader gate, pin builders, and verifyReceiptV0WithKernel pass/fail paths", () => {
+  // Checked loader requires verify_receipt_v0_pinned
+  const bytes = Buffer.from(wasmBytes);
+  const name = "verify_receipt_v0_pinned";
+  for (let pos = bytes.indexOf(name); pos !== -1; pos = bytes.indexOf(name, pos + 1)) bytes[pos] = 120;
+  assert.equal(WebAssembly.Module.exports(new WebAssembly.Module(bytes)).some((e) => e.name === name), false);
+  assert.throws(() => Q.loadVerifierChecked(bytes, sha(bytes)), { message: "LOADER_ABI_MISMATCH" });
+
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const kAway = receiptKey(3);
+  const kOther = receiptKey(9);
+
+  // buildReceiptPinsJson & parseReceiptPinsJson
+  const refOnly = Q.buildReceiptPinsJson(kRef.pubHex, []);
+  assert.equal(refOnly.ok, true);
+  assert.equal(refOnly.pinsJson, JSON.stringify({ referee: kRef.pubHex, players: [] }));
+  assert.deepEqual(JSON.parse(JSON.stringify(refOnly.fingerprints)), [{ role: "REFEREE", pubkey: kRef.pubHex, fingerprint: kRef.fp }]);
+
+  const both = Q.buildReceiptPinsJson(kRef.pubHex, [
+    { handle: "home", pubkey: kHome.pubHex },
+    { handle: "away", pubkey: kAway.pubHex }
+  ]);
+  assert.equal(both.ok, true);
+  assert.equal(both.fingerprints.length, 3);
+  assert.equal(both.fingerprints[1].role, "PLAYER:home");
+  assert.equal(both.fingerprints[2].fingerprint, kAway.fp);
+  assert.equal(Q.parseReceiptPinsJson(both.pinsJson).ok, true);
+  assert.equal(Q.parseReceiptPinsJson(both.pinsJson).players.length, 2);
+
+  assert.equal(Q.buildReceiptPinsJson("", []).code, "NO_TRUST_ROOT");
+  assert.equal(Q.buildReceiptPinsJson(null, []).code, "NO_TRUST_ROOT");
+  assert.equal(Q.buildReceiptPinsJson(kRef.pubHex.toUpperCase(), []).code, "PINNED_PUBKEY_INVALID");
+  assert.equal(Q.buildReceiptPinsJson(kRef.pubHex + " ", []).code, "PINNED_PUBKEY_INVALID");
+  assert.equal(Q.buildReceiptPinsJson("", [{ handle: "home", pubkey: "bad" }]).code, "PINNED_PUBKEY_INVALID");
+  assert.equal(Q.buildReceiptPinsJson("", [{ handle: "   ", pubkey: kHome.pubHex }]).code, "SCHEMA_ERROR");
+  assert.equal(Q.buildReceiptPinsJson("", [{ handle: "home", pubkey: kHome.pubHex }, { handle: "home", pubkey: kAway.pubHex }]).code, "SCHEMA_ERROR");
+  assert.equal(Q.parseReceiptPinsJson(JSON.stringify({ referee: kRef.pubHex, extra: 1 })).ok, false);
+  assert.equal(Q.parseReceiptPinsJson(JSON.stringify({ referee: null, players: [] })).ok, false);
+
+  // Real PASS matching receipt.rs signed_envelope digest
+  const receiptJson = buildSignedReceiptV0();
+  const resRef = Q.verifyReceiptV0WithKernel(V, receiptJson, refOnly.pinsJson);
+  assert.equal(resRef.pass, true);
+  assert.equal(resRef.label, "Qor Receipt v0: ENVELOPE SIGNATURES VALID (caller-pinned; signatures only)");
+  assert.equal(resRef.matchId, "m1");
+  assert.equal(resRef.receiptSha256, "75d4f7239ec5d6b6e4cf6a32890e4754423202fbbd0ee3525d1902bdfb7031ad");
+  assert.deepEqual(JSON.parse(JSON.stringify(resRef.verifiedSigners)), ["home", "referee"]);
+  assert.ok(!/\bACCEPT\b/.test(resRef.label));
+  assert.ok(resRef.explanation.includes("does not replay match evidence or decide a winner"));
+
+  // Player-only pin also passes against real signed receipt
+  const playerOnly = Q.buildReceiptPinsJson("", [{ handle: "home", pubkey: kHome.pubHex }]);
+  assert.equal(Q.verifyReceiptV0WithKernel(V, receiptJson, playerOnly.pinsJson).pass, true);
+
+  // Dual player receipt
+  const dualReceipt = buildSignedReceiptV0({ away: kAway, matchId: "m-dual" });
+  const resDual = Q.verifyReceiptV0WithKernel(V, dualReceipt, both.pinsJson);
+  assert.equal(resDual.pass, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(resDual.verifiedSigners)), ["home", "away", "referee"]);
+
+  // Negative & error paths
+  assert.equal(Q.verifyReceiptV0WithKernel(V, receiptJson.replace('"match_id":"m1"', '"match_id":"m2"'), refOnly.pinsJson).code, "BAD_SIGNATURE");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, buildSignedReceiptV0({ refSigner: kOther }), refOnly.pinsJson).code, "BAD_SIGNATURE");
+  const sigIdx = receiptJson.indexOf('"signatures":');
+  const badKeyIdJson = receiptJson.slice(0, sigIdx) + receiptJson.slice(sigIdx).replace(kRef.keyId16, "0000000000000000");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, badKeyIdJson, refOnly.pinsJson).code, "BAD_KEY_ID");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, receiptJson, Q.buildReceiptPinsJson(kOther.pubHex, []).pinsJson).code, "INTERFACE_ROLE_KEY_MISMATCH");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, receiptJson, Q.buildReceiptPinsJson("", [{ handle: "home", pubkey: kOther.pubHex }]).pinsJson).code, "INTERFACE_ROLE_KEY_MISMATCH");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, receiptJson, "{}").code, "NO_TRUST_ROOT");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, receiptJson, JSON.stringify({ referee: kRef.pubHex, extra: 1 })).code, "SCHEMA_ERROR");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, receiptJson + "\r\n", refOnly.pinsJson).code, "CR_FORBIDDEN");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, "\ufeff" + receiptJson, refOnly.pinsJson).code, "BOM_FORBIDDEN");
+  assert.equal(Q.verifyReceiptV0WithKernel(V, "\ud800", refOnly.pinsJson).code, "INPUT_LONE_SURROGATE");
+
+  // Malformed kernel success output fails closed
+  for (const out of [
+    "nope",
+    JSON.stringify({ ok: true, verdict: "PASS", trust: "self-described", scope: "receipt-signatures-only", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: resRef.receiptSha256, verified_signers: ["referee"] }),
+    JSON.stringify({ ok: true, verdict: "PASS", trust: "caller-pinned", scope: "full", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: resRef.receiptSha256, verified_signers: ["referee"] }),
+    JSON.stringify({ ok: true, verdict: "PASS", trust: "caller-pinned", scope: "receipt-signatures-only", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: "short", verified_signers: ["referee"] }),
+  ]) {
+    assert.equal(Q.verifyReceiptV0WithKernel({ verifyReceiptV0Pinned: () => out }, "{}", "{}").code, "RESULT_SHAPE_INVALID");
+  }
+});
+
+test("20 T-0035 receipt plain-text, Markdown, and SVG cards: <= 92-char lines, XML escaping, scope honesty", () => {
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const wasmDigest = ctx.QOR_WASM_SHA256;
+  const bannedCard = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+
+  const built = Q.buildReceiptPinsJson(kRef.pubHex, [{ handle: "home", pubkey: kHome.pubHex }]);
+  const receiptJson = buildSignedReceiptV0();
+  const res = Q.verifyReceiptV0WithKernel(V, receiptJson, built.pinsJson);
+
+  const plain = Q.formatPlainReport({ mode: "receipt", verdict: res, fingerprints: built.fingerprints });
+  assert.ok(plain.includes("QorHub Offline Check (Qor Receipt v0)"));
+  assert.ok(plain.includes(Q.RECEIPT_PASS_LABEL));
+  assert.ok(plain.includes(res.receiptSha256));
+  assert.ok(plain.includes(kRef.fp));
+  assert.ok(plain.includes(kHome.fp));
+  assert.ok(plain.includes("Receipt envelope signatures only; does not replay match evidence or decide a winner."));
+  assert.equal(plain.match(bannedCard), null);
+
+  const report = Q.buildScopeReport({
+    mode: "receipt",
+    verdict: res,
+    fingerprints: built.fingerprints,
+    wasmSha256: wasmDigest
+  });
+  const md = Q.formatScopeCardMarkdown(report);
+  const svg = Q.renderScopeCardSvg(report);
+  assert.ok(md.includes("Qor Receipt v0"));
+  assert.ok(md.includes(res.receiptSha256));
+  assert.ok(md.includes("What this result cannot tell you:"));
+  assert.ok(md.includes("Receipt envelope signatures only; does not replay match evidence or decide a winner"));
+  assert.equal(md.match(bannedCard), null);
+
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 840 \d+"/);
+  assert.ok(svg.includes(wasmDigest.slice(0, 16)));
+  assert.ok(svg.includes(res.receiptSha256));
+  assert.ok(svg.includes("What this result cannot tell you"));
+  assert.equal(svg.match(bannedCard), null);
+  for (const m of svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)) {
+    const decoded = m[1]
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&#61;/g, "=").replace(/&amp;/g, "&");
+    assert.ok(decoded.length <= 92, `Receipt SVG text line exceeds 92 chars (${decoded.length}): ${decoded}`);
+  }
+
+  // Adversarial escaping in receipt matchId / errorCode / role
+  const xss = '<script>alert(1)</script> onload="x" &"\'<>';
+  const badReport = {
+    mode: "receipt",
+    verdictLabel: "FAIL CLOSED: " + xss,
+    ok: false,
+    errorCode: xss,
+    matchId: xss,
+    trustedFingerprints: [{ role: "PLAYER:" + xss, fingerprint: "bad" }],
+    wasmSha256: wasmDigest
+  };
+  const badSvg = Q.renderScopeCardSvg(badReport);
+  const badSvgNoNs = badSvg.replace('xmlns="http://www.w3.org/2000/svg"', "");
+  assert.ok(badSvg.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(badSvg.includes("&amp;&quot;&#39;&lt;&gt;"));
+  assert.doesNotMatch(badSvgNoNs, /<script|href=|xlink:href=|url\(http|https?:\/\/|\son\w+\s*=/i);
+});
+
+await testAsync("21 T-0035 receipt DOM flow: panels, live fingerprints, PASS/FAIL, card exports, and resets", async () => {
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const kAway = receiptKey(3);
+  const deferreds = [];
+  const h = richPageHarness({
+    crypto: {
+      subtle: {
+        digest(_alg, bytes) {
+          return new Promise((resolve, reject) => deferreds.push({ bytes, resolve, reject }));
+        }
+      }
+    }
+  });
+
+  // Switch to Qor Receipt (v0) mode
+  h.get("mode").value = "receipt";
+  h.get("mode").listeners.change();
+  assert.equal(h.get("log-panel").hidden, true);
+  assert.equal(h.get("side-panel").hidden, true);
+  assert.equal(h.get("receipt-panel").hidden, false);
+  assert.equal(h.get("receipt-trust-panel").hidden, false);
+  assert.equal(h.get("receipt-scope").hidden, false);
+  assert.equal(h.get("receipt-run").disabled, false);
+
+  // Empty pins fails closed NO_TRUST_ROOT
+  const singleReceipt = buildSignedReceiptV0();
+  h.get("receipt-text").value = singleReceipt;
+  h.get("receipt-text").listeners.input();
+  h.get("receipt-run").listeners.click();
+  assert.equal(h.get("verdict").textContent, "FAIL CLOSED: NO_TRUST_ROOT");
+  assert.equal(h.get("verdict").className, "verdict fail");
+
+  // Live SHA-256 fingerprint + async race safety on referee input
+  h.get("receipt-referee").value = kHome.pubHex;
+  h.get("receipt-referee").listeners.input();
+  h.get("receipt-referee").value = kRef.pubHex;
+  h.get("receipt-referee").listeners.input();
+  assert.equal(h.get("receipt-referee-fp").textContent, "SHA-256 fingerprint: " + kRef.fp);
+  deferreds[0].resolve(Buffer.from(kHome.fp, "hex").buffer);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(h.get("receipt-referee-fp").textContent, "SHA-256 fingerprint: " + kRef.fp);
+
+  // Fill home player + add away player, verify PASS & exports
+  h.get("receipt-player-handle-0").value = "home";
+  h.get("receipt-player-handle-0").listeners.input();
+  h.get("receipt-player-key-0").value = kHome.pubHex;
+  h.get("receipt-player-key-0").listeners.input();
+  assert.equal(h.get("receipt-player-fp-0").textContent, "SHA-256 fingerprint: " + kHome.fp);
+
+  h.get("receipt-run").listeners.click();
+  assert.equal(h.get("verdict").textContent, Q.RECEIPT_PASS_LABEL);
+  assert.equal(h.get("verdict").className, "verdict pass");
+  assert.equal(h.get("copy-report").disabled, false);
+  assert.equal(h.get("copy-card-md").disabled, false);
+  assert.equal(h.get("download-card-svg").disabled, false);
+
+  h.get("copy-card-md").listeners.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(h.copied.length, 1);
+  assert.ok(h.copied[0].includes("Qor Receipt v0"));
+  assert.ok(h.copied[0].includes("What this result cannot tell you:"));
+
+  h.get("download-card-svg").listeners.click();
+  assert.equal(h.downloads.length, 1);
+  assert.equal(h.downloads[0].download, "qorhub-receipt-card.svg");
+  assert.ok(h.blobPayloads[0].text.includes("Qor Receipt (v0)"));
+  for (const m of h.blobPayloads[0].text.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)) {
+    const decoded = m[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&#61;/g, "=").replace(/&amp;/g, "&");
+    assert.ok(decoded.length <= 92);
+  }
+
+  // Edits & + Add player reset output and hide export buttons
+  h.get("add-receipt-player").listeners.click();
+  assert.equal(h.get("receipt-players-rows").children.length, 1);
+  assert.equal(h.get("verdict").textContent, "No check run yet.");
+  assert.equal(h.get("copy-card-md").hidden, true);
+  assert.equal(h.get("download-card-svg").hidden, true);
+
+  // Advanced JSON pins file loads, syncs simple form, and verifies dual-player receipt
+  const dualReceipt = buildSignedReceiptV0({ away: kAway, matchId: "dual-99" });
+  const dualPins = Q.buildReceiptPinsJson(kRef.pubHex, [
+    { handle: "home", pubkey: kHome.pubHex },
+    { handle: "away", pubkey: kAway.pubHex }
+  ]).pinsJson;
+  h.load("receipt-file", dualReceipt);
+  h.load("receipt-pins-file", dualPins);
+  assert.equal(h.get("receipt-referee").value, kRef.pubHex);
+  h.get("receipt-pin-mode-json").listeners.click();
+  assert.equal(h.get("receipt-json-box").hidden, false);
+  h.get("receipt-run").listeners.click();
+  assert.equal(h.get("verdict").textContent, Q.RECEIPT_PASS_LABEL);
+  assert.ok(h.get("explain").textContent.includes("dual-99"));
+
+  // Typing in receipt text clears verdict and buttons
+  h.get("receipt-text").listeners.input();
+  assert.equal(h.get("verdict").textContent, "No check run yet.");
+  assert.equal(h.get("copy-report").hidden, true);
+});
+
+test("22 T-0035 multi-listener DOM regression & honest SCHEMA_ERROR wording", () => {
+  // NIT-1: SCHEMA_ERROR explains both log and receipt shapes honestly
+  const schemaMsg = Q.explain("SCHEMA_ERROR");
+  assert.ok(schemaMsg.includes("{role, key_id}"));
+  assert.ok(schemaMsg.includes('"referee"') && schemaMsg.includes('"players"'));
+  const logSchemaFail = Q.pinnedVerdict(V, happy, "{}");
+  assert.equal(logSchemaFail.code, "SCHEMA_ERROR");
+  assert.equal(logSchemaFail.explanation, schemaMsg);
+  const receiptSchemaFail = Q.verifyReceiptV0WithKernel(V, buildSignedReceiptV0(), JSON.stringify({ extra: 1 }));
+  assert.equal(receiptSchemaFail.code, "SCHEMA_ERROR");
+  assert.equal(receiptSchemaFail.explanation, schemaMsg);
+
+  // BLOCK-1: array-backed addEventListener ensures clearVerdict() never duplicates listeners
+  const els = {};
+  const mkMultiNode = (tag, id = "") => {
+    let v = "";
+    const listenerLists = {};
+    const node = {
+      tagName: tag,
+      id,
+      textContent: "",
+      className: "",
+      disabled: true,
+      hidden: false,
+      children: [],
+      parentNode: null,
+      listenerLists,
+      files: [],
+      dataset: {},
+      setAttribute(name, value) { this[name] = value; },
+      appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx !== -1) this.children.splice(idx, 1);
+        child.parentNode = null;
+      },
+      classList: { add() {}, remove() {} },
+      addEventListener(t, f) { (listenerLists[t] ||= []).push(f); },
+      dispatch(t, evt) { for (const fn of (listenerLists[t] || [])) fn(evt); }
+    };
+    if (id.endsWith("-text") || id === "receipt-pins-json") {
+      Object.defineProperty(node, "value", {
+        get() { return v; },
+        set(x) { v = String(x).replace(/\r\n?/g, "\n"); },
+      });
+    } else {
+      node.value = "";
+    }
+    return node;
+  };
+  const get = (id) => (els[id] ||= mkMultiNode("div", id));
+  get("simple-role-0").value = "RUNNER";
+  get("simple-key-0").value = "";
+  get("receipt-referee").value = "";
+  get("receipt-player-handle-0").value = "";
+  get("receipt-player-key-0").value = "";
+
+  const page = sandbox({
+    document: { body: mkMultiNode("body", "body"), getElementById: get, createElement: (tag) => mkMultiNode(tag) },
+    navigator: { clipboard: { writeText() { return Promise.resolve(); } } },
+    FileReader: function () {},
+  });
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "samples/stage01/samples.js"), "utf8"), page);
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), page, { filename: "app.js" });
+
+  get("mode").value = "receipt";
+  get("mode").dispatch("change");
+
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const kAway = receiptKey(3);
+
+  // Fire repeated input events (each invokes clearVerdict()) and assert listener counts stay at 1
+  for (let i = 0; i < 4; i++) {
+    get("receipt-referee").value = kRef.pubHex.slice(0, 60 + i);
+    get("receipt-referee").dispatch("input");
+    get("receipt-text").value = "{}";
+    get("receipt-text").dispatch("input");
+  }
+  assert.equal(get("add-receipt-player").listenerLists.click.length, 1);
+  assert.equal(get("receipt-run").listenerLists.click.length, 1);
+  assert.equal(get("receipt-referee").listenerLists.input.length, 1);
+
+  // Click + Add player ONCE -> exactly 1 extra row added
+  get("add-receipt-player").dispatch("click");
+  assert.equal(get("receipt-players-rows").children.length, 1);
+
+  // Fill dual receipt + keys and re-check cleanly twice
+  const dualReceipt = buildSignedReceiptV0({ away: kAway, matchId: "multi-1" });
+  get("receipt-text").value = dualReceipt;
+  get("receipt-text").dispatch("input");
+  get("receipt-referee").value = kRef.pubHex;
+  get("receipt-referee").dispatch("input");
+  get("receipt-player-handle-0").value = "home";
+  get("receipt-player-handle-0").dispatch("input");
+  get("receipt-player-key-0").value = kHome.pubHex;
+  get("receipt-player-key-0").dispatch("input");
+
+  const extraRow = get("receipt-players-rows").children[0];
+  const extraInputs = extraRow.children.flatMap((lbl) => lbl.children.filter((c) => c.tagName === "input"));
+  extraInputs[0].value = "away";
+  extraInputs[0].dispatch("input");
+  extraInputs[1].value = kAway.pubHex;
+  extraInputs[1].dispatch("input");
+
+  get("receipt-run").dispatch("click");
+  assert.equal(get("verdict").textContent, Q.RECEIPT_PASS_LABEL);
+  assert.equal(get("verdict").className, "verdict pass");
+
+  // Re-checking works cleanly without stale or duplicate state
+  get("receipt-run").dispatch("click");
+  assert.equal(get("verdict").textContent, Q.RECEIPT_PASS_LABEL);
+  assert.ok(get("explain").textContent.includes("home, away, referee"));
 });
 
 console.log(results.join("\n"));
