@@ -1,6 +1,6 @@
 # QorHub
 
-QorHub checks whether a signed work log or match record still matches what someone signed, right in your browser.
+QorHub is a free, open-source tool that checks whether a match record, receipt or work log has changed since it was signed. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.
 
 ## Try it in 60 seconds
 

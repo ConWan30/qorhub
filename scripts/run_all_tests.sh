@@ -41,7 +41,7 @@ min_count_for() {
     contracts) echo 11 ;;
     run-vectors) echo 34 ;;
     console) echo 4 ;;
-    check-page) echo 54 ;;
+    check-page) echo 55 ;;
     *) return 1 ;;
   esac
 }
@@ -144,7 +144,7 @@ run_self_test() {
   ff=$(min_count_for format-freeze) || { echo "SELF-TEST FAIL: min_count_for format-freeze failed" >&2; return 1; }
   [ "$ff" -eq 3 ] || { echo "SELF-TEST FAIL: expected format-freeze floor 3, got $ff" >&2; return 1; }
   cp=$(min_count_for check-page) || { echo "SELF-TEST FAIL: min_count_for check-page failed" >&2; return 1; }
-  [ "$cp" -eq 54 ] || { echo "SELF-TEST FAIL: expected check-page floor 54, got $cp" >&2; return 1; }
+  [ "$cp" -eq 55 ] || { echo "SELF-TEST FAIL: expected check-page floor 55, got $cp" >&2; return 1; }
   if evaluate_unittest_output format-freeze 0 $'...\nRan 2 tests in 0.01s\n\nOK'; then
     echo "SELF-TEST FAIL: evaluate_unittest_output allowed dropped format-freeze count 2 < 3" >&2
     return 1

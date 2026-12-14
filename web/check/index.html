@@ -106,6 +106,7 @@
     </details>
     <details>
       <summary>What this checks</summary>
+      <p>QorHub checks whether anyone changed the signed parts of this example.</p>
       <p class="explain" id="pilot-explain"></p>
       <pre id="pilot-key"></pre>
     </details>
@@ -323,6 +324,7 @@
 
   <section id="log-scope" class="card wide scope">
     <h2>What a passing check covers</h2>
+    <p>A pass means the signed steps in this log are in order and their signatures match the keys you chose.</p>
     <p>A pass means: strict canonical line bytes, intact sequence and hash links, and valid Ed25519 signatures from your pinned role/key set. It is not an operational <em>ACCEPT</em>: it does not check rollback or high-water marks, timestamps, entry limits, the full entry schema, or the v0.6 interface gate. Use the offline Python checker for the full replay.</p>
   </section>
   <section id="receipt-scope" class="card wide scope" hidden>

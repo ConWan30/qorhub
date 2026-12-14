@@ -594,6 +594,16 @@ test("Pages shares the original offline logo and disables motion including pseud
   assert.doesNotMatch(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), /innerHTML|\beval\s*\(|\.animate\(/);
 });
 
+test("T-0047 Start here comes first, followed by a closed What is QorHub? overview", () => {
+  const home = fs.readFileSync(path.join(CHECK, "../index.html"), "utf8");
+  const main = home.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)[1];
+  const firstAction = main.search(/<(?:a|button|summary)\b/i);
+  assert.match(main.slice(firstAction), /^<a class="launch" href="check\/index\.html">\s*<span>Start here<\/span>/);
+  const overview = main.match(/<\/section>\s*<details\b([^>]*)>\s*<summary>What is QorHub\?<\/summary>/i);
+  assert.ok(overview && overview.index > firstAction, "overview must follow the demo");
+  assert.doesNotMatch(overview[1], /\sopen\b/i, "overview must start closed");
+});
+
 test("T-0045 Start here checks the original immediately, then the edited copy", () => {
   const home = fs.readFileSync(path.join(CHECK, "../index.html"), "utf8");
   assert.match(home, /class="launch" href="check\/index\.html"><span>Start here/);

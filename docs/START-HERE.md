@@ -1,5 +1,7 @@
 # Check a record in 60 seconds
 
+QorHub is a free, open-source tool that checks whether a match record, receipt or work log has changed since it was signed. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.
+
 [Open QorHub](https://conwan30.github.io/qorhub/) and tap **Start here**. The original work log passes. Tap **Now tamper it** to try an edited copy. The signature no longer matches.
 
 The sample uses an example key. For real records, get the expected key from a source you trust separately. A pass tells you what matched. It cannot tell you who held a controller or whether a reviewer approved the work.

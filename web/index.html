@@ -63,6 +63,27 @@
     </section>
 
     <details>
+      <summary>What is QorHub?</summary>
+      <p>QorHub is a free, open-source tool that checks whether a match record, receipt or work log has changed since it was signed.</p>
+
+      <h2>Who uses it?</h2>
+      <p>Players and leagues check match records for edits. Developers check logs from the command line or with a GitHub Action.</p>
+
+      <h2>How does it work?</h2>
+      <p>A private key creates a digital signature. QorHub checks it with the matching public key. Change one letter in the signed text and the signature breaks. The check runs on your device. Nothing gets uploaded.</p>
+
+      <h2>What do PASS and FAIL mean?</h2>
+      <p><strong>PASS</strong> means the signed parts match what was signed with the key you chose. <strong>FAIL</strong> can mean the record changed or the key is wrong.</p>
+      <p>Sample keys are for practice only. For a real check, get the public key from a source you trust.</p>
+
+      <h2>What can’t a pass tell me?</h2>
+      <p>It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.</p>
+
+      <h2>Where does QorTime fit in?</h2>
+      <p>QorTime makes match records. Anyone can use QorHub to check them.</p>
+    </details>
+
+    <details>
       <summary>Go deeper</summary>
       <p>In the <a href="check/index.html#mode-dock-h">workbench</a>, check your own log, receipt, sidecar or bundle. The observatory shows which layers agree.</p>
       <p>For a local replay, open the <a href="https://github.com/ConWan30/qorhub/tree/main/ideas/agent-hub-console">offline console</a> from a downloaded copy.</p>
