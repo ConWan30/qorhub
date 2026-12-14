@@ -834,6 +834,8 @@
   } catch (e) {
     $("engine").textContent = "Kernel: not loaded (" + e.message + (e.digest ? "; runtime sha256 " + e.digest : "") + ")";
     $("engine").className = "engine bad";
+    $("pilot-verdict").textContent = "Checker unavailable. See the engine details below.";
+    $("selection").textContent = "No result";
   }
 
   applyAlignmentStage("pilot", null, "bundle", null);
@@ -843,10 +845,14 @@
   if (verifier && globalThis.QOR_STAGE01) {
     var previous = null;
     function selectPilotButton(btn, label, sampleMode, result, keyInfo, rawInput, loadConfig) {
-      $("selection").textContent = label;
+      $("selection").textContent = label + (sampleMode === "log" && result.pass ? " · PASS" : "");
       if (previous) previous.setAttribute("aria-pressed", "false");
       btn.setAttribute("aria-pressed", "true");
       previous = btn;
+      $("sample-note").textContent = sampleMode === "log" && result.code === "BAD_SIGNATURE"
+        ? "The edited copy no longer matches the signature. Check the original again to compare."
+        : "Compare the original log with an edited copy. Both use the same example key. No files are changed.";
+      $("sample-note").hidden = sampleMode !== "log";
       show($("pilot-verdict"), $("pilot-explain"), $("pilot-raw"), result);
       applyAlignmentStage("pilot", null, sampleMode, result);
       $("pilot-key").textContent = keyInfo;
@@ -867,7 +873,7 @@
         if (!button) return;
         button.disabled = false;
         button.setAttribute("aria-pressed", "false");
-        button.addEventListener("click", function () {
+        function runLogOrSidecarSample() {
           var input = sample[variant];
           var result = match
             ? Q.sidecarVerdict(verifier, input, sample.parent, sample.pub)
@@ -879,7 +885,7 @@
             (match ? "\nExpected receipt SHA-256: " + sample.parent : "");
           selectPilotButton(
             button,
-            (match ? "Track B · Match" : "Track A · Agent review") + (variant === "valid" ? " / Original" : " / Edited"),
+            (match ? "Track B · Match" : "Track A · Log") + (variant === "valid" ? " / Original" : " / Edited"),
             match ? "sidecar" : "log",
             result,
             keyInfo,
@@ -888,7 +894,9 @@
               ? { mode: "sidecar", sideText: input, parent: sample.parent, pub: sample.pub }
               : { mode: "log", logText: input, pins: sample.pins }
           );
-        });
+        }
+        button.addEventListener("click", runLogOrSidecarSample);
+        if (!match && variant === "valid") runLogOrSidecarSample();
       });
     });
 

@@ -13,30 +13,24 @@
 <header class="top check-top">
   <div class="brand-cluster">
     <h1 class="top-title"><span class="brand" role="img" aria-label="QorHub"></span><span class="slash-tag">/check</span></h1>
-    <p id="engine" class="engine" role="status">Kernel: loading…</p>
   </div>
-  <p class="sub">Inspect coupled bundles, multi-party receipts, controller sidecars, and signed agent logs locally with the <code>qor-verify-wasm</code> kernel. After page load, everything runs offline with zero uploads.</p>
+  <p class="sub">Try a sample. Your files stay on this device.</p>
 </header>
 
 <main class="grid">
   <section class="card wide pilot-card" aria-labelledby="pilot-h">
-    <div class="card-head-row">
-      <div>
-        <p class="eyebrow">Interactive Cryptographic Observatory</p>
-        <h2 id="pilot-h">Stage 01 · Alignment Examples (All 4 Modes)</h2>
-      </div>
-      <span class="scope-chip">CALLER-PINNED · LOCAL WASM</span>
+    <h2 id="pilot-h">Does the signature match?</h2>
+    <p class="eyebrow" id="selection">Checking the sample…</p>
+    <div id="pilot-verdict" class="verdict idle" role="status">Waiting for the checker…</div>
+    <div class="track-btns">
+      <button type="button" disabled id="pr-tampered">Now tamper it</button>
+      <button type="button" class="secondary" disabled id="pr-valid">Check original log</button>
     </div>
-    <p class="hint">Run signed originals against tampered or uncertain variants across every supported protocol. Embedded example keys are synthetic and are not independent identity evidence.</p>
-
-    <div class="tracks">
-      <div class="track">
-        <strong>Track A · Agent log (<code>v0.6</code>)</strong>
-        <div class="track-btns">
-          <button type="button" disabled id="pr-valid">Check original log</button>
-          <button type="button" disabled id="pr-tampered">Check edited log</button>
-        </div>
-      </div>
+    <p class="hint" id="sample-note">Compare the original log with an edited copy. Both use the same example key. No files are changed.</p>
+    <details>
+      <summary>Go deeper · More samples and observatory</summary>
+      <p class="hint">All samples use synthetic keys. They cannot establish anyone’s identity.</p>
+      <div class="tracks">
       <div class="track">
         <strong>Track B · QorTrio sidecar (<code>v1</code>)</strong>
         <div class="track-btns">
@@ -60,12 +54,6 @@
         </div>
       </div>
     </div>
-
-    <div class="pilot-stage-head">
-      <p class="eyebrow" id="selection">Sample result</p>
-      <button id="pilot-load" type="button" class="secondary" hidden disabled>Load into workbench →</button>
-    </div>
-
     <div class="align-stage-frame">
       <svg id="pilot-align-stage" class="align-stage" viewBox="0 0 820 118" data-state="idle" data-seam="none" role="img" aria-label="Example layer alignment state">
         <rect id="pilot-stage-bg" class="stage-bg" x="1" y="1" width="818" height="116" rx="12"/>
@@ -114,10 +102,13 @@
         </g>
       </svg>
     </div>
-
-    <div id="pilot-verdict" class="verdict idle" role="status">Select an example above.</div>
-    <p class="explain" id="pilot-explain"></p>
-    <pre id="pilot-key"></pre>
+      <button id="pilot-load" type="button" class="secondary" hidden disabled>Load into workbench →</button>
+    </details>
+    <details>
+      <summary>What this checks</summary>
+      <p class="explain" id="pilot-explain"></p>
+      <pre id="pilot-key"></pre>
+    </details>
     <details><summary>Inspect example bytes</summary><pre id="pilot-input"></pre></details>
     <details><summary>Example kernel output</summary><pre id="pilot-raw"></pre></details>
   </section>
@@ -343,7 +334,7 @@
     <p>Checks only the layers present in the bundle against your caller-pinned <code>qorhub.keys.v1</code> manifest. It is not operational approval, does not replay unbundled evidence or decide a match winner, and <code>ABSTAIN_UNCERTAIN</code> or <code>PARTIAL</code> is never a <code>PASS</code>.</p>
   </section>
 </main>
-<footer class="foot">Apache-2.0 · runs offline · <code>web/check/</code></footer>
+<footer class="foot"><p id="engine" class="engine" role="status">Kernel loading…</p>Apache-2.0 · runs offline · <code>web/check/</code></footer>
 <script src="generated/qor-verify-wasm.js"></script>
 <script src="generated/conformance-vectors.js"></script>
 <script src="check-core.js"></script>

@@ -576,7 +576,8 @@ test("Pages root is script-free, local by default and linked relative to the pro
   assert.match(html, /default-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'/);
   assert.doesNotMatch(html, /<script|<iframe|<form|<base |\son\w+\s*=|unsafe-inline|@import|\bLIVE\b|attest(ed|ation)/i);
   assert.deepEqual([...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1]),
-    ["check/styles.css", "check/qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "https://github.com/ConWan30/qorhub", "https://qortime.com", "check/"]);
+    ["check/styles.css", "check/qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "https://github.com/ConWan30/qorhub", "https://qortime.com", "check/index.html",
+      "check/index.html#mode-dock-h", "https://github.com/ConWan30/qorhub/tree/main/ideas/agent-hub-console"]);
   const workflow = fs.readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
   assert.ok(workflow.includes("cp web/index.html _site/index.html"));
   assert.ok(workflow.includes("qorhub-logo.svg"));
@@ -593,10 +594,26 @@ test("Pages shares the original offline logo and disables motion including pseud
   assert.doesNotMatch(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), /innerHTML|\beval\s*\(|\.animate\(/);
 });
 
+test("T-0045 Start here checks the original immediately, then the edited copy", () => {
+  const home = fs.readFileSync(path.join(CHECK, "../index.html"), "utf8");
+  assert.match(home, /class="launch" href="check\/index\.html"><span>Start here/);
+  const { get, page } = pageHarness();
+  assert.equal(get("pr-valid")["aria-pressed"], "true");
+  assert.equal(get("pilot-input").textContent, page.QOR_STAGE01.pr.valid);
+  assert.equal(get("pilot-verdict").textContent, Q.PINNED_PASS_LABEL);
+  assert.match(get("selection").textContent, /PASS$/);
+  assert.equal(JSON.parse(get("pilot-raw").textContent).ok, true);
+  get("pr-tampered").listeners.click();
+  assert.equal(get("pilot-input").textContent, page.QOR_STAGE01.pr.tampered);
+  assert.equal(get("pilot-verdict").textContent, "FAIL CLOSED: BAD_SIGNATURE");
+  assert.equal(JSON.parse(get("pilot-raw").textContent).code, "BAD_SIGNATURE");
+  assert.doesNotMatch(get("selection").textContent, /PASS/);
+});
+
 test("pilot transitions highlight exactly one selection and reset motion on manual edit", () => {
   const { get } = pageHarness();
-  for (const [id, tone, pulse] of [["pr-valid", "pass", "a"], ["match-valid", "idle", "b"],
-    ["match-tampered", "fail", "a"], ["pr-tampered", "fail", "b"]]) {
+  for (const [id, tone, pulse] of [["pr-valid", "pass", "b"], ["match-valid", "idle", "a"],
+    ["match-tampered", "fail", "b"], ["pr-tampered", "fail", "a"]]) {
     get(id).listeners.click();
     assert.equal(get("pilot-verdict").className, `verdict ${tone}`);
     assert.equal(get("pilot-verdict").dataset.pulse, pulse);

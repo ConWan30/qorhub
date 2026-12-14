@@ -21,6 +21,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -77,6 +78,39 @@ def _find_chrome() -> str | None:
         if c and pathlib.Path(c).is_file():
             return c
     return None
+
+
+READY_PREDICATE_JS = (
+    'Boolean(typeof document !== "undefined" && document.body '
+    '&& document.body.getAttribute("data-qorhub-ready") === "true")'
+)
+
+
+def _is_transient_nav_error(exc: BaseException) -> bool:
+    """Return True when DevTools eval fails transiently during navigation."""
+    msg = str(exc)
+    return (
+        "Execution context was destroyed" in msg
+        or "Cannot find context" in msg
+    )
+
+
+def _wait_for_ui_ready(
+    eval_fn,
+    timeout_s: float = 10.0,
+    poll_s: float = 0.1,
+) -> bool:
+    """Poll READY_PREDICATE_JS until True or timeout, retrying transient nav errors."""
+    t_end = time.time() + timeout_s
+    while time.time() < t_end:
+        try:
+            if eval_fn(READY_PREDICATE_JS) is True:
+                return True
+        except Exception as exc:
+            if not _is_transient_nav_error(exc):
+                raise
+        time.sleep(poll_s)
+    return False
 
 
 class _MiniCdpClient:
@@ -226,6 +260,81 @@ class TestSamplesPythonChecker(unittest.TestCase):
         self.assertEqual(report["reject"]["code"], "BAD_SIGNATURE")
         self.assertEqual(report["reject"]["field_path"], "/sig")
 
+    def test_wait_for_ui_ready_handles_null_body_and_fails_closed(self) -> None:
+        self.assertIn("document.body &&", READY_PREDICATE_JS)
+
+        responses: list[object] = [
+            False,
+            AssertionError("JS exception: {'text': 'Execution context was destroyed'}"),
+            True,
+        ]
+        seen_exprs: list[str] = []
+
+        def fake_eval(expr: str):
+            seen_exprs.append(expr)
+            item = responses.pop(0)
+            if isinstance(item, BaseException):
+                raise item
+            return item
+
+        self.assertTrue(_wait_for_ui_ready(fake_eval, timeout_s=1.0, poll_s=0.0))
+        self.assertEqual(seen_exprs, [READY_PREDICATE_JS] * 3)
+
+        self.assertFalse(_wait_for_ui_ready(lambda _e: False, timeout_s=0.02, poll_s=0.005))
+
+        def unexpected_error(_expr: str):
+            raise AssertionError("JS exception: {'text': 'ReferenceError: broken'}")
+
+        with self.assertRaises(AssertionError):
+            _wait_for_ui_ready(unexpected_error, timeout_s=1.0, poll_s=0.0)
+
+    def test_browser_cleanup_closes_cdp_reaps_proc_and_removes_profile(self) -> None:
+        events: list[str] = []
+
+        class _FakeCdp:
+            def close(self) -> None:
+                events.append("cdp.close")
+
+        class _FakeProc:
+            def __init__(self, fail_wait: bool) -> None:
+                self.fail_wait = fail_wait
+
+            def terminate(self) -> None:
+                events.append("proc.terminate")
+
+            def wait(self, timeout: float | None = None) -> int:
+                events.append(f"proc.wait:{timeout}")
+                if self.fail_wait:
+                    self.fail_wait = False
+                    raise subprocess.TimeoutExpired(cmd="chrome", timeout=timeout or 5)
+                return 0
+
+            def kill(self) -> None:
+                events.append("proc.kill")
+
+        for fail_wait in (False, True):
+            events.clear()
+            tmp_profile = tempfile.mkdtemp(prefix="t0105-cleanup-test-")
+
+            class _TempHarness(TestOfflineBrowserParityAndFailClosedUI):
+                pass
+
+            _TempHarness.cdp = _FakeCdp()
+            _TempHarness.proc = _FakeProc(fail_wait=fail_wait)
+            _TempHarness.user_data_dir = tmp_profile
+
+            _TempHarness._cleanup_browser_resources()
+            _TempHarness._cleanup_browser_resources()
+
+            self.assertFalse(os.path.exists(tmp_profile))
+            self.assertIsNone(_TempHarness.cdp)
+            self.assertIsNone(_TempHarness.proc)
+            self.assertIsNone(_TempHarness.user_data_dir)
+            self.assertIn("cdp.close", events)
+            self.assertIn("proc.terminate", events)
+            if fail_wait:
+                self.assertIn("proc.kill", events)
+
 
 class TestStaticOfflineAndWordingGuards(unittest.TestCase):
     def test_no_gold_no_network_no_module_no_crlf_no_banned_words(self) -> None:
@@ -295,83 +404,109 @@ class TestStaticOfflineAndWordingGuards(unittest.TestCase):
 
 
 class TestOfflineBrowserParityAndFailClosedUI(unittest.TestCase):
+    cdp = None
+    proc = None
+    user_data_dir = None
+
+    @classmethod
+    def _cleanup_browser_resources(cls) -> None:
+        cdp = getattr(cls, "cdp", None)
+        cls.cdp = None
+        if cdp is not None:
+            try:
+                cdp.close()
+            except Exception:
+                pass
+
+        proc = getattr(cls, "proc", None)
+        cls.proc = None
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                try:
+                    proc.wait(timeout=5)
+                except Exception:
+                    pass
+            except Exception:
+                pass
+
+        user_data_dir = getattr(cls, "user_data_dir", None)
+        cls.user_data_dir = None
+        if user_data_dir:
+            shutil.rmtree(user_data_dir, ignore_errors=True)
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.chrome_bin = _find_chrome()
         if not cls.chrome_bin:
             raise unittest.SkipTest("Chrome/Chromium binary not installed on host")
-        cls.port = _pick_free_port()
-        cls.user_data_dir = tempfile.mkdtemp(prefix="t0105-chrome-")
-        cls.proc = subprocess.Popen(
-            [
-                cls.chrome_bin,
-                "--headless=new",
-                "--disable-gpu",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--disable-background-networking",
-                f"--remote-debugging-port={cls.port}",
-                f"--user-data-dir={cls.user_data_dir}",
-                "--window-size=1440,1040",
-                INDEX_URL,
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        ws_url = None
-        deadline = time.time() + 15.0
-        while time.time() < deadline:
-            try:
-                conn = http.client.HTTPConnection("127.0.0.1", cls.port, timeout=1.0)
+        cls.cdp = None
+        cls.proc = None
+        cls.user_data_dir = None
+        try:
+            cls.port = _pick_free_port()
+            cls.user_data_dir = tempfile.mkdtemp(prefix="t0105-chrome-")
+            cls.proc = subprocess.Popen(
+                [
+                    cls.chrome_bin,
+                    "--headless=new",
+                    "--disable-gpu",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--disable-background-networking",
+                    f"--remote-debugging-port={cls.port}",
+                    f"--user-data-dir={cls.user_data_dir}",
+                    "--window-size=1440,1040",
+                    INDEX_URL,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            ws_url = None
+            deadline = time.time() + 15.0
+            while time.time() < deadline:
                 try:
-                    conn.request("GET", "/json")
-                    resp = conn.getresponse()
-                    if resp.status == 200:
-                        targets = json.loads(resp.read().decode("utf-8"))
-                        page = next((t for t in targets if t.get("type") == "page"), None)
-                        if page:
-                            ws_url = page["webSocketDebuggerUrl"]
-                            break
-                finally:
-                    conn.close()
-            except Exception:
-                time.sleep(0.2)
-        if not ws_url:
-            cls.proc.terminate()
-            raise RuntimeError("Could not connect to Chrome DevTools target")
+                    conn = http.client.HTTPConnection("127.0.0.1", cls.port, timeout=1.0)
+                    try:
+                        conn.request("GET", "/json")
+                        resp = conn.getresponse()
+                        if resp.status == 200:
+                            targets = json.loads(resp.read().decode("utf-8"))
+                            page = next((t for t in targets if t.get("type") == "page"), None)
+                            if page:
+                                ws_url = page["webSocketDebuggerUrl"]
+                                break
+                    finally:
+                        conn.close()
+                except Exception:
+                    time.sleep(0.2)
+            if not ws_url:
+                raise RuntimeError("Could not connect to Chrome DevTools target")
 
-        cls.cdp = _MiniCdpClient(ws_url)
-        cls.cdp.call("Runtime.enable")
-        cls.cdp.call("Log.enable")
-        cls.cdp.call("Network.enable")
-        cls.cdp.call("DOM.enable")
-        cls.cdp.call(
-            "Emulation.setDeviceMetricsOverride",
-            {"width": 1440, "height": 1040, "deviceScaleFactor": 1, "mobile": False},
-        )
-        cls.cdp.call("Page.enable")
-        cls.cdp.call("Page.navigate", {"url": INDEX_URL})
+            cls.cdp = _MiniCdpClient(ws_url)
+            cls.cdp.call("Runtime.enable")
+            cls.cdp.call("Log.enable")
+            cls.cdp.call("Network.enable")
+            cls.cdp.call("DOM.enable")
+            cls.cdp.call(
+                "Emulation.setDeviceMetricsOverride",
+                {"width": 1440, "height": 1040, "deviceScaleFactor": 1, "mobile": False},
+            )
+            cls.cdp.call("Page.enable")
+            cls.cdp.call("Page.navigate", {"url": INDEX_URL})
 
-        t_end = time.time() + 10.0
-        ready = False
-        while time.time() < t_end:
-            ready = cls.cdp.eval_js('document.body.getAttribute("data-qorhub-ready") === "true"')
-            if ready:
-                break
-            time.sleep(0.1)
-        if not ready:
-            raise RuntimeError("UI failed to signal data-qorhub-ready=true on file://")
+            if not _wait_for_ui_ready(cls.cdp.eval_js, timeout_s=10.0, poll_s=0.1):
+                raise RuntimeError("UI failed to signal data-qorhub-ready=true on file://")
+        except BaseException:
+            cls._cleanup_browser_resources()
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:
-        if hasattr(cls, "cdp"):
-            cls.cdp.close()
-        if hasattr(cls, "proc"):
-            cls.proc.terminate()
-            try:
-                cls.proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                cls.proc.kill()
+        cls._cleanup_browser_resources()
 
     def _assert_zero_errors_and_network(self) -> None:
         boot_errs = self.cdp.eval_js('document.body.getAttribute("data-boot-errors")')
@@ -707,15 +842,18 @@ class TestOfflineBrowserParityAndFailClosedUI(unittest.TestCase):
                 })"""
             )
 
-        def wait_badge(pred, timeout=5.0):
+        def wait_state(pred, timeout=5.0):
             deadline = time.time() + timeout
             last = None
             while time.time() < deadline:
-                last = self.cdp.eval_js('document.getElementById("verdictBadge").textContent')
+                last = btn_state()
                 if pred(last):
                     return last
                 time.sleep(0.1)
-            self.fail("timeout waiting for verdict badge; last=%r" % (last,))
+            self.fail("timeout waiting for state; last=%r" % (last,))
+
+        def wait_badge(pred, timeout=5.0):
+            return wait_state(lambda s: pred(s["badge"]), timeout=timeout)["badge"]
 
         def load_files(paths):
             doc = self.cdp.call("DOM.getDocument", {"depth": -1})
@@ -775,8 +913,7 @@ class TestOfflineBrowserParityAndFailClosedUI(unittest.TestCase):
 
         # UI: loaded clean signed log (full ACCEPT) enables controls
         load_files([CLEAN_LOG, CLEAN_SUMMARY])
-        wait_badge(lambda v: v == "ACCEPT · EXIT 0")
-        st = btn_state()
+        st = wait_state(lambda s: s["loaded"] and s["badge"] == "ACCEPT · EXIT 0")
         self.assertTrue(st["loaded"])
         self.assertFalse(st["approveDisabled"], "full ACCEPT loaded log must enable MOCK approve")
         self.assertFalse(st["advanceDisabled"], "full ACCEPT loaded log must enable MOCK advance")

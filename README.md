@@ -1,3 +1,30 @@
+# QorHub
+
+QorHub checks whether a signed work log or match record still matches what someone signed, right in your browser.
+
+## Try it in 60 seconds
+
+[Start here](https://conwan30.github.io/qorhub/). Tap **Start here** to check the original sample. Look for **PASS**, then tap **Now tamper it**. The edited copy fails with `BAD_SIGNATURE`. No install or upload.
+
+## Pick your path
+
+- **Track A · Developers** — [Issue a work log](docs/pilot/stage02/QUICKSTART.md) and check it with the [CLI or GitHub Action](actions/qorhub-verify/README.md).
+- **Track B · Leagues** — [Check a match sidecar](docs/pilot/stage02/LEAGUE-QUICKSTART.md) against a receipt. A signature cannot decide a winner.
+
+## Everything else
+
+| When you want to… | Open |
+|---|---|
+| Check format stability and run the freeze test | [Public formats](docs/specs/FORMATS.md) |
+| Choose a file or tool | [Start guide](docs/START-HERE.md) |
+| Check your own files | [Browser workbench](https://conwan30.github.io/qorhub/check/#mode-dock-h) |
+| Review a bundle and its keys | [Bundle guide](docs/specs/QOR-BUNDLE-V1.md) |
+| Replay locally | [Offline console](ideas/agent-hub-console/index.html) |
+| Build the checker | [Build from source](#quickstart) |
+
+<details>
+<summary>Illustrations and project links</summary>
+
 <h1 align="center"><img src="docs/assets/qorhub-logo.svg" width="230" alt="QorHub"></h1>
 
 <p align="center">
@@ -19,7 +46,7 @@
 
 <p align="center">16-second illustration · <a href="docs/assets/qorhub-demo.mp4">Download MP4</a> · <a href="docs/demo/render_demo.py">Render locally</a></p>
 
-**What changed after review?** QorHub lets you replay a builder’s signed log with keys you obtained separately. Change a signed field and the signature no longer matches. Remove a hop and the next link no longer points to its predecessor. Verification runs locally, without sending the log to a service.
+</details>
 
 ## Quickstart
 
@@ -48,7 +75,7 @@ Attach caller-pinned `qorhub.log.v0.6` work logs or Track B `qortrio.sidecar.v1`
 
 - [scripts/qorhub_issue.py](scripts/qorhub_issue.py): offline Ed25519 keygen and locked `qorhub.log.v0.6` issuer (`trust_root` and `hop` entries).
 - [scripts/qorhub_issue_sidecar.py](scripts/qorhub_issue_sidecar.py): offline Track B `qortrio.sidecar.v1` signer bound to a read-only `qor-receipt/v0` JCS SHA-256 digest.
-- [scripts/qorhub_check.sh](scripts/qorhub_check.sh): portable local CLI check running the compiled `qor-verify-wasm` kernel in `log` or `sidecar` mode against a caller-pinned public key.
+- [scripts/qorhub_check.sh](scripts/qorhub_check.sh): portable local CLI check running the compiled `qor-verify-wasm` kernel in `log`, `sidecar`, `receipt` or `bundle` mode with caller-supplied keys.
 - [actions/qorhub-verify/README.md](actions/qorhub-verify/README.md): offline GitHub Action (`pull_request`, read-only permissions) matching `scripts/qorhub_check.sh`.
 - [docs/pilot/stage02/QUICKSTART.md](docs/pilot/stage02/QUICKSTART.md): 3-minute setup guide for external repositories.
 - [docs/pilot/stage02/LEAGUE-QUICKSTART.md](docs/pilot/stage02/LEAGUE-QUICKSTART.md): 3-minute Track B setup guide for non-gambling, non-wager competitive leagues.

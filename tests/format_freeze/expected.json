@@ -1,0 +1,60 @@
+{
+  "pr": {
+    "schema": "qorhub.log.v0.6",
+    "embedded_sha256": "8f12c325adb4a155b0a3f37b3f2c51256c19e46008498ac2dd21505c185bb685",
+    "inputs": {
+      "valid": {
+        "path": "pr-valid.jsonl",
+        "sha256": "0c9c1983b220f17689f30e1448079007c0183ae66563272c2d97ec2f46aa857c",
+        "expected": "PASS_CHAIN_ONLY"
+      },
+      "tampered": {
+        "path": "pr-tampered.jsonl",
+        "sha256": "65f1eb0315eb91524bdc776b33e0294f5451b99d4b2b9be25f0a47c61e9203fc",
+        "expected": "BAD_SIGNATURE"
+      }
+    },
+    "support": {
+      "pr-key-fingerprint.txt": "9e063df2f3ae7d312f16f2f15220c72866b296c64e62d11f6c2436eac6650dfb"
+    }
+  },
+  "match": {
+    "schema": "qortrio.sidecar.v1",
+    "embedded_sha256": "af5dae9427cd7cdd3a7f37e009caab5d6a1deb6cd42148a6cade6c6e54f2726b",
+    "inputs": {
+      "valid": {
+        "path": "match-valid-sidecar.json",
+        "sha256": "22609f8a5fb8841ff901e91aa41e4f83ae0c3ae1bf3f598fd9759347b2cfc55c",
+        "expected": "ABSTAIN_UNCERTAIN"
+      },
+      "tampered": {
+        "path": "match-tampered-sidecar.json",
+        "sha256": "5559bbcc13b8f8ecc310506804870baade4522435ecdb93520801d086aa23efa",
+        "expected": "BAD_SIGNATURE"
+      }
+    },
+    "support": {
+      "match-key-fingerprint.txt": "4bcc9604720308d86d23cd508bd18700840ec28cbdc7da74b7c20436a8cbac7c"
+    }
+  },
+  "receipt": {
+    "schema": "qor-receipt/v0",
+    "embedded_sha256": "46076d17f9495fa82c9881e71655d9dd79a9d82899cd58dcbe1ed57032a23da1",
+    "inputs": {
+      "valid": {
+        "path": "receipt-valid.json",
+        "sha256": "1144e0d23983c9cd8367277d1b2dd21af58640afb3158f14e63d0b17fd217a29",
+        "expected": "PASS_ENVELOPE_SIGNATURES_ONLY"
+      },
+      "tampered": {
+        "path": "receipt-tampered.json",
+        "sha256": "cbe84320a5f6738517730316fc733e12dbd0b0c2ed1d4291154406e87c05e1c2",
+        "expected": "BAD_SIGNATURE"
+      }
+    },
+    "support": {
+      "receipt-pins.json": "b9ed30299ec69aab1a11c934472091ab211d4506b43f369c8222c1476d5fb880",
+      "receipt-key-fingerprint.txt": "7362401c9c8f82e5a93b2acf41452259991914d8d0dead3249cb646a2efb16dc"
+    }
+  }
+}
