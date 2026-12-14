@@ -14,6 +14,13 @@
   var receiptPinSource = "simple";
   var receiptSimpleTouched = false;
   var extraReceiptPlayers = [];
+  var manifestSource = "json";
+  var manifestSimpleTouched = false;
+  var manifestExtraPlayers = [];
+  var manifestExtraRoles = [];
+  var manifestTailPlayers = [];
+  var manifestTailRoles = [];
+  var activeSample = null;
   var lastReport = "";
   var lastCardMarkdown = "";
   var lastCardSvg = "";
@@ -22,6 +29,84 @@
 
   function setPressed(el, val) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("aria-pressed", String(Boolean(val)));
+  }
+
+  function setAttrSafe(el, name, val) {
+    if (el && typeof el.setAttribute === "function") el.setAttribute(name, val);
+  }
+
+  function setSvgHidden(el, shouldHide) {
+    if (!el) return;
+    if (shouldHide) {
+      if (typeof el.setAttribute === "function") el.setAttribute("hidden", "");
+      if (!("ownerSVGElement" in el) && typeof el.removeAttribute !== "function") el.hidden = true;
+    } else {
+      if (typeof el.removeAttribute === "function") el.removeAttribute("hidden");
+      if (!("ownerSVGElement" in el) && typeof el.removeAttribute !== "function") el.hidden = false;
+    }
+  }
+
+  function applyAlignmentStage(prefix, badgeId, mode, verdict) {
+    if (typeof Q.computeAlignmentModel !== "function") return;
+    var model = Q.computeAlignmentModel(mode, verdict);
+    var stage = $(prefix === "pilot" ? "pilot-align-stage" : "align-stage");
+    if (stage && stage.dataset) {
+      stage.dataset.state = model.state;
+      stage.dataset.seam = model.seam;
+      if (model.state === "idle") {
+        delete stage.dataset.pulse;
+      } else {
+        stage.dataset.pulse = stage.dataset.pulse === "a" ? "b" : "a";
+      }
+    }
+    if (badgeId && $(badgeId)) {
+      var badgeEl = $(badgeId);
+      badgeEl.textContent = model.badge;
+      if (badgeEl.dataset) badgeEl.dataset.state = model.state;
+    }
+    var count = model.layers.length;
+    setAttrSafe(stage, "viewBox", count === 3 ? "0 0 606 118" : "0 0 820 118");
+    setAttrSafe($(prefix + "-stage-bg"), "width", count === 3 ? "604" : "818");
+    setAttrSafe($(prefix + "-stage-dial"), "cx", count === 3 ? "303" : "410");
+    for (var i = 0; i < 4; i++) {
+      var nodeEl = $(prefix + "-node-" + i);
+      var railEl = i > 0 ? $(prefix + "-rail-" + (i - 1)) : null;
+      var hasLayer = i < count;
+      setSvgHidden(nodeEl, !hasLayer);
+      setSvgHidden(railEl, !hasLayer);
+      if (!hasLayer) continue;
+      var layer = model.layers[i];
+      if (nodeEl) setAttrSafe(nodeEl, "data-status", layer.status);
+      var tEl = $(prefix + "-node-" + i + "-title");
+      var sEl = $(prefix + "-node-" + i + "-sub");
+      var pEl = $(prefix + "-node-" + i + "-pill");
+      if (tEl) tEl.textContent = layer.title;
+      if (sEl) sEl.textContent = layer.sub;
+      if (pEl) {
+        pEl.textContent = layer.status === "pass"
+          ? "LOCKED"
+          : layer.status === "uncertain"
+            ? "UNCERTAIN"
+            : layer.status === "fail"
+              ? "FAULT"
+              : layer.status === "inactive"
+                ? "OMITTED"
+                : "READY";
+      }
+      if (railEl) {
+        var prevLayer = model.layers[i - 1];
+        var railStatus = layer.status === "fail" || prevLayer.status === "fail"
+          ? "fail"
+          : layer.status === "uncertain" || prevLayer.status === "uncertain"
+            ? "uncertain"
+            : layer.status === "inactive"
+              ? "inactive"
+              : layer.status === "pass" && prevLayer.status === "pass"
+                ? "pass"
+                : "idle";
+        setAttrSafe(railEl, "data-status", railStatus);
+      }
+    }
   }
 
   function show(box, detail, rawEl, v) {
@@ -182,6 +267,8 @@
     $("explain").textContent = "";
     $("raw").textContent = "";
     clearCopyReport();
+    var m = $("mode") ? $("mode").value : "log";
+    applyAlignmentStage("align", "align-badge", m, null);
   }
 
   function computeCryptoDigestInto(pubkeyHex, targetEl, prefix) {
@@ -288,6 +375,7 @@
 
     var fpEl = document.createElement("p");
     fpEl.className = "fp-line hint";
+    setAttrSafe(fpEl, "role", "status");
 
     var removeBtn = document.createElement("button");
     removeBtn.type = "button";
@@ -430,6 +518,7 @@
 
     var fpEl = document.createElement("p");
     fpEl.className = "fp-line hint";
+    setAttrSafe(fpEl, "role", "status");
 
     var removeBtn = document.createElement("button");
     removeBtn.type = "button";
@@ -493,6 +582,161 @@
     clearVerdict();
   }
 
+  function clearManifestExtraRows() {
+    while (manifestExtraPlayers.length > 0) {
+      var ep = manifestExtraPlayers.pop();
+      if (ep.rowEl && ep.rowEl.parentNode) ep.rowEl.parentNode.removeChild(ep.rowEl);
+    }
+    while (manifestExtraRoles.length > 0) {
+      var er = manifestExtraRoles.pop();
+      if (er.rowEl && er.rowEl.parentNode) er.rowEl.parentNode.removeChild(er.rowEl);
+    }
+  }
+
+  function createExtraManifestPairRow(kind, firstVal, secondVal) {
+    var container = $("manifest-extra-rows");
+    if (!container || typeof document.createElement !== "function") return null;
+    var row = document.createElement("div");
+    row.className = "pin-row split-row";
+
+    var lbl1 = document.createElement("label");
+    lbl1.textContent = kind === "player" ? "Extra player handle" : "Extra agent role";
+    var in1 = document.createElement("input");
+    in1.type = "text";
+    in1.value = firstVal || "";
+    in1.spellcheck = false;
+    in1.autocomplete = "off";
+    lbl1.appendChild(in1);
+
+    var lbl2 = document.createElement("label");
+    lbl2.textContent = kind === "player" ? "Extra player pubkey (64 hex)" : "Extra role key_id";
+    var in2 = document.createElement("input");
+    in2.type = "text";
+    in2.value = secondVal || "";
+    in2.spellcheck = false;
+    in2.autocomplete = "off";
+    lbl2.appendChild(in2);
+
+    row.appendChild(lbl1);
+    row.appendChild(lbl2);
+    container.appendChild(row);
+
+    var onExtraEdit = function () {
+      manifestSource = "simple";
+      manifestSimpleTouched = true;
+      updateManifestBuilderAndSync();
+      clearVerdict();
+    };
+    in1.addEventListener("input", onExtraEdit);
+    in2.addEventListener("input", onExtraEdit);
+
+    var rec = { firstEl: in1, secondEl: in2, rowEl: row };
+    if (kind === "player") manifestExtraPlayers.push(rec);
+    else manifestExtraRoles.push(rec);
+    return rec;
+  }
+
+  function readManifestSimpleFields() {
+    var label = $("manifest-label") ? String($("manifest-label").value || "") : "";
+    var referee = $("manifest-referee") ? String($("manifest-referee").value || "") : "";
+    var pHandle = $("manifest-player-handle") ? String($("manifest-player-handle").value || "") : "";
+    var pKey = $("manifest-player-key") ? String($("manifest-player-key").value || "") : "";
+    var sidecar = $("manifest-sidecar") ? String($("manifest-sidecar").value || "") : "";
+    var stamp = $("manifest-stamp") ? String($("manifest-stamp").value || "") : "";
+    var roleName = $("manifest-role-name") ? String($("manifest-role-name").value || "") : "";
+    var roleKey = $("manifest-role-key") ? String($("manifest-role-key").value || "") : "";
+
+    var players = [];
+    if (pHandle || pKey) players.push({ handle: pHandle, pubkey: pKey });
+    if (manifestExtraPlayers.length > 0) {
+      for (var i = 0; i < manifestExtraPlayers.length; i++) {
+        var ph = String(manifestExtraPlayers[i].firstEl.value || "");
+        var pk = String(manifestExtraPlayers[i].secondEl.value || "");
+        if (ph || pk) players.push({ handle: ph, pubkey: pk });
+      }
+    } else {
+      for (var ti = 0; ti < manifestTailPlayers.length; ti++) {
+        players.push(manifestTailPlayers[ti]);
+      }
+    }
+
+    var roles = [];
+    if (roleName || roleKey) roles.push({ role: roleName, key_id: roleKey });
+    if (manifestExtraRoles.length > 0) {
+      for (var j = 0; j < manifestExtraRoles.length; j++) {
+        var rn = String(manifestExtraRoles[j].firstEl.value || "");
+        var rk = String(manifestExtraRoles[j].secondEl.value || "");
+        if (rn || rk) roles.push({ role: rn, key_id: rk });
+      }
+    } else {
+      for (var tj = 0; tj < manifestTailRoles.length; tj++) {
+        roles.push(manifestTailRoles[tj]);
+      }
+    }
+
+    return {
+      label: label,
+      referee: referee,
+      players: players,
+      sidecarPubkey: sidecar,
+      stampPubkey: stamp,
+      roles: roles
+    };
+  }
+
+  function updateManifestBuilderAndSync() {
+    if (typeof Q.buildKeyManifestJson !== "function") return;
+    var built = Q.buildKeyManifestJson(readManifestSimpleFields());
+    var errEl = $("manifest-simple-err");
+    if (errEl) errEl.textContent = built.ok ? "" : built.error;
+    var mfText = $("manifest-text");
+    if (built.ok) {
+      rawFile.manifest = null;
+      if (mfText) mfText.value = built.manifestJson;
+      updateManifestFingerprint(built.manifestJson);
+    } else if (manifestSimpleTouched) {
+      rawFile.manifest = null;
+      if (mfText) mfText.value = "";
+      updateManifestFingerprint("");
+    }
+  }
+
+  function syncManifestJsonIntoSimpleForm(text) {
+    if (typeof Q.parseKeyManifestJson !== "function") return;
+    var parsed = Q.parseKeyManifestJson(text);
+    if (!parsed.ok) return;
+    clearManifestExtraRows();
+    manifestTailPlayers = parsed.players.slice(1);
+    manifestTailRoles = parsed.roles.slice(1).map(function (r) { return { role: r.role, key_id: r.key_id }; });
+    if ($("manifest-label")) $("manifest-label").value = parsed.label;
+    if ($("manifest-referee")) $("manifest-referee").value = parsed.referee;
+    if ($("manifest-player-handle")) $("manifest-player-handle").value = parsed.players[0] ? parsed.players[0].handle : "";
+    if ($("manifest-player-key")) $("manifest-player-key").value = parsed.players[0] ? parsed.players[0].pubkey : "";
+    if ($("manifest-sidecar")) $("manifest-sidecar").value = parsed.sidecarPubkey;
+    if ($("manifest-stamp")) $("manifest-stamp").value = parsed.stampPubkey;
+    if ($("manifest-role-name")) $("manifest-role-name").value = parsed.roles[0] ? parsed.roles[0].role : "";
+    if ($("manifest-role-key")) $("manifest-role-key").value = parsed.roles[0] ? parsed.roles[0].key_id : "";
+    for (var pi = 1; pi < parsed.players.length; pi++) {
+      createExtraManifestPairRow("player", parsed.players[pi].handle, parsed.players[pi].pubkey);
+    }
+    for (var ri = 1; ri < parsed.roles.length; ri++) {
+      createExtraManifestPairRow("role", parsed.roles[ri].role, parsed.roles[ri].key_id);
+    }
+    if ($("manifest-simple-err")) $("manifest-simple-err").textContent = "";
+  }
+
+  function setManifestMode(mode) {
+    manifestSource = mode === "simple" ? "simple" : "json";
+    if ($("manifest-simple-box")) $("manifest-simple-box").hidden = manifestSource !== "simple";
+    if ($("manifest-json-box")) $("manifest-json-box").hidden = manifestSource !== "json";
+    setPressed($("manifest-mode-simple"), manifestSource === "simple");
+    setPressed($("manifest-mode-json"), manifestSource === "json");
+    if (manifestSource === "simple" && $("manifest-text") && $("manifest-text").value) {
+      syncManifestJsonIntoSimpleForm($("manifest-text").value);
+    }
+    clearVerdict();
+  }
+
   function readInto(file, key, target) {
     onEdit(key);
     target.value = "";
@@ -513,6 +757,8 @@
           receiptPinSource = "json";
           syncReceiptJsonIntoSimpleForm(d.text);
         } else if (key === "manifest") {
+          manifestSource = "json";
+          syncManifestJsonIntoSimpleForm(d.text);
           updateManifestFingerprint(d.text);
         }
       } else {
@@ -521,6 +767,7 @@
         if (key === "manifest") updateManifestFingerprint("");
         var failRes = { pass: false, code: d.code, label: "FAIL CLOSED: " + d.code, explanation: Q.explain(d.code) };
         show($("verdict"), $("explain"), $("raw"), failRes);
+        applyAlignmentStage("align", "align-badge", $("mode").value, failRes);
         enableResultActions({
           mode: $("mode").value,
           verdict: failRes,
@@ -542,6 +789,28 @@
   function onEdit(key) {
     pending[key] = null;
     rawFile[key] = null;
+    clearVerdict();
+  }
+
+  function applyModeChange() {
+    var mode = $("mode").value;
+    var isLog = mode !== "sidecar" && mode !== "receipt" && mode !== "bundle";
+    var isSide = mode === "sidecar";
+    var isReceipt = mode === "receipt";
+    var isBundle = mode === "bundle";
+    $("log-panel").hidden = $("pin-panel").hidden = $("log-scope").hidden = !isLog;
+    $("side-panel").hidden = $("trust-panel").hidden = !isSide;
+    if ($("receipt-panel")) $("receipt-panel").hidden = !isReceipt;
+    if ($("receipt-trust-panel")) $("receipt-trust-panel").hidden = !isReceipt;
+    if ($("receipt-scope")) $("receipt-scope").hidden = !isReceipt;
+    if ($("bundle-panel")) $("bundle-panel").hidden = !isBundle;
+    if ($("manifest-panel")) $("manifest-panel").hidden = !isBundle;
+    if ($("bundle-scope")) $("bundle-scope").hidden = !isBundle;
+    setPressed($("mode-tab-log"), isLog);
+    setPressed($("mode-tab-sidecar"), isSide);
+    setPressed($("mode-tab-receipt"), isReceipt);
+    setPressed($("mode-tab-bundle"), isBundle);
+    pending = {};
     clearVerdict();
   }
 
@@ -567,35 +836,151 @@
     $("engine").className = "engine bad";
   }
 
-  // Keep example output separate so trying a sample never replaces a user's files or pins.
+  applyAlignmentStage("pilot", null, "bundle", null);
+  applyAlignmentStage("align", "align-badge", $("mode") ? $("mode").value : "log", null);
+
+  // Keep example output separate so trying a sample never replaces a user's files or pins unless clicked Load.
   if (verifier && globalThis.QOR_STAGE01) {
     var previous = null;
+    function selectPilotButton(btn, label, sampleMode, result, keyInfo, rawInput, loadConfig) {
+      $("selection").textContent = label;
+      if (previous) previous.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-pressed", "true");
+      previous = btn;
+      show($("pilot-verdict"), $("pilot-explain"), $("pilot-raw"), result);
+      applyAlignmentStage("pilot", null, sampleMode, result);
+      $("pilot-key").textContent = keyInfo;
+      $("pilot-input").textContent = rawInput;
+      activeSample = loadConfig;
+      if ($("pilot-load")) {
+        $("pilot-load").hidden = false;
+        $("pilot-load").disabled = false;
+      }
+    }
+
     ["pr", "match"].forEach(function (track) {
       var sample = globalThis.QOR_STAGE01[track];
+      if (!sample) return;
       var match = track === "match";
       ["valid", "tampered"].forEach(function (variant) {
         var button = $(track + "-" + variant);
+        if (!button) return;
         button.disabled = false;
         button.setAttribute("aria-pressed", "false");
         button.addEventListener("click", function () {
-          $("selection").textContent = (match ? "Track B · Match" : "Track A · Agent review") +
-            (variant === "valid" ? " / Original" : " / Edited");
-          if (previous) previous.setAttribute("aria-pressed", "false");
-          button.setAttribute("aria-pressed", "true");
-          previous = button;
           var input = sample[variant];
           var result = match
             ? Q.sidecarVerdict(verifier, input, sample.parent, sample.pub)
             : Q.pinnedVerdict(verifier, input, sample.pins);
-          show($("pilot-verdict"), $("pilot-explain"), $("pilot-raw"), result);
-          $("pilot-explain").textContent += match
+          result.explanation += match
             ? " This checks the sidecar, not the parent receipt or the match winner."
             : " This checks the chain, not operational approval or whether tests ran.";
-          $("pilot-key").textContent = "Example key SHA-256: " + sample.fp +
+          var keyInfo = "Example key SHA-256: " + sample.fp +
             (match ? "\nExpected receipt SHA-256: " + sample.parent : "");
-          $("pilot-input").textContent = input;
+          selectPilotButton(
+            button,
+            (match ? "Track B · Match" : "Track A · Agent review") + (variant === "valid" ? " / Original" : " / Edited"),
+            match ? "sidecar" : "log",
+            result,
+            keyInfo,
+            input,
+            match
+              ? { mode: "sidecar", sideText: input, parent: sample.parent, pub: sample.pub }
+              : { mode: "log", logText: input, pins: sample.pins }
+          );
         });
       });
+    });
+
+    if (globalThis.QOR_STAGE01.receipt) {
+      var rSample = globalThis.QOR_STAGE01.receipt;
+      [["receipt-sample-valid", "valid", "Original signed"], ["receipt-sample-tampered", "tampered", "Edited score"]].forEach(function (spec) {
+        var btn = $(spec[0]);
+        if (!btn) return;
+        btn.disabled = false;
+        btn.setAttribute("aria-pressed", "false");
+        btn.addEventListener("click", function () {
+          var input = rSample[spec[1]];
+          var res = Q.verifyReceiptV0WithKernel(verifier, input, rSample.pins);
+          selectPilotButton(
+            btn,
+            "Track C · Receipt / " + spec[2],
+            "receipt",
+            res,
+            "Referee key SHA-256: " + rSample.refFp + "\nReceipt JCS SHA-256: " + rSample.digest,
+            input,
+            { mode: "receipt", receiptText: input, pinsJson: rSample.pins }
+          );
+        });
+      });
+    }
+
+    if (globalThis.QOR_STAGE01.bundle) {
+      var bSample = globalThis.QOR_STAGE01.bundle;
+      [
+        ["bundle-sample-pass", "pass", "3-Layer PASS"],
+        ["bundle-sample-abstain", "abstain", "ABSTAIN_UNCERTAIN"],
+        ["bundle-sample-tampered", "tampered", "Tampered Hash Stamp"]
+      ].forEach(function (spec) {
+        var btn = $(spec[0]);
+        if (!btn) return;
+        btn.disabled = false;
+        btn.setAttribute("aria-pressed", "false");
+        btn.addEventListener("click", function () {
+          var input = bSample[spec[1]];
+          var res = Q.verifyBundleV1WithKernel(verifier, input, bSample.manifest);
+          selectPilotButton(
+            btn,
+            "Track D · Coupled Bundle / " + spec[2],
+            "bundle",
+            res,
+            "Trust-Root Manifest SHA-256: " + bSample.manifestFp + "\nCoupled Receipt SHA-256: " + bSample.receiptDigest,
+            input,
+            { mode: "bundle", bundleText: input, manifestText: bSample.manifest }
+          );
+        });
+      });
+    }
+  }
+
+  if ($("pilot-load")) {
+    $("pilot-load").addEventListener("click", function () {
+      if (!activeSample) return;
+      $("mode").value = activeSample.mode;
+      applyModeChange();
+      if (activeSample.mode === "log") {
+        setPinMode("json");
+        rawFile.log = null;
+        rawFile.pins = null;
+        $("log-text").value = activeSample.logText;
+        $("pin-text").value = activeSample.pins;
+        syncJsonIntoSimpleForm(activeSample.pins);
+        $("run").click();
+      } else if (activeSample.mode === "sidecar") {
+        rawFile.side = null;
+        $("side-text").value = activeSample.sideText;
+        $("parent").value = activeSample.parent;
+        $("pubkey").value = activeSample.pub;
+        computeCryptoDigestInto(activeSample.pub, $("side-key-fp"), "SHA-256 fingerprint: ");
+        $("side-run").click();
+      } else if (activeSample.mode === "receipt") {
+        setReceiptPinMode("json");
+        rawFile.receipt = null;
+        rawFile.receiptPins = null;
+        $("receipt-text").value = activeSample.receiptText;
+        $("receipt-pins-json").value = activeSample.pinsJson;
+        syncReceiptJsonIntoSimpleForm(activeSample.pinsJson);
+        $("receipt-run").click();
+      } else if (activeSample.mode === "bundle") {
+        setManifestMode("json");
+        rawFile.bundle = null;
+        rawFile.manifest = null;
+        $("bundle-text").value = activeSample.bundleText;
+        $("manifest-text").value = activeSample.manifestText;
+        syncManifestJsonIntoSimpleForm(activeSample.manifestText);
+        updateManifestFingerprint(activeSample.manifestText);
+        $("bundle-run").click();
+      }
     });
   }
 
@@ -614,25 +999,24 @@
     });
   }
 
+  [
+    ["mode-tab-log", "log"],
+    ["mode-tab-sidecar", "sidecar"],
+    ["mode-tab-receipt", "receipt"],
+    ["mode-tab-bundle", "bundle"]
+  ].forEach(function (pair) {
+    var tab = $(pair[0]);
+    if (!tab) return;
+    tab.addEventListener("click", function () {
+      $("mode").value = pair[1];
+      applyModeChange();
+    });
+  });
+
   $("log-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "log", $("log-text")); });
   $("pin-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "pins", $("pin-text")); });
-  $("mode").addEventListener("change", function () {
-    var mode = $("mode").value;
-    var isLog = mode !== "sidecar" && mode !== "receipt" && mode !== "bundle";
-    var isSide = mode === "sidecar";
-    var isReceipt = mode === "receipt";
-    var isBundle = mode === "bundle";
-    $("log-panel").hidden = $("pin-panel").hidden = $("log-scope").hidden = !isLog;
-    $("side-panel").hidden = $("trust-panel").hidden = !isSide;
-    if ($("receipt-panel")) $("receipt-panel").hidden = !isReceipt;
-    if ($("receipt-trust-panel")) $("receipt-trust-panel").hidden = !isReceipt;
-    if ($("receipt-scope")) $("receipt-scope").hidden = !isReceipt;
-    if ($("bundle-panel")) $("bundle-panel").hidden = !isBundle;
-    if ($("manifest-panel")) $("manifest-panel").hidden = !isBundle;
-    if ($("bundle-scope")) $("bundle-scope").hidden = !isBundle;
-    pending = {};
-    clearVerdict();
-  });
+  $("mode").addEventListener("change", applyModeChange);
+
   $("side-file").addEventListener("change", function (e) {
     if (e.target.files[0]) readInto(e.target.files[0], "side", $("side-text"));
     e.target.value = "";
@@ -648,6 +1032,7 @@
     var parentVal = $("parent").value;
     var res = Q.sidecarVerdict(verifier, inputText("side", $("side-text")), parentVal, pubVal);
     show($("verdict"), $("explain"), $("raw"), res);
+    applyAlignmentStage("align", "align-badge", "sidecar", res);
     enableResultActions({
       mode: "sidecar",
       verdict: res,
@@ -656,6 +1041,7 @@
       wasmSha256: verifier ? verifier.wasmSha256 : null
     });
   });
+
   var drop = $("drop");
   ["dragenter", "dragover"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
   ["dragleave", "drop"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
@@ -686,6 +1072,7 @@
         if ($("simple-err")) $("simple-err").textContent = built.error;
         res = { pass: false, code: built.code, label: "FAIL CLOSED: " + built.code, explanation: built.error, raw: null };
         show($("verdict"), $("explain"), $("raw"), res);
+        applyAlignmentStage("align", "align-badge", "log", res);
         enableResultActions({
           mode: "log",
           verdict: res,
@@ -703,6 +1090,7 @@
       if (parsedPins.ok) fingerprints = parsedPins.rows;
     }
     show($("verdict"), $("explain"), $("raw"), res);
+    applyAlignmentStage("align", "align-badge", "log", res);
     enableResultActions({
       mode: "log",
       verdict: res,
@@ -780,6 +1168,7 @@
           if ($("receipt-simple-err")) $("receipt-simple-err").textContent = built.error;
           res = { pass: false, code: built.code, label: "FAIL CLOSED: " + built.code, explanation: built.error, raw: null };
           show($("verdict"), $("explain"), $("raw"), res);
+          applyAlignmentStage("align", "align-badge", "receipt", res);
           enableResultActions({
             mode: "receipt",
             verdict: res,
@@ -797,6 +1186,7 @@
         if (parsedPins.ok) fingerprints = parsedPins.fingerprints;
       }
       show($("verdict"), $("explain"), $("raw"), res);
+      applyAlignmentStage("align", "align-badge", "receipt", res);
       enableResultActions({
         mode: "receipt",
         verdict: res,
@@ -805,6 +1195,23 @@
       });
     });
   }
+
+  if ($("manifest-mode-simple")) $("manifest-mode-simple").addEventListener("click", function () { setManifestMode("simple"); });
+  if ($("manifest-mode-json")) $("manifest-mode-json").addEventListener("click", function () { setManifestMode("json"); });
+  [
+    "manifest-label", "manifest-referee", "manifest-player-handle",
+    "manifest-player-key", "manifest-sidecar", "manifest-stamp",
+    "manifest-role-name", "manifest-role-key"
+  ].forEach(function (fieldId) {
+    var el = $(fieldId);
+    if (!el) return;
+    el.addEventListener("input", function () {
+      manifestSource = "simple";
+      manifestSimpleTouched = true;
+      updateManifestBuilderAndSync();
+      clearVerdict();
+    });
+  });
 
   if ($("bundle-file")) {
     $("bundle-file").addEventListener("change", function (e) {
@@ -829,7 +1236,9 @@
   }
   if ($("manifest-text")) {
     $("manifest-text").addEventListener("input", function () {
+      manifestSource = "json";
       onEdit("manifest");
+      syncManifestJsonIntoSimpleForm($("manifest-text").value);
       updateManifestFingerprint($("manifest-text").value);
     });
   }
@@ -837,6 +1246,27 @@
     $("bundle-run").addEventListener("click", function () {
       var bundleTxt = inputText("bundle", $("bundle-text"));
       var manifestTxt = inputText("manifest", $("manifest-text"));
+      var useGuided = manifestSource === "simple" && manifestSimpleTouched;
+      if (useGuided && typeof Q.buildKeyManifestJson === "function") {
+        var builtMf = Q.buildKeyManifestJson(readManifestSimpleFields());
+        if (!builtMf.ok) {
+          if ($("manifest-simple-err")) $("manifest-simple-err").textContent = builtMf.error;
+          var failMfRes = { pass: false, code: builtMf.code, label: "FAIL CLOSED: " + builtMf.code, explanation: builtMf.error, raw: null };
+          show($("verdict"), $("explain"), $("raw"), failMfRes);
+          applyAlignmentStage("align", "align-badge", "bundle", failMfRes);
+          enableResultActions({
+            mode: "bundle",
+            verdict: failMfRes,
+            manifestFingerprint: null,
+            fingerprints: [],
+            wasmSha256: verifier ? verifier.wasmSha256 : null
+          });
+          return;
+        }
+        manifestTxt = builtMf.manifestJson;
+        if ($("manifest-text")) $("manifest-text").value = manifestTxt;
+      }
+
       var res = Q.verifyBundleV1WithKernel(verifier, bundleTxt, manifestTxt);
       var mf = Q.computeManifestFingerprint(verifier, manifestTxt, Q.sha256Hex);
       var forbiddenSecret = res.code === "PRIVATE_KEY_FORBIDDEN" || mf.code === "PRIVATE_KEY_FORBIDDEN";
@@ -845,6 +1275,7 @@
       }
       var safeManifestFp = forbiddenSecret ? null : (res.manifestSha256 || (mf.ok ? mf.fingerprint : null));
       show($("verdict"), $("explain"), $("raw"), res);
+      applyAlignmentStage("align", "align-badge", "bundle", res);
       enableResultActions({
         mode: "bundle",
         verdict: res,

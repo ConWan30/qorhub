@@ -5,34 +5,102 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>QorHub · Offline verification</title>
+  <title>QorHub · Differential Alignment &amp; Offline Check</title>
   <link rel="stylesheet" href="check/styles.css">
   <link rel="icon" href="check/qorhub-logo.svg#svgView(viewBox(0,0,88,88))">
 </head>
 <body class="landing">
   <header class="top">
-    <span class="brand" role="img" aria-label="QorHub"></span>
-    <nav><a href="https://github.com/ConWan30/qorhub">GitHub ↗</a><a href="https://qortime.com">QorTime ↗</a></nav>
-  </header>
-  <main class="welcome">
-    <div>
-      <p class="eyebrow">Ed25519 &nbsp; / &nbsp; SHA-256</p>
-      <h1>Replay the<br><em>evidence.</em></h1>
-      <p class="sub">Check a signed agent log or match sidecar in your browser. Compare an original with an edit, or bring your own files and trusted keys.</p>
-      <a class="launch" href="check/">Open verifier <span>→</span></a>
-      <p class="hint">No account. No uploads. No analytics.</p>
+    <div class="brand-cluster">
+      <span class="brand" role="img" aria-label="QorHub"></span>
+      <span class="status-pill"><span class="status-dot" aria-hidden="true"></span>OFFLINE · WASM · ZERO UPLOAD</span>
     </div>
-    <svg class="stack" viewBox="0 0 400 390" aria-hidden="true">
-      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-        <path stroke-dasharray="4 7" d="M200 50V360M20 140V54H100M380 140V326H300"/>
-        <path class="layer" d="M20 240 200 146 380 240 200 334Z"/>
-        <path class="layer" d="M20 190 200 96 380 190 200 284Z"/>
-        <path class="layer" d="M20 140 200 46 380 140 200 234Z"/>
-        <path class="lens" d="M218 132a32 32 0 1 1-64 0 32 32 0 1 1 64 0M209 155l28 28" stroke-width="13" stroke-linecap="round"/>
-        <circle cx="100" cy="54" r="5"/><circle cx="300" cy="326" r="5"/>
-      </g>
-    </svg>
+    <nav aria-label="Primary links">
+      <a href="https://github.com/ConWan30/qorhub">GitHub ↗</a>
+      <a href="https://qortime.com">QorTime ↗</a>
+    </nav>
+  </header>
+
+  <main class="landing-main">
+    <section class="welcome" aria-labelledby="hero-h">
+      <div class="hero-copy">
+        <p class="eyebrow">Ed25519 &nbsp;/&nbsp; SHA-256 &nbsp;/&nbsp; RFC 8785 JCS</p>
+        <h1 id="hero-h">Align the keys.<br>Replay the <em>evidence.</em></h1>
+        <p class="sub">Inspect coupled match bundles, multi-party receipts, controller correlation sidecars, and signed agent logs locally in your browser against caller-pinned trust roots.</p>
+        <div class="hero-actions">
+          <a class="launch" href="check/"><span>Open verifier</span><span class="arrow" aria-hidden="true">→</span></a>
+          <div class="hero-badges" aria-label="Offline guarantees">
+            <span class="micro-pill">No account</span>
+            <span class="micro-pill">No uploads</span>
+            <span class="micro-pill">Deterministic Wasm</span>
+          </div>
+        </div>
+      </div>
+
+      <figure class="chamber-wrap" aria-hidden="true">
+        <svg class="chamber" viewBox="0 0 460 440">
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <circle class="chamber-halo" cx="230" cy="220" r="190" stroke="#464d7a" stroke-width="1" stroke-dasharray="2 8"/>
+            <circle class="chamber-dial-outer" cx="230" cy="220" r="168" stroke="#9f94ff" stroke-opacity="0.38" stroke-width="1.4" stroke-dasharray="18 10 4 10"/>
+            <circle class="chamber-dial-inner" cx="230" cy="220" r="136" stroke="#57f2ca" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="6 12"/>
+            <path stroke="#3c446e" stroke-width="1" stroke-dasharray="4 7" d="M230 22V418M24 220H436M38 124V44H118M422 316V396H342"/>
+
+            <path class="chamber-beam-bg" d="M230 82V358" stroke="#4f5788" stroke-width="2" stroke-dasharray="4 6"/>
+            <path class="chamber-beam" d="M230 82V358" stroke="#57f2ca" stroke-width="2.6" stroke-dasharray="14 14"/>
+
+            <path class="strata strata-3" d="M58 292 230 202 402 292 230 382Z" stroke="#9f94ff" stroke-width="1.8"/>
+            <path class="strata strata-2" d="M58 222 230 132 402 222 230 312Z" stroke="#b4a9ff" stroke-width="2"/>
+            <path class="strata strata-1" d="M58 152 230 62 402 152 230 242Z" stroke="#57f2ca" stroke-width="2.2"/>
+
+            <polygon class="seam-hex seam-hex-3" points="230,278 242,285 242,299 230,306 218,299 218,285" stroke="#9f94ff" stroke-width="1.6"/>
+            <polygon class="seam-hex seam-hex-2" points="230,208 242,215 242,229 230,236 218,229 218,215" stroke="#b4a9ff" stroke-width="1.8"/>
+            <polygon class="seam-hex seam-hex-1" points="230,138 242,145 242,159 230,166 218,159 218,145" stroke="#57f2ca" stroke-width="2"/>
+
+            <circle class="seam-dot seam-dot-3" cx="230" cy="292" r="4" fill="#9f94ff"/>
+            <circle class="seam-dot seam-dot-2" cx="230" cy="222" r="4.5" fill="#b4a9ff"/>
+            <circle class="seam-dot seam-dot-1" cx="230" cy="152" r="5" fill="#57f2ca"/>
+
+            <path class="reticle-ring" d="M262 152a32 32 0 1 1-64 0 32 32 0 1 1 64 0" stroke="#57f2ca" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="10 6"/>
+            <path class="reticle-arm" d="M254 176l34 34" stroke="#c6c8e3" stroke-width="8" stroke-linecap="round"/>
+            <circle cx="118" cy="44" r="4.5" stroke="#9f94ff" stroke-width="1.6"/>
+            <circle cx="342" cy="396" r="4.5" stroke="#57f2ca" stroke-width="1.6"/>
+          </g>
+        </svg>
+        <figcaption class="chamber-caption">
+          <span>SHA-256 SEAM ALIGNMENT</span>
+          <span>COAXIAL LAYER LOCK</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="capability-grid" aria-label="Supported verification engines">
+      <article class="cap-card cap-card-1">
+        <p class="cap-kicker">01 · COUPLED PROOF BUNDLE</p>
+        <h2>qor.bundle.v1 + qorhub.keys.v1</h2>
+        <p>Couples multi-layer match artifacts or signed agent logs to external QorTime hash stamps and commit bindings under one caller-pinned manifest.</p>
+        <span class="cap-tag">MATCH · AGENT_LOG · STAMP</span>
+      </article>
+      <article class="cap-card cap-card-2">
+        <p class="cap-kicker">02 · MATCH RECEIPT</p>
+        <h2>qor-receipt/v0 Envelope</h2>
+        <p>Checks canonical JCS framing, key-ID derivation hashes, and multi-signer Ed25519 signatures from referee and player trust roots.</p>
+        <span class="cap-tag">REFEREE · HOME · AWAY</span>
+      </article>
+      <article class="cap-card cap-card-3">
+        <p class="cap-kicker">03 · SIGNAL SIDECAR</p>
+        <h2>qortrio.sidecar.v1 Posture</h2>
+        <p>Audits 6-channel hardware/capture correlations, clock drift bounds, and zeroized IMU privacy posture while preserving ABSTAIN_UNCERTAIN.</p>
+        <span class="cap-tag">HID · IMU · AUDIO · HUD</span>
+      </article>
+      <article class="cap-card cap-card-4">
+        <p class="cap-kicker">04 · AGENT WORK LOG</p>
+        <h2>qorhub.log.v0.6 Chain</h2>
+        <p>Replays strict JSONL sequence links, SHA-256 prev-hash continuity, and per-hop Ed25519 role bindings against out-of-band key pins.</p>
+        <span class="cap-tag">RUNNER · REVIEWER · SEQ</span>
+      </article>
+    </section>
   </main>
+
   <footer class="foot">A valid signature checks signed bytes. It does not decide a match or approve a change.</footer>
 </body>
 </html>

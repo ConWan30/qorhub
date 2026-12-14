@@ -5,45 +5,145 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>QorHub /check: local log and sidecar checks</title>
+<title>QorHub /check · Differential Alignment Observatory</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="qorhub-logo.svg#svgView(viewBox(0,0,88,88))">
 </head>
-<body>
-<header class="top">
-  <h1><span class="brand" role="img" aria-label="QorHub"></span> /check</h1>
-  <p class="sub">Check a log or sidecar in this browser tab with the <code>qor-verify-wasm</code> kernel. After the page loads, checks run locally. No uploads or analytics.</p>
-  <p id="engine" class="engine" role="status">Kernel: loading…</p>
+<body class="observatory">
+<header class="top check-top">
+  <div class="brand-cluster">
+    <h1 class="top-title"><span class="brand" role="img" aria-label="QorHub"></span><span class="slash-tag">/check</span></h1>
+    <p id="engine" class="engine" role="status">Kernel: loading…</p>
+  </div>
+  <p class="sub">Inspect coupled bundles, multi-party receipts, controller sidecars, and signed agent logs locally with the <code>qor-verify-wasm</code> kernel. After page load, everything runs offline with zero uploads.</p>
 </header>
+
 <main class="grid">
-  <section class="card wide" aria-labelledby="pilot-h">
-    <h2 id="pilot-h">Stage 01 · Try a signed example</h2>
-    <p class="hint">Compare both records with the fingerprint supplied separately. These bundled example keys are not independent evidence of identity.</p>
+  <section class="card wide pilot-card" aria-labelledby="pilot-h">
+    <div class="card-head-row">
+      <div>
+        <p class="eyebrow">Interactive Cryptographic Observatory</p>
+        <h2 id="pilot-h">Stage 01 · Alignment Examples (All 4 Modes)</h2>
+      </div>
+      <span class="scope-chip">CALLER-PINNED · LOCAL WASM</span>
+    </div>
+    <p class="hint">Run signed originals against tampered or uncertain variants across every supported protocol. Embedded example keys are synthetic and are not independent identity evidence.</p>
+
     <div class="tracks">
-    <div class="track"><strong>Track A · Agent review</strong>
-      <button type="button" disabled id="pr-valid">Check original log</button>
-      <button type="button" disabled id="pr-tampered">Check edited log</button>
+      <div class="track">
+        <strong>Track A · Agent log (<code>v0.6</code>)</strong>
+        <div class="track-btns">
+          <button type="button" disabled id="pr-valid">Check original log</button>
+          <button type="button" disabled id="pr-tampered">Check edited log</button>
+        </div>
+      </div>
+      <div class="track">
+        <strong>Track B · QorTrio sidecar (<code>v1</code>)</strong>
+        <div class="track-btns">
+          <button type="button" disabled id="match-valid">Check original sidecar</button>
+          <button type="button" disabled id="match-tampered">Check edited sidecar</button>
+        </div>
+      </div>
+      <div class="track">
+        <strong>Track C · Qor Receipt (<code>v0</code>)</strong>
+        <div class="track-btns">
+          <button type="button" disabled id="receipt-sample-valid">Check signed receipt</button>
+          <button type="button" disabled id="receipt-sample-tampered">Check edited receipt</button>
+        </div>
+      </div>
+      <div class="track">
+        <strong>Track D · Coupled Bundle (<code>v1</code>)</strong>
+        <div class="track-btns">
+          <button type="button" disabled id="bundle-sample-pass">3-Layer PASS</button>
+          <button type="button" disabled id="bundle-sample-abstain">ABSTAIN_UNCERTAIN</button>
+          <button type="button" disabled id="bundle-sample-tampered">Tampered Stamp</button>
+        </div>
+      </div>
     </div>
-    <div class="track"><strong>Track B · Match sidecar</strong>
-      <button type="button" disabled id="match-valid">Check original sidecar</button>
-      <button type="button" disabled id="match-tampered">Check edited sidecar</button>
+
+    <div class="pilot-stage-head">
+      <p class="eyebrow" id="selection">Sample result</p>
+      <button id="pilot-load" type="button" class="secondary" hidden disabled>Load into workbench →</button>
     </div>
+
+    <div class="align-stage-frame">
+      <svg id="pilot-align-stage" class="align-stage" viewBox="0 0 820 118" data-state="idle" data-seam="none" role="img" aria-label="Example layer alignment state">
+        <rect id="pilot-stage-bg" class="stage-bg" x="1" y="1" width="818" height="116" rx="12"/>
+        <circle id="pilot-stage-dial" class="stage-dial" cx="410" cy="59" r="50"/>
+        <g id="pilot-rail-0" class="stage-rail" data-status="idle">
+          <line class="rail-track" x1="176" y1="59" x2="224" y2="59"/>
+          <line class="rail-beam" x1="176" y1="59" x2="224" y2="59"/>
+          <circle class="seam-node" cx="200" cy="59" r="5"/>
+          <path class="seam-fault" d="M194 53l12 12M206 53l-12 12"/>
+        </g>
+        <g id="pilot-rail-1" class="stage-rail" data-status="idle">
+          <line class="rail-track" x1="382" y1="59" x2="430" y2="59"/>
+          <line class="rail-beam" x1="382" y1="59" x2="430" y2="59"/>
+          <circle class="seam-node" cx="406" cy="59" r="5"/>
+          <path class="seam-fault" d="M400 53l12 12M412 53l-12 12"/>
+        </g>
+        <g id="pilot-rail-2" class="stage-rail" data-status="idle">
+          <line class="rail-track" x1="588" y1="59" x2="636" y2="59"/>
+          <line class="rail-beam" x1="588" y1="59" x2="636" y2="59"/>
+          <circle class="seam-node" cx="612" cy="59" r="5"/>
+          <path class="seam-fault" d="M606 53l12 12M618 53l-12 12"/>
+        </g>
+        <g id="pilot-node-0" class="stage-node" data-status="idle">
+          <rect class="node-box" x="18" y="23" width="156" height="72" rx="10"/>
+          <text id="pilot-node-0-title" class="node-title" x="30" y="47">TRUST ROOT</text>
+          <text id="pilot-node-0-sub" class="node-sub" x="30" y="65">Select example</text>
+          <text id="pilot-node-0-pill" class="node-pill" x="30" y="83">READY</text>
+        </g>
+        <g id="pilot-node-1" class="stage-node" data-status="idle">
+          <rect class="node-box" x="224" y="23" width="156" height="72" rx="10"/>
+          <text id="pilot-node-1-title" class="node-title" x="236" y="47">PRIMARY</text>
+          <text id="pilot-node-1-sub" class="node-sub" x="236" y="65">Envelope / chain</text>
+          <text id="pilot-node-1-pill" class="node-pill" x="236" y="83">READY</text>
+        </g>
+        <g id="pilot-node-2" class="stage-node" data-status="idle">
+          <rect class="node-box" x="430" y="23" width="156" height="72" rx="10"/>
+          <text id="pilot-node-2-title" class="node-title" x="442" y="47">COUPLED LAYER</text>
+          <text id="pilot-node-2-sub" class="node-sub" x="442" y="65">Digest binding</text>
+          <text id="pilot-node-2-pill" class="node-pill" x="442" y="83">READY</text>
+        </g>
+        <g id="pilot-node-3" class="stage-node" data-status="idle">
+          <rect class="node-box" x="636" y="23" width="166" height="72" rx="10"/>
+          <text id="pilot-node-3-title" class="node-title" x="648" y="47">HASH STAMP</text>
+          <text id="pilot-node-3-sub" class="node-sub" x="648" y="65">Optional time aux</text>
+          <text id="pilot-node-3-pill" class="node-pill" x="648" y="83">READY</text>
+        </g>
+      </svg>
     </div>
-    <p class="eyebrow" id="selection">Sample result</p>
+
     <div id="pilot-verdict" class="verdict idle" role="status">Select an example above.</div>
     <p class="explain" id="pilot-explain"></p>
     <pre id="pilot-key"></pre>
     <details><summary>Inspect example bytes</summary><pre id="pilot-input"></pre></details>
     <details><summary>Example kernel output</summary><pre id="pilot-raw"></pre></details>
   </section>
-  <label class="wide">Check mode
-    <select id="mode" autocomplete="off">
-      <option value="log" selected>Log Chain (v0.6)</option>
-      <option value="sidecar">QorTrio Sidecar (v1)</option>
-      <option value="receipt">Qor Receipt (v0)</option>
-      <option value="bundle">Coupled Proof Bundle (v1)</option>
-    </select>
-  </label>
+
+  <section class="card wide mode-dock" aria-labelledby="mode-dock-h">
+    <div class="mode-dock-row">
+      <div class="mode-dock-label">
+        <p class="eyebrow" id="mode-dock-h">Verification Workbench</p>
+        <div class="mode-tabs" role="group" aria-label="Verification mode selector">
+          <button id="mode-tab-log" type="button" class="mode-tab" data-mode-value="log" aria-pressed="true">Log Chain <span>v0.6</span></button>
+          <button id="mode-tab-sidecar" type="button" class="mode-tab" data-mode-value="sidecar" aria-pressed="false">QorTrio Sidecar <span>v1</span></button>
+          <button id="mode-tab-receipt" type="button" class="mode-tab" data-mode-value="receipt" aria-pressed="false">Qor Receipt <span>v0</span></button>
+          <button id="mode-tab-bundle" type="button" class="mode-tab" data-mode-value="bundle" aria-pressed="false">Coupled Bundle <span>v1</span></button>
+        </div>
+      </div>
+      <label class="mode-select-wrap">Check mode
+        <select id="mode" autocomplete="off">
+          <option value="log" selected>Log Chain (v0.6)</option>
+          <option value="sidecar">QorTrio Sidecar (v1)</option>
+          <option value="receipt">Qor Receipt (v0)</option>
+          <option value="bundle">Coupled Proof Bundle (v1)</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
   <section id="log-panel" class="card" aria-labelledby="log-h">
     <h2 id="log-h">1. Log (<code>qorhub.log.v0.6</code> JSONL)</h2>
     <div id="drop" class="drop" tabindex="0">Drop a log file here, or <label class="pick">choose a file<input id="log-file" type="file" accept=".jsonl,.log,.txt,application/json,text/plain"></label></div>
@@ -73,8 +173,9 @@
     </div>
     <button id="run" type="button" disabled>Check chain against pinned keys</button>
   </section>
+
   <section id="side-panel" class="card" hidden>
-    <h2><label for="side-text">1. Sidecar JSON (qortrio.sidecar.v1)</label></h2>
+    <h2><label for="side-text">1. Sidecar JSON (<code>qortrio.sidecar.v1</code>)</label></h2>
     <label class="pick small">Choose a local file<input id="side-file" type="file" accept=".json,application/json,text/plain"></label>
     <textarea id="side-text" rows="9" spellcheck="false" placeholder="…or paste sidecar JSON here"></textarea>
   </section>
@@ -86,6 +187,7 @@
     <p id="side-key-fp" class="fp-line hint" role="status"></p>
     <button id="side-run" type="button" disabled>Check sidecar</button>
   </section>
+
   <section id="receipt-panel" class="card" hidden aria-labelledby="receipt-h">
     <h2 id="receipt-h"><label for="receipt-text">1. Receipt JSON (<code>qor-receipt/v0</code>)</label></h2>
     <label class="pick small">Choose a local file<input id="receipt-file" type="file" accept=".json,application/json,text/plain"></label>
@@ -117,21 +219,98 @@
     </div>
     <button id="receipt-run" type="button" disabled>Check receipt signatures</button>
   </section>
+
   <section id="bundle-panel" class="card" hidden aria-labelledby="bundle-h">
     <h2 id="bundle-h"><label for="bundle-text">1. Coupled Proof Bundle (<code>qor.bundle.v1</code> JSON)</label></h2>
     <div id="bundle-drop" class="drop" tabindex="0">Drop a bundle JSON file here, or <label class="pick">choose a file<input id="bundle-file" type="file" accept=".json,application/json,text/plain"></label></div>
-    <textarea id="bundle-text" rows="9" spellcheck="false" placeholder="…or paste qor.bundle.v1 JSON here"></textarea>
+    <textarea id="bundle-text" rows="11" spellcheck="false" placeholder="…or paste qor.bundle.v1 JSON here"></textarea>
   </section>
   <section id="manifest-panel" class="card" hidden aria-labelledby="manifest-h">
     <h2 id="manifest-h"><label for="manifest-text">2. Pinned Key Manifest (<code>qorhub.keys.v1</code>)</label></h2>
     <p class="hint">Compare the Trust-Root SHA-256 against an independent channel. Private keys are forbidden.</p>
-    <label class="pick small">Load manifest file<input id="manifest-file" type="file" accept=".json,application/json,text/plain"></label>
-    <textarea id="manifest-text" rows="7" spellcheck="false" placeholder='{"schema":"qorhub.keys.v1","label":"…"}'></textarea>
+    <div class="pin-tabs" role="group" aria-label="Key manifest input mode">
+      <button id="manifest-mode-simple" type="button" class="secondary" aria-pressed="false">Guided builder</button>
+      <button id="manifest-mode-json" type="button" class="secondary" aria-pressed="true">Manifest JSON</button>
+    </div>
+    <div id="manifest-simple-box" hidden>
+      <div class="pin-row">
+        <label>Manifest label<input id="manifest-label" type="text" spellcheck="false" autocomplete="off" placeholder="League Keyring"></label>
+        <label>Referee Ed25519 pubkey (optional 64 hex)<input id="manifest-referee" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex characters"></label>
+        <div class="split-row">
+          <label>Player handle<input id="manifest-player-handle" type="text" spellcheck="false" autocomplete="off" placeholder="home"></label>
+          <label>Player pubkey (64 hex)<input id="manifest-player-key" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex characters"></label>
+        </div>
+        <label>Sidecar pubkey (optional 64 hex)<input id="manifest-sidecar" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex characters"></label>
+        <label>Hash-stamp pubkey (optional 64 hex)<input id="manifest-stamp" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex characters"></label>
+        <div class="split-row">
+          <label>Agent role<input id="manifest-role-name" type="text" spellcheck="false" autocomplete="off" placeholder="RUNNER"></label>
+          <label>Role pubkey or ed25519:&lt;hex&gt;<input id="manifest-role-key" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex or ed25519:…"></label>
+        </div>
+      </div>
+      <div id="manifest-extra-rows"></div>
+      <p id="manifest-simple-err" class="hint bad" role="alert"></p>
+    </div>
+    <div id="manifest-json-box">
+      <label class="pick small">Load manifest file<input id="manifest-file" type="file" accept=".json,application/json,text/plain"></label>
+      <textarea id="manifest-text" rows="7" spellcheck="false" placeholder='{"schema":"qorhub.keys.v1","label":"…"}'></textarea>
+    </div>
     <p id="manifest-fp" class="fp-line hint" role="status"></p>
     <button id="bundle-run" type="button" disabled>Check coupled bundle</button>
   </section>
-  <section class="card wide" aria-labelledby="out-h">
-    <h2 id="out-h">Result</h2>
+
+  <section class="card wide result-card" aria-labelledby="out-h">
+    <div class="card-head-row">
+      <h2 id="out-h">Result · Differential Alignment</h2>
+      <span id="align-badge" class="scope-chip">READY</span>
+    </div>
+    <div class="align-stage-frame">
+      <svg id="align-stage" class="align-stage" viewBox="0 0 820 118" data-state="idle" data-seam="none" role="img" aria-label="Workbench layer alignment state">
+        <rect id="align-stage-bg" class="stage-bg" x="1" y="1" width="818" height="116" rx="12"/>
+        <circle id="align-stage-dial" class="stage-dial" cx="410" cy="59" r="50"/>
+        <g id="align-rail-0" class="stage-rail" data-status="idle">
+          <line class="rail-track" x1="176" y1="59" x2="224" y2="59"/>
+          <line class="rail-beam" x1="176" y1="59" x2="224" y2="59"/>
+          <circle class="seam-node" cx="200" cy="59" r="5"/>
+          <path class="seam-fault" d="M194 53l12 12M206 53l-12 12"/>
+        </g>
+        <g id="align-rail-1" class="stage-rail" data-status="idle">
+          <line class="rail-track" x1="382" y1="59" x2="430" y2="59"/>
+          <line class="rail-beam" x1="382" y1="59" x2="430" y2="59"/>
+          <circle class="seam-node" cx="406" cy="59" r="5"/>
+          <path class="seam-fault" d="M400 53l12 12M412 53l-12 12"/>
+        </g>
+        <g id="align-rail-2" class="stage-rail" data-status="idle" hidden="">
+          <line class="rail-track" x1="588" y1="59" x2="636" y2="59"/>
+          <line class="rail-beam" x1="588" y1="59" x2="636" y2="59"/>
+          <circle class="seam-node" cx="612" cy="59" r="5"/>
+          <path class="seam-fault" d="M606 53l12 12M618 53l-12 12"/>
+        </g>
+        <g id="align-node-0" class="stage-node" data-status="idle">
+          <rect class="node-box" x="18" y="23" width="156" height="72" rx="10"/>
+          <text id="align-node-0-title" class="node-title" x="30" y="47">TRUST PINS</text>
+          <text id="align-node-0-sub" class="node-sub" x="30" y="65">Role / Ed25519</text>
+          <text id="align-node-0-pill" class="node-pill" x="30" y="83">READY</text>
+        </g>
+        <g id="align-node-1" class="stage-node" data-status="idle">
+          <rect class="node-box" x="224" y="23" width="156" height="72" rx="10"/>
+          <text id="align-node-1-title" class="node-title" x="236" y="47">LOG CHAIN</text>
+          <text id="align-node-1-sub" class="node-sub" x="236" y="65">JCS + prev_hash</text>
+          <text id="align-node-1-pill" class="node-pill" x="236" y="83">READY</text>
+        </g>
+        <g id="align-node-2" class="stage-node" data-status="idle">
+          <rect class="node-box" x="430" y="23" width="156" height="72" rx="10"/>
+          <text id="align-node-2-title" class="node-title" x="442" y="47">SIG SUITE</text>
+          <text id="align-node-2-sub" class="node-sub" x="442" y="65">Seq continuity</text>
+          <text id="align-node-2-pill" class="node-pill" x="442" y="83">READY</text>
+        </g>
+        <g id="align-node-3" class="stage-node" data-status="inactive" hidden="">
+          <rect class="node-box" x="636" y="23" width="166" height="72" rx="10"/>
+          <text id="align-node-3-title" class="node-title" x="648" y="47">HASH STAMP</text>
+          <text id="align-node-3-sub" class="node-sub" x="648" y="65">Optional time aux</text>
+          <text id="align-node-3-pill" class="node-pill" x="648" y="83">INACTIVE</text>
+        </g>
+      </svg>
+    </div>
     <div id="verdict" class="verdict idle" role="status" aria-live="polite">No check run yet.</div>
     <p id="explain" class="explain"></p>
     <div class="copy-bar">
@@ -142,6 +321,7 @@
     </div>
     <details><summary>Kernel output (canonical JSON)</summary><pre id="raw"></pre></details>
   </section>
+
   <section class="card wide" aria-labelledby="self-h">
     <h2 id="self-h">Conformance self-test</h2>
     <p class="hint">Runs the repository's <code>conformance.v0.json</code> vectors through the same Wasm kernel and compares the digest with the pinned value.</p>
@@ -149,6 +329,7 @@
     <div id="self-verdict" class="verdict idle" role="status" aria-live="polite">Not run.</div>
     <p id="self-detail" class="explain"></p>
   </section>
+
   <section id="log-scope" class="card wide scope">
     <h2>What a passing check covers</h2>
     <p>A pass means: strict canonical line bytes, intact sequence and hash links, and valid Ed25519 signatures from your pinned role/key set. It is not an operational <em>ACCEPT</em>: it does not check rollback or high-water marks, timestamps, entry limits, the full entry schema, or the v0.6 interface gate. Use the offline Python checker for the full replay.</p>

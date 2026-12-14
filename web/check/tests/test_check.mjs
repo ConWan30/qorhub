@@ -1523,19 +1523,24 @@ test("22 T-0035 multi-listener DOM regression & honest SCHEMA_ERROR wording", ()
   const mkMultiNode = (tag, id = "") => {
     let v = "";
     const listenerLists = {};
+    const attrs = {};
     const node = {
       tagName: tag,
       id,
+      attrs,
       textContent: "",
       className: "",
       disabled: true,
-      hidden: false,
+      hidden: id === "align-node-3" || id === "align-rail-2",
       children: [],
       parentNode: null,
       listenerLists,
       files: [],
       dataset: {},
-      setAttribute(name, value) { this[name] = value; },
+      ownerSVGElement: id.includes("-node-") || id.includes("-rail-") ? {} : undefined,
+      setAttribute(name, value) { this[name] = value; attrs[name] = String(value); },
+      removeAttribute(name) { delete attrs[name]; delete this[name]; },
+      hasAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name); },
       appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
       removeChild(child) {
         const idx = this.children.indexOf(child);
@@ -1544,8 +1549,10 @@ test("22 T-0035 multi-listener DOM regression & honest SCHEMA_ERROR wording", ()
       },
       classList: { add() {}, remove() {} },
       addEventListener(t, f) { (listenerLists[t] ||= []).push(f); },
-      dispatch(t, evt) { for (const fn of (listenerLists[t] || [])) fn(evt); }
+      dispatch(t, evt) { for (const fn of (listenerLists[t] || [])) fn(evt); },
+      click() { this.dispatch("click"); }
     };
+    if (id === "align-node-3" || id === "align-rail-2") attrs.hidden = "";
     if (id.endsWith("-text") || id === "receipt-pins-json") {
       Object.defineProperty(node, "value", {
         get() { return v; },
@@ -2141,6 +2148,328 @@ await testAsync("25 T-0040 bundle DOM flow, manifest async fingerprint race safe
   get("copy-report").dispatch("click");
   await new Promise((r) => setTimeout(r, 0));
   assert.ok(copied[copied.length - 1].includes("Caller-pinned manifest SHA-256: NONE"));
+});
+
+test("26 T-0043 Track C Receipt & Track D Bundle Stage 01 examples, disabled-on-bad-wasm, and pilot-load", () => {
+  const read = (name) => fs.readFileSync(path.join(CHECK, "samples/stage01", name), "utf8");
+  const h = richPageHarness();
+  const s = h.page.QOR_STAGE01;
+
+  assert.equal(s.receipt.valid, read("receipt-valid.json"));
+  assert.equal(s.receipt.tampered, read("receipt-tampered.json"));
+  assert.equal(s.receipt.pins, read("receipt-pins.json"));
+  assert.equal(s.receipt.refFp, read("receipt-key-fingerprint.txt").trim());
+  assert.equal(s.bundle.pass, read("bundle-match-pass.json"));
+  assert.equal(s.bundle.abstain, read("bundle-match-abstain.json"));
+  assert.equal(s.bundle.tampered, read("bundle-match-tampered.json"));
+  assert.equal(s.bundle.manifest, read("bundle-keys-manifest.json"));
+  assert.equal(s.bundle.manifestFp, read("bundle-manifest-fingerprint.txt").trim());
+
+  // Track C Receipt valid + tampered
+  h.get("receipt-sample-valid").listeners.click();
+  assert.equal(h.get("pilot-verdict").className, "verdict pass");
+  assert.equal(h.get("pilot-verdict").textContent, Q.RECEIPT_PASS_LABEL);
+  assert.equal(h.get("pilot-align-stage").dataset.state, "pass");
+  assert.equal(h.get("pilot-load").hidden, false);
+  assert.equal(h.get("pilot-load").disabled, false);
+
+  h.get("receipt-sample-tampered").listeners.click();
+  assert.equal(h.get("pilot-verdict").className, "verdict fail");
+  assert.equal(h.get("pilot-verdict").textContent, "FAIL CLOSED: BAD_SIGNATURE");
+  assert.equal(h.get("pilot-align-stage").dataset.state, "fail");
+  assert.equal(h.get("pilot-align-stage").dataset.seam, "seam1");
+
+  // Track D Coupled Bundle PASS, ABSTAIN_UNCERTAIN, and Tampered Hash Stamp
+  h.get("bundle-sample-pass").listeners.click();
+  assert.equal(h.get("pilot-verdict").className, "verdict pass");
+  assert.match(h.get("pilot-verdict").textContent, /QorBundle v1 \(match\): PASS/);
+  assert.equal(h.get("pilot-align-stage").dataset.state, "pass");
+
+  h.get("bundle-sample-abstain").listeners.click();
+  assert.equal(h.get("pilot-verdict").className, "verdict idle");
+  assert.match(h.get("pilot-verdict").textContent, /ABSTAIN_UNCERTAIN/);
+  assert.equal(h.get("pilot-align-stage").dataset.state, "uncertain");
+
+  h.get("bundle-sample-tampered").listeners.click();
+  assert.equal(h.get("pilot-verdict").className, "verdict fail");
+  assert.equal(h.get("pilot-verdict").textContent, "FAIL CLOSED: STAMP_DIGEST_MISMATCH");
+  assert.equal(h.get("pilot-align-stage").dataset.state, "fail");
+  assert.equal(h.get("pilot-align-stage").dataset.seam, "seam3");
+
+  // Load into workbench switches mode, populates textareas, and evaluates workbench stage
+  h.get("pilot-load").listeners.click();
+  assert.equal(h.get("mode").value, "bundle");
+  assert.equal(h.get("bundle-panel").hidden, false);
+  assert.equal(h.get("verdict").textContent, "FAIL CLOSED: STAMP_DIGEST_MISMATCH");
+  assert.equal(h.get("align-stage").dataset.state, "fail");
+  assert.equal(h.get("align-stage").dataset.seam, "seam3");
+
+  // All new Stage 01 sample buttons stay disabled on Wasm digest mismatch
+  const badWasm = pageHarness({ mutate: (p) => { p.QOR_WASM_SHA256 = ZERO; } });
+  const html = fs.readFileSync(path.join(CHECK, "index.html"), "utf8");
+  for (const id of ["receipt-sample-valid", "receipt-sample-tampered", "bundle-sample-pass", "bundle-sample-abstain", "bundle-sample-tampered"]) {
+    assert.ok(html.includes(`disabled id="${id}"`));
+    assert.equal(badWasm.get(id).disabled, true);
+    assert.equal(badWasm.get(id).listeners.click, undefined);
+  }
+});
+
+test("27 T-0043 key manifest builder/parser, alignment model seams, and broadcast SVG Scope Card", () => {
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const kSidecar = receiptKey(4);
+  const kStamp = receiptKey(5);
+  const runnerKey = keyFor(71);
+
+  const built = Q.buildKeyManifestJson({
+    label: "Observatory Keyring",
+    referee: kRef.pubHex,
+    players: [{ handle: "home", pubkey: kHome.pubHex }],
+    sidecarPubkey: kSidecar.pubHex,
+    stampPubkey: kStamp.pubHex,
+    roles: [{ role: "RUNNER", key_id: runnerKey.keyId }]
+  });
+  assert.equal(built.ok, true);
+  assert.equal(built.fingerprints.length, 5);
+  const mfDigest = Q.computeManifestFingerprint(V, built.manifestJson, Q.sha256Hex);
+  assert.equal(mfDigest.ok, true);
+  assert.equal(mfDigest.label, "Observatory Keyring");
+
+  const parsed = Q.parseKeyManifestJson(built.manifestJson);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.label, "Observatory Keyring");
+  assert.equal(parsed.referee, kRef.pubHex);
+  assert.equal(parsed.players[0].handle, "home");
+  assert.equal(parsed.sidecarPubkey, kSidecar.pubHex);
+  assert.equal(parsed.stampPubkey, kStamp.pubHex);
+  assert.equal(parsed.roles[0].role, "RUNNER");
+
+  // Fail-closed manifest builder rejections
+  assert.equal(Q.buildKeyManifestJson({ label: "", referee: kRef.pubHex }).code, "MANIFEST_SCHEMA_INVALID");
+  assert.equal(Q.buildKeyManifestJson({ label: "No Keys" }).code, "NO_TRUST_ROOT");
+  assert.equal(Q.buildKeyManifestJson({ label: "Bad Ref", referee: "abcd" }).code, "PINNED_PUBKEY_INVALID");
+  assert.equal(Q.buildKeyManifestJson({ label: "Secret", referee: kRef.pubHex, private_key: "deadbeef" }).code, "PRIVATE_KEY_FORBIDDEN");
+  assert.equal(Q.parseKeyManifestJson("{bad").ok, false);
+  assert.equal(Q.parseKeyManifestJson('{"schema":"wrong","label":"x","referee":"' + kRef.pubHex + '"}').ok, false);
+
+  // Alignment fault seams across modes & states
+  assert.equal(Q.computeAlignmentModel("bundle", null).state, "idle");
+  const mPass = Q.computeAlignmentModel("bundle", { pass: true, verdict: "PASS", kind: "match", scope: "bundle-match-coupled-full" });
+  assert.equal(mPass.state, "pass");
+  assert.equal(mPass.seam, "none");
+  assert.ok(mPass.layers.every((l) => l.status === "pass"));
+
+  const mAbstain = Q.computeAlignmentModel("bundle", { pass: false, verdict: "ABSTAIN_UNCERTAIN", tone: "idle", kind: "match", scope: "bundle-match-coupled-full" });
+  assert.equal(mAbstain.state, "uncertain");
+  assert.equal(mAbstain.layers[2].status, "uncertain");
+  assert.equal(mAbstain.layers[3].status, "pass");
+
+  const mStampFail = Q.computeAlignmentModel("bundle", { pass: false, code: "STAMP_DIGEST_MISMATCH", kind: "match" });
+  assert.equal(mStampFail.state, "fail");
+  assert.equal(mStampFail.seam, "seam3");
+  assert.equal(mStampFail.layers[3].status, "fail");
+
+  assert.equal(Q.computeAlignmentModel("bundle", { pass: false, code: "PRIVATE_KEY_FORBIDDEN" }).seam, "root");
+  assert.equal(Q.computeAlignmentModel("bundle", { pass: false, code: "PARENT_HASH_MISMATCH" }).seam, "seam2");
+  assert.equal(Q.computeAlignmentModel("receipt", { pass: false, code: "BAD_SIGNATURE" }).seam, "seam1");
+
+  // Broadcast-grade SVG card features: vector emblem, SEAM badge, layer rail boxes, <=92 chars
+  const svg = Q.renderScopeCardSvg({
+    mode: "bundle",
+    verdict: "FAIL",
+    kind: "match",
+    verdictLabel: "FAIL CLOSED: STAMP_DIGEST_MISMATCH",
+    ok: false,
+    errorCode: "STAMP_DIGEST_MISMATCH",
+    manifestLabel: "Observatory Keyring",
+    manifestSha256: mfDigest.fingerprint,
+    trustedFingerprints: [{ role: "MANIFEST", fingerprint: mfDigest.fingerprint }],
+    wasmSha256: ctx.QOR_WASM_SHA256
+  });
+  assert.ok(svg.includes("#9f94ff") && svg.includes("#57f2ca") && svg.includes("#ff8292"));
+  assert.ok(svg.includes("SEAM: STAMP_DIGEST_MISMATCH"));
+  assert.ok(svg.includes("HASH STAMP"));
+  for (const m of svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)) {
+    const decoded = m[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&#61;/g, "=").replace(/&amp;/g, "&");
+    assert.ok(decoded.length <= 92, `Line exceeded 92 chars (${decoded.length}): ${decoded}`);
+  }
+});
+
+test("28 T-0043 segmented mode tabs, guided manifest builder DOM sync, and single-listener guarantees", () => {
+  const els = {};
+  const mkMulti = (tag, id = "") => {
+    let v = "";
+    const listenerLists = {};
+    const attrs = {};
+    const node = {
+      tagName: tag,
+      id,
+      attrs,
+      textContent: "",
+      className: "",
+      disabled: true,
+      hidden: id === "align-node-3" || id === "align-rail-2",
+      children: [],
+      parentNode: null,
+      listenerLists,
+      files: [],
+      dataset: {},
+      ownerSVGElement: id.includes("-node-") || id.includes("-rail-") ? {} : undefined,
+      setAttribute(name, value) { this[name] = value; attrs[name] = String(value); },
+      removeAttribute(name) { delete attrs[name]; delete this[name]; },
+      hasAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name); },
+      appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx !== -1) this.children.splice(idx, 1);
+        child.parentNode = null;
+      },
+      classList: { add() {}, remove() {} },
+      addEventListener(t, f) { (listenerLists[t] ||= []).push(f); },
+      dispatch(t, evt) { for (const fn of (listenerLists[t] || [])) fn(evt); },
+      click() { this.dispatch("click"); }
+    };
+    if (id === "align-node-3" || id === "align-rail-2") attrs.hidden = "";
+    if (id.endsWith("-text")) {
+      Object.defineProperty(node, "value", {
+        get() { return v; },
+        set(x) { v = String(x).replace(/\r\n?/g, "\n"); },
+      });
+    } else {
+      node.value = id === "mode" ? "log" : "";
+    }
+    return node;
+  };
+  const get = (id) => (els[id] ||= mkMulti("div", id));
+  get("simple-role-0").value = "RUNNER";
+
+  const page = sandbox({
+    document: { body: mkMulti("body", "body"), getElementById: get, createElement: (tag) => mkMulti(tag) },
+    FileReader: function () {}
+  });
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "samples/stage01/samples.js"), "utf8"), page);
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), page, { filename: "app.js" });
+
+  // Mode tab clicks update #mode value, aria-pressed states, and panels cleanly
+  get("mode-tab-bundle").dispatch("click");
+  assert.equal(get("mode").value, "bundle");
+  assert.equal(get("mode-tab-bundle")["aria-pressed"], "true");
+  assert.equal(get("mode-tab-log")["aria-pressed"], "false");
+  assert.equal(get("bundle-panel").hidden, false);
+  assert.equal(get("manifest-panel").hidden, false);
+  assert.equal(get("align-stage").dataset.state, "idle");
+
+  // Switch to Guided builder and verify live manifest JSON + Trust-Root SHA-256 generation
+  get("manifest-mode-simple").dispatch("click");
+  assert.equal(get("manifest-simple-box").hidden, false);
+  assert.equal(get("manifest-json-box").hidden, true);
+  assert.equal(get("manifest-mode-simple")["aria-pressed"], "true");
+
+  const bSample = page.QOR_STAGE01.bundle;
+  const mfParsed = JSON.parse(bSample.manifest);
+  get("manifest-label").value = mfParsed.label;
+  get("manifest-label").dispatch("input");
+  get("manifest-referee").value = mfParsed.referee;
+  get("manifest-referee").dispatch("input");
+  get("manifest-sidecar").value = mfParsed.sidecar_pubkey;
+  get("manifest-sidecar").dispatch("input");
+  get("manifest-stamp").value = mfParsed.stamp_pubkey;
+  get("manifest-stamp").dispatch("input");
+
+  assert.match(get("manifest-fp").textContent, /Trust-Root SHA-256:/);
+  get("bundle-text").value = bSample.pass;
+  get("bundle-text").dispatch("input");
+  get("bundle-run").dispatch("click");
+  assert.equal(get("verdict").className, "verdict pass");
+  assert.equal(get("align-stage").dataset.state, "pass");
+  assert.equal(get("align-badge").textContent, "LOCKED");
+  assert.equal(get("align-badge").dataset.state, "pass");
+
+  // Editing any field resets stage to idle & clears verdict, without duplicating listeners
+  get("manifest-label").value = "Edited";
+  get("manifest-label").dispatch("input");
+  assert.equal(get("align-stage").dataset.state, "idle");
+  assert.equal(get("align-badge").textContent, "READY");
+  assert.equal(get("align-badge").dataset.state, "idle");
+  assert.equal(get("verdict").textContent, "No check run yet.");
+  // BLOCK-1: switching to bundle removes SVG hidden attribute; switching to log sets it
+  assert.equal(get("align-node-3").hasAttribute("hidden"), false);
+  assert.equal(get("align-rail-2").hasAttribute("hidden"), false);
+  get("mode-tab-log").dispatch("click");
+  assert.equal(get("align-node-3").hasAttribute("hidden"), true);
+  assert.equal(get("align-rail-2").hasAttribute("hidden"), true);
+
+  // SHOULD-3: Guided builder preserves extra players (away) when loaded from multi-player manifest & #pilot-load switches back to JSON view
+  get("mode-tab-bundle").dispatch("click");
+  get("bundle-sample-tampered").dispatch("click");
+  get("pilot-load").dispatch("click");
+  assert.equal(get("align-badge").dataset.state, "fail");
+  get("bundle-sample-pass").dispatch("click");
+  get("manifest-mode-simple").dispatch("click");
+  assert.equal(get("manifest-json-box").hidden, true);
+  get("pilot-load").dispatch("click");
+  assert.equal(get("align-badge").dataset.state, "pass");
+  assert.equal(get("manifest-json-box").hidden, false);
+  assert.equal(get("manifest-simple-box").hidden, true);
+  get("manifest-mode-simple").dispatch("click");
+  get("manifest-label").value = "Edited Multi-Player Keyring";
+  get("manifest-label").dispatch("input");
+  const rebuiltMf = JSON.parse(get("manifest-text").value);
+  assert.equal(rebuiltMf.players.length, 2);
+  assert.deepEqual(rebuiltMf.players.map((p) => p.handle), ["home", "away"]);
+});
+
+test("29 T-0043 AG SCOUT regressions: manifest UTF-8/codepoint/role parity, sidecar/bundle seams, and bounded SVG SEAM badge", () => {
+  const kRef = receiptKey(2);
+  const kRunner = keyFor(71);
+
+  // SHOULD-1: UTF-8 128-byte limit on label & codepoint 64 limit on handle & strict key_id in roles
+  const euro43 = "\u20ac".repeat(43); // 43 chars, 129 UTF-8 bytes
+  assert.equal(Q.buildKeyManifestJson({ label: euro43, referee: kRef.pubHex }).code, "MANIFEST_SCHEMA_INVALID");
+  assert.equal(Q.buildKeyManifestJson({ label: "ok \ud800", referee: kRef.pubHex }).code, "INPUT_LONE_SURROGATE");
+  assert.equal(Q.parseKeyManifestJson(JSON.stringify({ schema: "qorhub.keys.v1", label: euro43, referee: kRef.pubHex })).ok, false);
+  const emoji64 = "\ud83d\ude80".repeat(64); // 128 UTF-16 code units, 64 Unicode codepoints
+  assert.equal(Q.buildKeyManifestJson({ label: "Emoji OK", players: [{ handle: emoji64, pubkey: kRef.pubHex }] }).ok, true);
+  assert.equal(Q.buildKeyManifestJson({ label: "Too Long", players: [{ handle: emoji64 + "a", pubkey: kRef.pubHex }] }).code, "MANIFEST_SCHEMA_INVALID");
+  assert.equal(Q.parseKeyManifestJson(JSON.stringify({ schema: "qorhub.keys.v1", label: "Bad Role", roles: [{ role: "RUNNER", pubkey: kRef.pubHex }] })).ok, false);
+  assert.equal(Q.parseKeyManifestJson(JSON.stringify({ schema: "qorhub.keys.v1", label: "Bare Hex", roles: [{ role: "RUNNER", key_id: kRef.pubHex }] })).ok, false);
+  assert.equal(Q.parseKeyManifestJson(JSON.stringify({ schema: "qorhub.keys.v1", label: "Valid Role", roles: [{ role: "RUNNER", key_id: kRunner.keyId }] })).ok, true);
+
+  // SHOULD-2: sidecar PARENT_HASH_MISMATCH vs 6 SIGNALS FAIL, plus bundle sidecar FAIL codes
+  const scParentFail = Q.computeAlignmentModel("sidecar", { pass: false, code: "PARENT_HASH_MISMATCH" });
+  assert.equal(scParentFail.layers[0].status, "pass");
+  assert.equal(scParentFail.layers[1].status, "fail");
+  assert.equal(scParentFail.layers[2].status, "inactive");
+
+  const scSigFail = Q.computeAlignmentModel("sidecar", { pass: false, verdict: "FAIL", code: null });
+  assert.equal(scSigFail.layers[0].status, "pass");
+  assert.equal(scSigFail.layers[1].status, "pass");
+  assert.equal(scSigFail.layers[2].status, "fail");
+
+  const scCorrInvalid = Q.computeAlignmentModel("sidecar", { pass: false, code: "CORRELATION_INVALID" });
+  assert.equal(scCorrInvalid.layers[2].status, "fail");
+
+  const bSidecarFail = Q.computeAlignmentModel("bundle", { pass: false, code: "CORRELATION_INVALID", kind: "match" });
+  assert.equal(bSidecarFail.seam, "seam2");
+  assert.equal(bSidecarFail.layers[1].status, "pass");
+  assert.equal(bSidecarFail.layers[2].status, "fail");
+
+  // BLOCK-2: adversarial errorCode with long URIs still yields every <text> element <= 92 chars in SVG
+  const longXss = '<script>alert(1)</script> onload="x" href="https://evil.example/path" url(http://evil.example/other) &"\'<>';
+  const cardSvg = Q.renderScopeCardSvg({
+    mode: "bundle",
+    verdictLabel: "FAIL CLOSED: " + longXss,
+    ok: false,
+    errorCode: longXss,
+    trustedFingerprints: [{ role: "MANIFEST", fingerprint: kRef.fp }],
+    wasmSha256: ctx.QOR_WASM_SHA256
+  });
+  for (const m of cardSvg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)) {
+    const decoded = m[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&#61;/g, "=").replace(/&amp;/g, "&");
+    assert.ok(decoded.length <= 92, `Decoded SVG text line exceeds 92 chars (${decoded.length}): ${decoded}`);
+  }
 });
 
 console.log(results.join("\n"));

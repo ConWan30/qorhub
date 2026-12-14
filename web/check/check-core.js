@@ -647,6 +647,277 @@
     return { ok: true, referee: refHex, players: players, fingerprints: fingerprints };
   }
 
+  function hasAsciiControl(str) {
+    return /[\u0000-\u001f\u007f]/.test(String(str));
+  }
+
+  function utf8ByteLength(str) {
+    if (typeof TextEncoder === "function") {
+      return new TextEncoder().encode(str).length;
+    }
+    var bytes = 0;
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      if (code < 0x80) bytes += 1;
+      else if (code < 0x800) bytes += 2;
+      else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+        var next = str.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          bytes += 4;
+          i++;
+        } else {
+          bytes += 3;
+        }
+      } else {
+        bytes += 3;
+      }
+    }
+    return bytes;
+  }
+
+  function unicodeCodePointCount(str) {
+    var n = 0;
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+        var next = str.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) i++;
+      }
+      n++;
+    }
+    return n;
+  }
+
+  function parseManifestRoleEntry(row) {
+    if (!row || typeof row !== "object" || Array.isArray(row) || Object.keys(row).length !== 2) {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Role entry must specify role and key_id." };
+    }
+    var role = typeof row.role === "string" ? row.role : "";
+    if (!ROLE_RE.test(role)) {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Role names must be 1..64 ASCII letters, digits, _ or -." };
+    }
+    if (typeof row.key_id !== "string") {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Role entry must specify string key_id." };
+    }
+    var m = KEY_ID_HEX_RE.exec(row.key_id);
+    if (!m) {
+      return { ok: false, code: "BAD_KEY_ID", error: "Role key_id must match ed25519:<64 lowercase hex>." };
+    }
+    return {
+      ok: true,
+      role: role,
+      key_id: row.key_id,
+      pubkey: m[1],
+      fingerprint: pubkeyFingerprintHex(m[1])
+    };
+  }
+
+  function normalizeManifestRoleKey(row) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Each role entry must specify role and key_id or 64-hex pubkey." };
+    }
+    var role = typeof row.role === "string" ? row.role : "";
+    if (!ROLE_RE.test(role)) {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Role names must be 1..64 ASCII letters, digits, _ or -." };
+    }
+    var rawKey = typeof row.key_id === "string" && row.key_id
+      ? row.key_id
+      : (typeof row.pubkey === "string" ? row.pubkey : "");
+    var hex = rawKey;
+    if (rawKey.indexOf("ed25519:") === 0) {
+      hex = rawKey.slice(8);
+    }
+    if (!PUBKEY_HEX_RE.test(hex)) {
+      return { ok: false, code: "BAD_KEY_ID", error: "Role public key must be 64 lowercase hex characters (or ed25519:<64-hex>)." };
+    }
+    return {
+      ok: true,
+      role: role,
+      key_id: "ed25519:" + hex,
+      pubkey: hex,
+      fingerprint: pubkeyFingerprintHex(hex)
+    };
+  }
+
+  function buildKeyManifestJson(fields) {
+    if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Manifest fields must be an object." };
+    }
+    if (containsForbiddenSecret(fields)) {
+      return { ok: false, code: "PRIVATE_KEY_FORBIDDEN", error: explain("PRIVATE_KEY_FORBIDDEN") };
+    }
+    var label = typeof fields.label === "string" ? fields.label : "";
+    if (checkWellFormed(label)) {
+      return { ok: false, code: "INPUT_LONE_SURROGATE", error: explain("INPUT_LONE_SURROGATE") };
+    }
+    if (!label.trim() || utf8ByteLength(label) > 128 || hasAsciiControl(label)) {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Manifest label is required (1..128 UTF-8 bytes, no control bytes)." };
+    }
+
+    var manifest = {
+      schema: "qorhub.keys.v1",
+      label: label
+    };
+    var fingerprints = [];
+    var hasTrustRoot = false;
+
+    var refHex = typeof fields.referee === "string" ? fields.referee : "";
+    if (refHex.length > 0) {
+      if (!PUBKEY_HEX_RE.test(refHex)) {
+        return { ok: false, code: "PINNED_PUBKEY_INVALID", error: "Referee public key must be 64 lowercase hex characters." };
+      }
+      manifest.referee = refHex;
+      fingerprints.push({ role: "REFEREE", pubkey: refHex, fingerprint: pubkeyFingerprintHex(refHex) });
+      hasTrustRoot = true;
+    }
+
+    var playerList = Array.isArray(fields.players) ? fields.players : [];
+    var playersOut = [];
+    var seenHandles = {};
+    for (var i = 0; i < playerList.length; i++) {
+      var p = playerList[i] || {};
+      var handle = typeof p.handle === "string" ? p.handle : "";
+      var pubkey = typeof p.pubkey === "string" ? p.pubkey : "";
+      if (!handle && !pubkey) continue;
+      if (checkWellFormed(handle)) {
+        return { ok: false, code: "INPUT_LONE_SURROGATE", error: explain("INPUT_LONE_SURROGATE") };
+      }
+      if (!handle.trim() || unicodeCodePointCount(handle) > 64 || hasAsciiControl(handle)) {
+        return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Each player entry requires a handle (1..64 chars)." };
+      }
+      if (Object.prototype.hasOwnProperty.call(seenHandles, handle)) {
+        return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: "Duplicate player handle: " + handle };
+      }
+      seenHandles[handle] = true;
+      if (!PUBKEY_HEX_RE.test(pubkey)) {
+        return { ok: false, code: "PINNED_PUBKEY_INVALID", error: "Player public key must be 64 lowercase hex characters." };
+      }
+      playersOut.push({ handle: handle, pubkey: pubkey });
+      fingerprints.push({ role: "PLAYER:" + handle, pubkey: pubkey, fingerprint: pubkeyFingerprintHex(pubkey) });
+      hasTrustRoot = true;
+    }
+    if (playersOut.length > 0) {
+      manifest.players = playersOut;
+    }
+
+    var sidecarHex = typeof fields.sidecarPubkey === "string"
+      ? fields.sidecarPubkey
+      : (typeof fields.sidecar_pubkey === "string" ? fields.sidecar_pubkey : "");
+    if (sidecarHex.length > 0) {
+      if (!PUBKEY_HEX_RE.test(sidecarHex)) {
+        return { ok: false, code: "PINNED_PUBKEY_INVALID", error: "Sidecar public key must be 64 lowercase hex characters." };
+      }
+      manifest.sidecar_pubkey = sidecarHex;
+      fingerprints.push({ role: "SIDECAR", pubkey: sidecarHex, fingerprint: pubkeyFingerprintHex(sidecarHex) });
+      hasTrustRoot = true;
+    }
+
+    var stampHex = typeof fields.stampPubkey === "string"
+      ? fields.stampPubkey
+      : (typeof fields.stamp_pubkey === "string" ? fields.stamp_pubkey : "");
+    if (stampHex.length > 0) {
+      if (!PUBKEY_HEX_RE.test(stampHex)) {
+        return { ok: false, code: "PINNED_PUBKEY_INVALID", error: "Hash-stamp public key must be 64 lowercase hex characters." };
+      }
+      manifest.stamp_pubkey = stampHex;
+      fingerprints.push({ role: "STAMP", pubkey: stampHex, fingerprint: pubkeyFingerprintHex(stampHex) });
+      hasTrustRoot = true;
+    }
+
+    var rolesList = Array.isArray(fields.roles) ? fields.roles : [];
+    var rolesOut = [];
+    for (var j = 0; j < rolesList.length; j++) {
+      var rRow = rolesList[j] || {};
+      if (!rRow.role && !rRow.key_id && !rRow.pubkey) continue;
+      var normRole = normalizeManifestRoleKey(rRow);
+      if (!normRole.ok) return normRole;
+      rolesOut.push({ role: normRole.role, key_id: normRole.key_id });
+      fingerprints.push({ role: "ROLE:" + normRole.role, pubkey: normRole.pubkey, fingerprint: normRole.fingerprint });
+      hasTrustRoot = true;
+    }
+    if (rolesOut.length > 0) {
+      manifest.roles = rolesOut;
+    }
+
+    if (!hasTrustRoot) {
+      return { ok: false, code: "NO_TRUST_ROOT", error: explain("NO_TRUST_ROOT") };
+    }
+
+    return {
+      ok: true,
+      manifestJson: JSON.stringify(manifest, null, 2),
+      fingerprints: fingerprints
+    };
+  }
+
+  function parseKeyManifestJson(manifestText) {
+    var empty = { ok: false, label: "", referee: "", players: [], sidecarPubkey: "", stampPubkey: "", roles: [] };
+    if (typeof manifestText !== "string" || !manifestText.trim()) return empty;
+    var parsed;
+    try {
+      parsed = JSON.parse(manifestText);
+    } catch (e) {
+      return empty;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return empty;
+    if (containsForbiddenSecret(parsed) || parsed.schema !== "qorhub.keys.v1") return empty;
+    var allowed = { schema: true, label: true, referee: true, players: true, sidecar_pubkey: true, stamp_pubkey: true, roles: true };
+    var keys = Object.keys(parsed);
+    for (var k = 0; k < keys.length; k++) {
+      if (!Object.prototype.hasOwnProperty.call(allowed, keys[k])) return empty;
+    }
+    var label = typeof parsed.label === "string" ? parsed.label : "";
+    if (checkWellFormed(label) || !label.trim() || utf8ByteLength(label) > 128 || hasAsciiControl(label)) return empty;
+    var ref = "";
+    if (parsed.referee !== undefined && parsed.referee !== null) {
+      if (typeof parsed.referee !== "string" || !PUBKEY_HEX_RE.test(parsed.referee)) return empty;
+      ref = parsed.referee;
+    }
+    var sidecarPub = "";
+    if (parsed.sidecar_pubkey !== undefined && parsed.sidecar_pubkey !== null) {
+      if (typeof parsed.sidecar_pubkey !== "string" || !PUBKEY_HEX_RE.test(parsed.sidecar_pubkey)) return empty;
+      sidecarPub = parsed.sidecar_pubkey;
+    }
+    var stampPub = "";
+    if (parsed.stamp_pubkey !== undefined && parsed.stamp_pubkey !== null) {
+      if (typeof parsed.stamp_pubkey !== "string" || !PUBKEY_HEX_RE.test(parsed.stamp_pubkey)) return empty;
+      stampPub = parsed.stamp_pubkey;
+    }
+    var players = [];
+    var seenHandles = {};
+    if (parsed.players !== undefined) {
+      if (!Array.isArray(parsed.players)) return empty;
+      for (var i = 0; i < parsed.players.length; i++) {
+        var pi = parsed.players[i];
+        if (!pi || typeof pi !== "object" || Array.isArray(pi) || Object.keys(pi).length !== 2) return empty;
+        if (typeof pi.handle !== "string" || checkWellFormed(pi.handle) || !pi.handle.trim() || unicodeCodePointCount(pi.handle) > 64 || hasAsciiControl(pi.handle)) return empty;
+        if (Object.prototype.hasOwnProperty.call(seenHandles, pi.handle)) return empty;
+        seenHandles[pi.handle] = true;
+        if (typeof pi.pubkey !== "string" || !PUBKEY_HEX_RE.test(pi.pubkey)) return empty;
+        players.push({ handle: pi.handle, pubkey: pi.pubkey });
+      }
+    }
+    var roles = [];
+    if (parsed.roles !== undefined) {
+      if (!Array.isArray(parsed.roles)) return empty;
+      for (var j = 0; j < parsed.roles.length; j++) {
+        var normRole = parseManifestRoleEntry(parsed.roles[j]);
+        if (!normRole.ok) return empty;
+        roles.push({ role: normRole.role, key_id: normRole.key_id, pubkey: normRole.pubkey });
+      }
+    }
+    if (!ref && players.length === 0 && !sidecarPub && !stampPub && roles.length === 0) return empty;
+    return {
+      ok: true,
+      label: label,
+      referee: ref,
+      players: players,
+      sidecarPubkey: sidecarPub,
+      stampPubkey: stampPub,
+      roles: roles
+    };
+  }
+
   function formatPlainReport(opts) {
     var mode = opts && (opts.mode === "sidecar" || opts.mode === "receipt" || opts.mode === "bundle") ? opts.mode : "log";
     var verdict = (opts && opts.verdict) || { pass: false, code: "UNKNOWN", label: "FAIL CLOSED: UNKNOWN" };
@@ -774,7 +1045,7 @@
   }
 
   function wrapTextLines(text, maxLen) {
-    var clean = stripControlChars(text);
+    var clean = neutralizeUris(stripControlChars(text));
     if (!clean) return [""];
     var words = clean.split(/\s+/);
     var lines = [];
@@ -1156,6 +1427,206 @@
     return lines.join("\n");
   }
 
+  var ROOT_SEAM_CODES = {
+    PRIVATE_KEY_FORBIDDEN: true,
+    NO_TRUST_ROOT: true,
+    MANIFEST_SCHEMA_INVALID: true,
+    PINNED_PUBKEY_INVALID: true,
+    PIN_TIMESTAMP_INVALID: true,
+    SCHEMA_ERROR: true,
+    JSON_PARSE_ERROR: true,
+    INPUT_LONE_SURROGATE: true,
+    INPUT_NOT_UTF8: true,
+    CR_FORBIDDEN: true,
+    CR_IN_LOG: true,
+    BOM_FORBIDDEN: true,
+    RESULT_SHAPE_INVALID: true,
+    WASM_DIGEST_MISMATCH: true,
+    WASM_DIGEST_MISSING: true,
+    BUNDLE_SCHEMA_INVALID: true
+  };
+  var SEAM1_CODES = {
+    BAD_SIGNATURE: true,
+    INTERFACE_ROLE_KEY_MISMATCH: true,
+    SEQ_GAP: true,
+    PREV_HASH_MISMATCH: true,
+    BAD_KEY_ID: true,
+    DUPLICATE_KEY: true,
+    FLOAT_FORBIDDEN: true,
+    INT_OUT_OF_RANGE: true,
+    NAN_OR_INFINITY_FORBIDDEN: true,
+    NEGATIVE_ZERO_FORBIDDEN: true,
+    NON_CANONICAL_BYTES: true,
+    TRUNCATED_LOG: true,
+    NON_CANONICAL_LINE: true,
+    PARSE_ERROR: true
+  };
+  var SEAM2_CODES = {
+    PARENT_HASH_MISMATCH: true,
+    COMMIT_SHA_MISMATCH: true,
+    PINNED_PARENT_INVALID: true,
+    RAW_BIOMETRIC_FORBIDDEN: true,
+    SIDECAR_SCHEMA_INVALID: true,
+    CLOCK_SYNC_INVALID: true,
+    IMU_PRIVACY_INVALID: true,
+    CORRELATION_INVALID: true
+  };
+  var SEAM3_CODES = {
+    STAMP_DIGEST_MISMATCH: true,
+    STAMP_ID_MISMATCH: true,
+    HASH_STAMP_SCHEMA_INVALID: true
+  };
+
+  function resolveFaultSeam(code, mode, verdict) {
+    if (!code) {
+      if (mode === "bundle") {
+        var kind = verdict && (verdict.kind || verdict.bundleKind);
+        if (kind === "match") return "seam2";
+      }
+      return "seam1";
+    }
+    if (Object.prototype.hasOwnProperty.call(SEAM3_CODES, code)) return "seam3";
+    if (Object.prototype.hasOwnProperty.call(SEAM2_CODES, code)) return "seam2";
+    if (Object.prototype.hasOwnProperty.call(SEAM1_CODES, code)) return "seam1";
+    if (Object.prototype.hasOwnProperty.call(ROOT_SEAM_CODES, code)) return "root";
+    return "seam1";
+  }
+
+  function computeAlignmentModel(mode, verdict) {
+    var m = mode === "sidecar" || mode === "receipt" || mode === "bundle" ? mode : "log";
+    var hasVerdict = Boolean(verdict && (verdict.label || verdict.code || verdict.verdictLabel ||
+      verdict.verdict || typeof verdict.pass === "boolean" || typeof verdict.ok === "boolean"));
+    var rawCode = verdict && verdict.code ? String(verdict.code) : "";
+    var rawTag = verdict && (verdict.verdict || verdict.statusTag) ? String(verdict.verdict || verdict.statusTag) : "";
+    if (!rawTag && verdict && typeof verdict.verdictLabel === "string") {
+      if (/\bABSTAIN_UNCERTAIN\b/.test(verdict.verdictLabel)) rawTag = "ABSTAIN_UNCERTAIN";
+      else if (/\bPARTIAL\b/.test(verdict.verdictLabel)) rawTag = "PARTIAL";
+      else if (verdict.ok) rawTag = "PASS";
+    }
+    var state = "idle";
+    if (hasVerdict) {
+      if (rawCode) {
+        state = "fail";
+      } else if (rawTag === "ABSTAIN_UNCERTAIN" || rawTag === "PARTIAL" || (verdict && verdict.tone === "idle")) {
+        state = "uncertain";
+      } else if ((verdict && verdict.pass) || (verdict && verdict.ok) || rawTag === "PASS") {
+        state = "pass";
+      } else {
+        state = "fail";
+      }
+    }
+
+    var seam = state === "fail" ? resolveFaultSeam(rawCode, m, verdict) : "none";
+    var badge = state === "idle"
+      ? "READY"
+      : state === "pass"
+        ? "LOCKED"
+        : state === "uncertain"
+          ? (rawTag || "ABSTAIN_UNCERTAIN")
+          : (rawCode || "FAIL_CLOSED");
+
+    var layers = [];
+    if (m === "log") {
+      layers = [
+        { id: "root", title: "TRUST PINS", sub: "Role / Ed25519" },
+        { id: "seam1", title: "LOG CHAIN", sub: "JCS + prev_hash" },
+        { id: "seam2", title: "SIG SUITE", sub: "Seq continuity" }
+      ];
+    } else if (m === "sidecar") {
+      layers = [
+        { id: "root", title: "PINNED KEY", sub: "Caller Ed25519" },
+        { id: "seam2", title: "PARENT SHA", sub: "Receipt binding" },
+        { id: "seam1", title: "6 SIGNALS", sub: "HID / HUD posture" }
+      ];
+    } else if (m === "receipt") {
+      layers = [
+        { id: "root", title: "PINNED KEYS", sub: "Referee / Players" },
+        { id: "seam1", title: "ENVELOPE", sub: "qor-receipt/v0 JCS" },
+        { id: "seam2", title: "SIGNATURES", sub: "Ed25519 multi-key" }
+      ];
+    } else {
+      var kind = verdict && (verdict.kind || verdict.bundleKind);
+      var scope = verdict && (verdict.scope || verdict.bundleScope) || "";
+      if (kind === "agent_log") {
+        var hasStampL = scope === "bundle-agent-log-and-stamp" || Boolean(verdict && verdict.stampId) || seam === "seam3";
+        var hasCommit = Boolean(verdict && verdict.commitSha) || state === "idle" || seam === "seam2";
+        layers = [
+          { id: "root", title: "KEYS MANIFEST", sub: "qorhub.keys.v1" },
+          { id: "seam1", title: "AGENT LOG", sub: "v0.6 chain" },
+          { id: "seam2", title: "COMMIT SHA", sub: hasCommit ? "Git binding" : "OMITTED", optional: !hasCommit },
+          { id: "seam3", title: "HASH STAMP", sub: hasStampL ? "qortime aux v1" : "NOT BUNDLED", optional: !hasStampL }
+        ];
+      } else {
+        var hasSidecar = !scope || scope === "bundle-match-coupled-full" || scope === "bundle-match-receipt-and-sidecar" || seam === "seam2";
+        var hasStampM = !scope || scope === "bundle-match-coupled-full" || scope === "bundle-match-receipt-and-stamp-only" || seam === "seam3";
+        if (state === "idle") {
+          hasSidecar = true;
+          hasStampM = true;
+        }
+        layers = [
+          { id: "root", title: "KEYS MANIFEST", sub: "qorhub.keys.v1" },
+          { id: "seam1", title: "RECEIPT v0", sub: "Envelope Ed25519" },
+          { id: "seam2", title: "SIDECAR v1", sub: hasSidecar ? "Parent coupled" : "NOT BUNDLED", optional: !hasSidecar },
+          { id: "seam3", title: "HASH STAMP", sub: hasStampM ? "Digest coupled" : "NOT BUNDLED", optional: !hasStampM }
+        ];
+      }
+    }
+
+    var faultIdx = -1;
+    if (state === "fail") {
+      if (m === "sidecar") {
+        if (seam === "root") faultIdx = 0;
+        else if (rawCode === "PARENT_HASH_MISMATCH" || rawCode === "PINNED_PARENT_INVALID") faultIdx = 1;
+        else faultIdx = 2;
+      } else {
+        for (var fi = 0; fi < layers.length; fi++) {
+          if (layers[fi].id === seam) {
+            faultIdx = fi;
+            break;
+          }
+        }
+        if (faultIdx === -1) faultIdx = 1;
+      }
+    }
+
+    for (var i = 0; i < layers.length; i++) {
+      var L = layers[i];
+      if (state === "idle") {
+        L.status = "idle";
+        L.active = !L.optional;
+      } else if (L.optional) {
+        L.status = "inactive";
+        L.active = false;
+      } else if (state === "pass") {
+        L.status = "pass";
+        L.active = true;
+      } else if (state === "uncertain") {
+        var isPostureNode = (m === "sidecar" && L.id === "seam1") || (m === "bundle" && L.id === "seam2");
+        L.status = isPostureNode ? "uncertain" : "pass";
+        L.active = true;
+      } else {
+        if (i < faultIdx) {
+          L.status = "pass";
+          L.active = true;
+        } else if (i === faultIdx) {
+          L.status = "fail";
+          L.active = true;
+        } else {
+          L.status = "inactive";
+          L.active = false;
+        }
+      }
+    }
+
+    return {
+      mode: m,
+      state: state,
+      seam: seam,
+      badge: badge,
+      layers: layers
+    };
+  }
+
   function renderScopeCardSvg(report) {
     var r = normalizeScopeReport(report);
     var modeTitle = r.mode === "sidecar"
@@ -1166,13 +1637,25 @@
           ? "Coupled Proof Bundle (v1)"
           : "Log Chain (v0.6)";
     var palette = r.tone === "pass"
-      ? { stroke: "#57f2ca", fill: "#13343b", ink: "#57f2ca" }
+      ? { stroke: "#57f2ca", fill: "#0e292b", ink: "#57f2ca", bgBadge: "#091b1f" }
       : r.tone === "uncertain"
-        ? { stroke: "#b4a9ff", fill: "#25234a", ink: "#b4a9ff" }
-        : { stroke: "#ff8292", fill: "#381d31", ink: "#ff8292" };
+        ? { stroke: "#b4a9ff", fill: "#1b1a3d", ink: "#b4a9ff", bgBadge: "#101028" }
+        : { stroke: "#ff8292", fill: "#301625", ink: "#ff8292", bgBadge: "#1d0c18" };
 
-    var verdictLines = wrapTextLines(r.verdictLabel, 72);
-    var errorLines = r.errorCode ? wrapTextLines("Error code: " + r.errorCode, 84) : [];
+    var align = computeAlignmentModel(r.mode, {
+      pass: r.ok,
+      ok: r.ok,
+      code: r.errorCode,
+      verdictLabel: r.verdictLabel,
+      tone: r.tone === "uncertain" ? "idle" : null,
+      kind: r.bundleKind,
+      scope: r.bundleScope,
+      commitSha: r.commitSha,
+      stampId: r.stampId
+    });
+
+    var verdictLines = wrapTextLines(r.verdictLabel, 70);
+    var errorLines = r.errorCode ? wrapTextLines("Error code: " + r.errorCode, 82) : [];
     var detailLines = [];
     if (r.mode === "sidecar") {
       if (r.summary) {
@@ -1259,31 +1742,46 @@
     detailLines = detailLines.concat(wrapTextLines("Kernel qor-verify-wasm SHA-256: " + r.wasmSha256, 84));
 
     var scopeBody = r.scopeText.replace(/^What this result cannot tell you:\s*/, "");
-    var scopeLines = wrapTextLines(scopeBody, 90);
+    var scopeLines = wrapTextLines(scopeBody, 88);
 
-    var verdictBoxY = 82;
-    var verdictBoxH = 50 + verdictLines.length * 22 + (errorLines.length > 0 ? 4 + errorLines.length * 18 : 0);
-    var detailStartY = verdictBoxY + verdictBoxH + 26;
+    var verdictBoxY = 90;
+    var verdictBoxH = 54 + verdictLines.length * 22 + (errorLines.length > 0 ? 6 + errorLines.length * 18 : 0);
+    var railY = verdictBoxY + verdictBoxH + 14;
+    var railH = 66;
+    var detailStartY = railY + railH + 26;
     var detailH = detailLines.length * 20;
-    var scopeBoxY = detailStartY + detailH + 14;
+    var scopeBoxY = detailStartY + detailH + 12;
     var scopeBoxH = 44 + scopeLines.length * 18;
     var totalH = scopeBoxY + scopeBoxH + 46;
 
     var out = [];
     out.push('<svg xmlns="' + SVG_NS + '" viewBox="0 0 840 ' + totalH + '" width="840" height="' + totalH + '" role="img" aria-label="QorHub offline check scope-labelled card: ' + escapeXmlStrict(r.statusTag) + '">');
     out.push("  <title>QorHub Offline Check Card - " + escapeXmlStrict(modeTitle) + " - " + escapeXmlStrict(r.statusTag) + "</title>");
-    out.push('  <rect width="840" height="' + totalH + '" rx="16" fill="#10132b"/>');
-    out.push('  <rect x="16" y="16" width="808" height="' + (totalH - 32) + '" rx="12" fill="#191e3b" stroke="#41476c" stroke-width="1.5"/>');
-    out.push('  <text x="36" y="46" fill="#b4a9ff" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700">QorHub /check · Scope-Labelled Card</text>');
-    out.push('  <text x="36" y="66" fill="#c6c8e3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13">' + escapeXmlStrict(modeTitle) + "</text>");
-    out.push('  <rect x="612" y="30" width="192" height="28" rx="14" fill="#272c51" stroke="#41476c" stroke-width="1"/>');
-    out.push('  <text x="708" y="48" text-anchor="middle" fill="#c6c8e3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">OFFLINE · CALLER-PINNED</text>');
+    out.push('  <rect width="840" height="' + totalH + '" rx="16" fill="#070a18"/>');
+    out.push('  <rect x="16" y="16" width="808" height="' + (totalH - 32) + '" rx="14" fill="#111631" stroke="#303860" stroke-width="1.5"/>');
+    out.push('  <rect x="16" y="16" width="808" height="4" rx="2" fill="' + palette.stroke + '"/>');
+    out.push('  <path d="M24 34V24H34M816 34V24H806M24 ' + (totalH - 34) + 'V' + (totalH - 24) + 'H34M816 ' + (totalH - 34) + 'V' + (totalH - 24) + 'H806" fill="none" stroke="' + palette.stroke + '" stroke-width="1.5" stroke-opacity="0.55"/>');
 
-    out.push('  <rect x="36" y="' + verdictBoxY + '" width="768" height="' + verdictBoxH + '" rx="10" fill="' + palette.fill + '" stroke="' + palette.stroke + '" stroke-width="1.5"/>');
-    out.push('  <rect x="50" y="' + (verdictBoxY + 12) + '" width="166" height="22" rx="11" fill="#10132b" stroke="' + palette.stroke + '" stroke-width="1"/>');
-    out.push('  <text x="133" y="' + (verdictBoxY + 27) + '" text-anchor="middle" fill="' + palette.ink + '" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">' + escapeXmlStrict(r.statusTag) + "</text>");
+    /* Embedded Linked-Q Vector Mark */
+    out.push('  <rect x="36" y="32" width="42" height="42" rx="10" fill="#090d20" stroke="#303860" stroke-width="1"/>');
+    out.push('  <path d="M67 49V45L57 39 47 45V57L57 63 62 60" fill="none" stroke="#9f94ff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>');
+    out.push('  <path d="M57 51 69 58M57 51 63 48" fill="none" stroke="#57f2ca" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>');
+    out.push('  <circle cx="57" cy="51" r="2.6" fill="#57f2ca"/>');
 
-    var vy = verdictBoxY + 56;
+    out.push('  <text x="90" y="50" fill="#b4a9ff" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700">QorHub /check · Scope-Labelled Card</text>');
+    out.push('  <text x="90" y="70" fill="#c6c8e3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13">' + escapeXmlStrict(modeTitle) + "</text>");
+    out.push('  <rect x="612" y="34" width="192" height="28" rx="14" fill="#171d3d" stroke="#3e4776" stroke-width="1"/>');
+    out.push('  <text x="708" y="52" text-anchor="middle" fill="#c6c8e3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">OFFLINE · CALLER-PINNED</text>');
+
+    /* Verdict Hero Box */
+    out.push('  <rect x="36" y="' + verdictBoxY + '" width="768" height="' + verdictBoxH + '" rx="12" fill="' + palette.fill + '" stroke="' + palette.stroke + '" stroke-width="1.5"/>');
+    out.push('  <rect x="50" y="' + (verdictBoxY + 14) + '" width="174" height="24" rx="12" fill="' + palette.bgBadge + '" stroke="' + palette.stroke + '" stroke-width="1.2"/>');
+    var boundedBadge = neutralizeUris(stripControlChars(align.badge || ""));
+    if (boundedBadge.length > 42) boundedBadge = boundedBadge.slice(0, 39) + "...";
+    out.push('  <text x="137" y="' + (verdictBoxY + 30) + '" text-anchor="middle" fill="' + palette.ink + '" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">' + escapeXmlStrict(r.statusTag) + "</text>");
+    out.push('  <text x="790" y="' + (verdictBoxY + 30) + '" text-anchor="end" fill="#c6c8e3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">SEAM: ' + escapeXmlStrict(boundedBadge) + "</text>");
+
+    var vy = verdictBoxY + 58;
     for (var vi = 0; vi < verdictLines.length; vi++) {
       out.push('  <text x="50" y="' + vy + '" fill="' + palette.ink + '" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700">' + escapeXmlStrict(verdictLines[vi]) + "</text>");
       vy += 22;
@@ -1296,13 +1794,52 @@
       }
     }
 
+    /* Alignment Layer Rail */
+    out.push('  <rect x="36" y="' + railY + '" width="768" height="' + railH + '" rx="10" fill="#0b1024" stroke="#2c3359" stroke-width="1"/>');
+    var nLayers = align.layers.length;
+    var gap = 22;
+    var boxW = Math.floor((740 - gap * (nLayers - 1)) / nLayers);
+    for (var li = 0; li < nLayers; li++) {
+      var layer = align.layers[li];
+      var lx = 50 + li * (boxW + gap);
+      var ly = railY + 10;
+      var lColor = layer.status === "pass"
+        ? "#57f2ca"
+        : layer.status === "uncertain"
+          ? "#b4a9ff"
+          : layer.status === "fail"
+            ? "#ff8292"
+            : "#4c547c";
+      var lFill = layer.status === "inactive" ? "#0d1228" : "#141a38";
+      var dashAttr = layer.status === "inactive" || layer.status === "uncertain" ? ' stroke-dasharray="4 3"' : "";
+      if (li > 0) {
+        var prevStatus = align.layers[li - 1].status;
+        var connColor = layer.status === "fail" || prevStatus === "fail"
+          ? "#ff8292"
+          : layer.status === "uncertain" || prevStatus === "uncertain"
+            ? "#b4a9ff"
+            : layer.status === "inactive"
+              ? "#3a4168"
+              : "#57f2ca";
+        var x1 = lx - gap + 2;
+        var x2 = lx - 2;
+        var ym = railY + 33;
+        out.push('  <line x1="' + x1 + '" y1="' + ym + '" x2="' + x2 + '" y2="' + ym + '" stroke="' + connColor + '" stroke-width="2"' + (layer.status === "fail" ? ' stroke-dasharray="3 3"' : "") + "/>");
+        out.push('  <circle cx="' + Math.round((x1 + x2) / 2) + '" cy="' + ym + '" r="3.5" fill="' + connColor + '"/>');
+      }
+      out.push('  <rect x="' + lx + '" y="' + ly + '" width="' + boxW + '" height="46" rx="8" fill="' + lFill + '" stroke="' + lColor + '" stroke-width="1.2"' + dashAttr + "/>");
+      out.push('  <text x="' + (lx + 10) + '" y="' + (ly + 19) + '" fill="' + lColor + '" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">' + escapeXmlStrict(layer.title) + "</text>");
+      out.push('  <text x="' + (lx + 10) + '" y="' + (ly + 36) + '" fill="#c6c8e3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">' + escapeXmlStrict(layer.sub) + "</text>");
+    }
+
+    /* Monospace Telemetry Rows */
     var dy = detailStartY;
     for (var di = 0; di < detailLines.length; di++) {
       out.push('  <text x="36" y="' + dy + '" fill="#f6f5ff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">' + escapeXmlStrict(detailLines[di]) + "</text>");
       dy += 20;
     }
 
-    out.push('  <rect x="36" y="' + scopeBoxY + '" width="768" height="' + scopeBoxH + '" rx="10" fill="#141833" stroke="#41476c" stroke-width="1"/>');
+    out.push('  <rect x="36" y="' + scopeBoxY + '" width="768" height="' + scopeBoxH + '" rx="10" fill="#0d1228" stroke="#303860" stroke-width="1"/>');
     out.push('  <text x="50" y="' + (scopeBoxY + 24) + '" fill="#f6f5ff" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="700">What this result cannot tell you</text>');
     var sy = scopeBoxY + 46;
     for (var si = 0; si < scopeLines.length; si++) {
@@ -1310,7 +1847,7 @@
       sy += 18;
     }
 
-    out.push('  <text x="36" y="' + (totalH - 26) + '" fill="#c6c8e3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">Generated offline in browser (no uploads or analytics) · Apache-2.0 · web/check/</text>');
+    out.push('  <text x="36" y="' + (totalH - 24) + '" fill="#9ea3c9" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">Generated offline in browser (no uploads or analytics) · Apache-2.0 · web/check/</text>');
     out.push("</svg>");
     return out.join("\n");
   }
@@ -1332,7 +1869,10 @@
     parsePinnedKeysJson: parsePinnedKeysJson,
     buildReceiptPinsJson: buildReceiptPinsJson,
     parseReceiptPinsJson: parseReceiptPinsJson,
+    buildKeyManifestJson: buildKeyManifestJson,
+    parseKeyManifestJson: parseKeyManifestJson,
     computeManifestFingerprint: computeManifestFingerprint,
+    computeAlignmentModel: computeAlignmentModel,
     formatPlainReport: formatPlainReport,
     buildScopeReport: buildScopeReport,
     formatScopeCardMarkdown: formatScopeCardMarkdown,

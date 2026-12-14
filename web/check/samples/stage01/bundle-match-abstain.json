@@ -1,0 +1,145 @@
+{
+  "schema": "qor.bundle.v1",
+  "kind": "match",
+  "bundle_id": "stage01-coupled-abstain-042",
+  "created_ms": 1700001806000,
+  "receipt": {
+    "agreement": {
+      "mismatches": [],
+      "timelines_agree": null
+    },
+    "challenges": [],
+    "checkpoints": {},
+    "match": {
+      "ended_ms": 1700001800000,
+      "game": "demo-league",
+      "match_id": "stage01-match-042",
+      "mode": "dual",
+      "platform": "console",
+      "scorebug_profile": "league-default",
+      "started_ms": 1700000000000
+    },
+    "players": [
+      {
+        "key_kind": "software",
+        "player_id": "player-home",
+        "pubkey": "66be7e332c7a453332bd9d0a7f7db055f5c5ef1a06ada66d98b39fb6810c473a",
+        "role": "home"
+      },
+      {
+        "key_kind": "software",
+        "player_id": "player-away",
+        "pubkey": "0b513ad9b4924015ca0902ed079044d3ac5dbec2306f06948c10da8eb6e39f2d",
+        "role": "away"
+      }
+    ],
+    "referee": {
+      "key_id": "defe6330f78fcc11",
+      "key_kind": "local",
+      "pubkey": "91a28a0b74381593a4d9469579208926afc8ad82c8839b7644359b9eba9a4b3a"
+    },
+    "result": {
+      "away_score": 21,
+      "final_t_ms": 1700001799400,
+      "home_score": 28,
+      "method": "end_menu_read",
+      "quarter": 4,
+      "winner": "home"
+    },
+    "schema": "qor-receipt/v0",
+    "signals": {},
+    "signatures": {
+      "players": {
+        "away": {
+          "key_id": "ed23d853125a3acf",
+          "sig": "fa52bd5153bf95c650b3526ce057a02224e30c2efee60d7d5a0f422a17389e32a4adf0caa9a75a2da37d96471716b90f6ec8c3cf8cee437c96c1c42752b44f0d"
+        },
+        "home": {
+          "key_id": "fdf72a088f18f739",
+          "sig": "9e67a110f27dfa9444bcf3c833bd58c0ca522c145caf50cec08be2bebb01a28558f9a7810e5c08d8f9995f6cf0f443ce797ffd85baf99113c1fffd93f1988309"
+        }
+      },
+      "referee": {
+        "key_id": "defe6330f78fcc11",
+        "sig": "42f7d8576d702f1ac6f244b8ca42032e77cd4e0ea6eb05deaccc204a4ac61e3d6750542ed9d5edff3f0f090b8061460b4249d9c7ed32a66a3c1469386dc31d0c"
+      }
+    },
+    "trust_tier": "dual-attested"
+  },
+  "sidecar": {
+    "clock_sync": {
+      "drift_ppm": 1,
+      "hid_transport": "usb_0x01",
+      "warmup_frames_dropped": 12
+    },
+    "correlations": {
+      "haptics_rumble": {
+        "confidence_bps": 9350,
+        "offset_us": 0,
+        "sample_count": 12,
+        "status": "PASS"
+      },
+      "hdmi_audio_onset": {
+        "confidence_bps": 9350,
+        "offset_us": 0,
+        "sample_count": 12,
+        "status": "PASS"
+      },
+      "hid_inputs": {
+        "confidence_bps": 9350,
+        "offset_us": 0,
+        "sample_count": 12,
+        "status": "PASS"
+      },
+      "hud_events": {
+        "confidence_bps": 2200,
+        "offset_us": 0,
+        "reason": "Scorebug briefly occluded during celebration",
+        "sample_count": 2,
+        "status": "ABSTAIN_UNCERTAIN"
+      },
+      "imu_volatile": {
+        "confidence_bps": 9350,
+        "offset_us": 0,
+        "sample_count": 12,
+        "status": "PASS"
+      },
+      "optical_flow": {
+        "confidence_bps": 9350,
+        "offset_us": 0,
+        "sample_count": 12,
+        "status": "PASS"
+      }
+    },
+    "imu_privacy": {
+      "ring_buffer_ms": 500,
+      "zeroized": true
+    },
+    "key_id": "ed25519:0beef5a9e679e6a3e134fe27837bff32c7cb5f5d44ea09bcb0e542bad6a4c0cc",
+    "parent_receipt_jcs_sha256": "1144e0d23983c9cd8367277d1b2dd21af58640afb3158f14e63d0b17fd217a29",
+    "schema": "qortrio.sidecar.v1",
+    "sig": "bad4f24d37721e88806325cf4c3bac53597e09a8a5197ed16cb8425f2f1a8172a9611260a17a39cc1a3e5c8b141c7bca5a5fda43bf1aab96bbee3b1d4d15890d"
+  },
+  "hash_stamp": {
+    "schema": "qortime.aux.hash_stamp.v1",
+    "public_key": "d9bf2148748a85c89da5aad8ee0b0fc2d105fd39d41a4c796536354f0ae2900c",
+    "stamp_id": "49a31eb97122afc09c5d4ef3d9fd381c8ff771812ce16ba979be771eda681283",
+    "sig": "190b18d9555e2a914ed855842ea490bc198d25fe5750bb1ab30264dbe068feab6511642edc60fbc1bca7a51a4ee5160f6050da950b3deadebf4f1e6866498a01",
+    "unsigned_payload": {
+      "alg": "Ed25519",
+      "claims": "Auxiliary hash-only timestamp: records when this QorTime service observed these SHA-256 digests. Not a referee match ruling, no gold, and does not establish capture validity or who held the controller.",
+      "client_nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "digests": {
+        "hand_timeline_head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "hand_timeline_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "receipt_sha256": "1144e0d23983c9cd8367277d1b2dd21af58640afb3158f14e63d0b17fd217a29"
+      },
+      "issued_wall_ms": 1700001805000,
+      "key_id": "795ed5ffe9039bf5",
+      "ledger_seq": 42,
+      "prev_ledger_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "schema": "qortime.aux.hash_stamp.v1",
+      "service": "qortime-aux-hash-stamp"
+    }
+  }
+}
