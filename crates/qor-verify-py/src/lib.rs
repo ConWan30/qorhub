@@ -50,6 +50,16 @@ fn verify_receipt_v0_pinned(receipt_json: &str, pins_json: &str) -> String {
     qor_verify_wasm::verify_receipt_v0_pinned(receipt_json, pins_json)
 }
 
+#[pyfunction]
+fn verify_hash_stamp_v1_pinned(stamp_json: &str, pinned_pubkey_hex: &str) -> String {
+    qor_verify_wasm::verify_hash_stamp_v1_pinned(stamp_json, pinned_pubkey_hex)
+}
+
+#[pyfunction]
+fn verify_bundle_v1_pinned(bundle_json: &str, manifest_json: &str) -> String {
+    qor_verify_wasm::verify_bundle_v1_pinned(bundle_json, manifest_json)
+}
+
 #[pymodule]
 fn qorhub_verify_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(canonicalize_jcs, m)?)?;
@@ -58,5 +68,7 @@ fn qorhub_verify_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(run_conformance_vectors, m)?)?;
     m.add_function(wrap_pyfunction!(verify_sidecar_v1, m)?)?;
     m.add_function(wrap_pyfunction!(verify_receipt_v0_pinned, m)?)?;
+    m.add_function(wrap_pyfunction!(verify_hash_stamp_v1_pinned, m)?)?;
+    m.add_function(wrap_pyfunction!(verify_bundle_v1_pinned, m)?)?;
     Ok(())
 }

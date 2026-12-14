@@ -5,6 +5,7 @@
 #   scripts/qorhub_check.sh --mode log --artifact path/to/log.jsonl --pubkey <64-hex> [--role RUNNER] [--json]
 #   scripts/qorhub_check.sh --mode sidecar --artifact path/to/sidecar.json --pubkey <64-hex> --expected-receipt-sha256 <64-hex> [--json]
 #   scripts/qorhub_check.sh --mode receipt --artifact path/to/receipt.json (--pins <json-or-file> | --pubkey <64-hex>) [--json]
+#   scripts/qorhub_check.sh --mode bundle --artifact path/to/bundle.json --manifest <json-or-file> [--json]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

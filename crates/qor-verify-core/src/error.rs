@@ -36,6 +36,13 @@ pub enum VerifyError {
     CorrelationInvalid,
     PinnedPubkeyInvalid,
     PinnedParentInvalid,
+    ManifestSchemaInvalid,
+    PrivateKeyForbidden,
+    HashStampSchemaInvalid,
+    StampIdMismatch,
+    StampDigestMismatch,
+    BundleSchemaInvalid,
+    CommitShaMismatch,
 }
 
 impl VerifyError {
@@ -75,6 +82,13 @@ impl VerifyError {
             Self::CorrelationInvalid => "CORRELATION_INVALID",
             Self::PinnedPubkeyInvalid => "PINNED_PUBKEY_INVALID",
             Self::PinnedParentInvalid => "PINNED_PARENT_INVALID",
+            Self::ManifestSchemaInvalid => "MANIFEST_SCHEMA_INVALID",
+            Self::PrivateKeyForbidden => "PRIVATE_KEY_FORBIDDEN",
+            Self::HashStampSchemaInvalid => "HASH_STAMP_SCHEMA_INVALID",
+            Self::StampIdMismatch => "STAMP_ID_MISMATCH",
+            Self::StampDigestMismatch => "STAMP_DIGEST_MISMATCH",
+            Self::BundleSchemaInvalid => "BUNDLE_SCHEMA_INVALID",
+            Self::CommitShaMismatch => "COMMIT_SHA_MISMATCH",
         }
     }
 }

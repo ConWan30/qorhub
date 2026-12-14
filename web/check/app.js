@@ -6,7 +6,7 @@
   var verifier = null;
   var IDLE_TEXT = "No check run yet.";
   /* Exact decoded file text, kept in JS because a textarea's value normalizes CRLF/CR to LF. */
-  var rawFile = { log: null, pins: null, side: null, receipt: null, receiptPins: null };
+  var rawFile = { log: null, pins: null, side: null, receipt: null, receiptPins: null, bundle: null, manifest: null };
   var pending = {};
   var pinSource = "simple";
   var simpleTouched = false;
@@ -53,7 +53,7 @@
 
   function enableResultActions(opts) {
     lastReport = Q.formatPlainReport(opts) || "";
-    lastCardMode = opts && (opts.mode === "sidecar" || opts.mode === "receipt") ? opts.mode : "log";
+    lastCardMode = opts && (opts.mode === "sidecar" || opts.mode === "receipt" || opts.mode === "bundle") ? opts.mode : "log";
     lastCardMarkdown = "";
     lastCardSvg = "";
     setActionButton("copy-report", Boolean(lastReport));
@@ -119,7 +119,9 @@
         ? "qorhub-sidecar-card.svg"
         : mode === "receipt"
           ? "qorhub-receipt-card.svg"
-          : "qorhub-log-card.svg";
+          : mode === "bundle"
+            ? "qorhub-bundle-card.svg"
+            : "qorhub-log-card.svg";
       if (document.body && typeof document.body.appendChild === "function") {
         document.body.appendChild(link);
       }
@@ -138,6 +140,37 @@
           UrlApi.revokeObjectURL(url);
         }
       }
+    }
+  }
+
+  function updateManifestFingerprint(text) {
+    var targetEl = $("manifest-fp");
+    if (!targetEl) return;
+    var seq = String(++digestSeq);
+    if (targetEl.dataset) targetEl.dataset.fpSeq = seq;
+    if (typeof text !== "string" || !text.trim()) {
+      targetEl.textContent = "";
+      return;
+    }
+    var mf = Q.computeManifestFingerprint(verifier, text, Q.sha256Hex);
+    if (!mf.ok) {
+      targetEl.textContent = "Invalid manifest (" + mf.code + "): " + mf.error;
+      return;
+    }
+    var suffix = mf.label ? " (" + mf.label + ")" : "";
+    targetEl.textContent = "Trust-Root SHA-256: " + mf.fingerprint + suffix;
+    var subtle = globalThis.crypto && globalThis.crypto.subtle;
+    if (subtle && typeof subtle.digest === "function" && typeof TextEncoder === "function") {
+      var bytes = new TextEncoder().encode(mf.canonical);
+      Promise.resolve(subtle.digest("SHA-256", bytes))
+        .then(function (buf) {
+          if (targetEl.dataset && targetEl.dataset.fpSeq !== seq) return;
+          var arr = new Uint8Array(buf);
+          var hex = "";
+          for (var i = 0; i < arr.length; i++) hex += ("00" + arr[i].toString(16)).slice(-2);
+          targetEl.textContent = "Trust-Root SHA-256: " + hex + suffix;
+        })
+        .catch(function () {});
     }
   }
 
@@ -479,10 +512,13 @@
         } else if (key === "receiptPins") {
           receiptPinSource = "json";
           syncReceiptJsonIntoSimpleForm(d.text);
+        } else if (key === "manifest") {
+          updateManifestFingerprint(d.text);
         }
       } else {
         rawFile[key] = null;
         target.value = "";
+        if (key === "manifest") updateManifestFingerprint("");
         var failRes = { pass: false, code: d.code, label: "FAIL CLOSED: " + d.code, explanation: Q.explain(d.code) };
         show($("verdict"), $("explain"), $("raw"), failRes);
         enableResultActions({
@@ -524,6 +560,7 @@
     $("run").disabled = false;
     $("side-run").disabled = false;
     if ($("receipt-run")) $("receipt-run").disabled = false;
+    if ($("bundle-run")) $("bundle-run").disabled = false;
     $("self").disabled = typeof globalThis.QOR_CONFORMANCE_V0 !== "string";
   } catch (e) {
     $("engine").textContent = "Kernel: not loaded (" + e.message + (e.digest ? "; runtime sha256 " + e.digest : "") + ")";
@@ -581,14 +618,18 @@
   $("pin-file").addEventListener("change", function (e) { if (e.target.files[0]) readInto(e.target.files[0], "pins", $("pin-text")); });
   $("mode").addEventListener("change", function () {
     var mode = $("mode").value;
-    var isLog = mode !== "sidecar" && mode !== "receipt";
+    var isLog = mode !== "sidecar" && mode !== "receipt" && mode !== "bundle";
     var isSide = mode === "sidecar";
     var isReceipt = mode === "receipt";
+    var isBundle = mode === "bundle";
     $("log-panel").hidden = $("pin-panel").hidden = $("log-scope").hidden = !isLog;
     $("side-panel").hidden = $("trust-panel").hidden = !isSide;
     if ($("receipt-panel")) $("receipt-panel").hidden = !isReceipt;
     if ($("receipt-trust-panel")) $("receipt-trust-panel").hidden = !isReceipt;
     if ($("receipt-scope")) $("receipt-scope").hidden = !isReceipt;
+    if ($("bundle-panel")) $("bundle-panel").hidden = !isBundle;
+    if ($("manifest-panel")) $("manifest-panel").hidden = !isBundle;
+    if ($("bundle-scope")) $("bundle-scope").hidden = !isBundle;
     pending = {};
     clearVerdict();
   });
@@ -760,6 +801,55 @@
         mode: "receipt",
         verdict: res,
         fingerprints: fingerprints,
+        wasmSha256: verifier ? verifier.wasmSha256 : null
+      });
+    });
+  }
+
+  if ($("bundle-file")) {
+    $("bundle-file").addEventListener("change", function (e) {
+      if (e.target.files[0]) readInto(e.target.files[0], "bundle", $("bundle-text"));
+      e.target.value = "";
+    });
+  }
+  if ($("manifest-file")) {
+    $("manifest-file").addEventListener("change", function (e) {
+      if (e.target.files[0]) readInto(e.target.files[0], "manifest", $("manifest-text"));
+      e.target.value = "";
+    });
+  }
+  var bundleDrop = $("bundle-drop");
+  if (bundleDrop) {
+    ["dragenter", "dragover"].forEach(function (t) { bundleDrop.addEventListener(t, function (e) { e.preventDefault(); bundleDrop.classList.add("over"); }); });
+    ["dragleave", "drop"].forEach(function (t) { bundleDrop.addEventListener(t, function (e) { e.preventDefault(); bundleDrop.classList.remove("over"); }); });
+    bundleDrop.addEventListener("drop", function (e) { var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) readInto(f, "bundle", $("bundle-text")); });
+  }
+  if ($("bundle-text")) {
+    $("bundle-text").addEventListener("input", function () { onEdit("bundle"); });
+  }
+  if ($("manifest-text")) {
+    $("manifest-text").addEventListener("input", function () {
+      onEdit("manifest");
+      updateManifestFingerprint($("manifest-text").value);
+    });
+  }
+  if ($("bundle-run")) {
+    $("bundle-run").addEventListener("click", function () {
+      var bundleTxt = inputText("bundle", $("bundle-text"));
+      var manifestTxt = inputText("manifest", $("manifest-text"));
+      var res = Q.verifyBundleV1WithKernel(verifier, bundleTxt, manifestTxt);
+      var mf = Q.computeManifestFingerprint(verifier, manifestTxt, Q.sha256Hex);
+      var forbiddenSecret = res.code === "PRIVATE_KEY_FORBIDDEN" || mf.code === "PRIVATE_KEY_FORBIDDEN";
+      if (forbiddenSecret && $("manifest-fp") && !mf.ok) {
+        $("manifest-fp").textContent = "Invalid manifest (" + mf.code + "): " + mf.error;
+      }
+      var safeManifestFp = forbiddenSecret ? null : (res.manifestSha256 || (mf.ok ? mf.fingerprint : null));
+      show($("verdict"), $("explain"), $("raw"), res);
+      enableResultActions({
+        mode: "bundle",
+        verdict: res,
+        manifestFingerprint: safeManifestFp,
+        fingerprints: safeManifestFp ? [{ role: "MANIFEST", fingerprint: safeManifestFp }] : [],
         wasmSha256: verifier ? verifier.wasmSha256 : null
       });
     });

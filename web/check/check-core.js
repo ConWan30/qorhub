@@ -19,7 +19,8 @@
   // binds the raw rustc export ABI of that version (return slot pointer, then ptr/len pairs).
   var REQUIRED_EXPORTS = [
     "memory", "__wbindgen_malloc", "__wbindgen_free",
-    "verify_log_chain_pinned", "verify_sidecar_v1", "verify_receipt_v0_pinned", "run_conformance_vectors", "canonicalize_jcs"
+    "verify_log_chain_pinned", "verify_sidecar_v1", "verify_receipt_v0_pinned", "verify_bundle_v1_pinned",
+    "run_conformance_vectors", "canonicalize_jcs"
   ];
 
   var EXPLAIN = {
@@ -42,6 +43,13 @@
     DUPLICATE_KEY: "A JSON object repeats a key.",
     FLOAT_FORBIDDEN: "Floating point numbers are not allowed.",
     INT_OUT_OF_RANGE: "An integer value exceeds the safe JSON integer range.",
+    MANIFEST_SCHEMA_INVALID: "The key manifest does not match the qorhub.keys.v1 schema.",
+    PRIVATE_KEY_FORBIDDEN: "Private or secret key material is not allowed in a manifest or bundle.",
+    HASH_STAMP_SCHEMA_INVALID: "The QorTime hash stamp does not match the qortime.aux.hash_stamp.v1 schema.",
+    STAMP_ID_MISMATCH: "The hash stamp ID does not match its canonical unsigned payload.",
+    STAMP_DIGEST_MISMATCH: "The hash stamp digest does not match the receipt or log head digest.",
+    BUNDLE_SCHEMA_INVALID: "The bundle does not match the qor.bundle.v1 schema.",
+    COMMIT_SHA_MISMATCH: "The bundle commit_sha does not match the commit recorded in the log entries.",
     JSON_PARSE_ERROR: "The input is not valid JSON.",
     PARSE_ERROR: "A log line is not valid JSON.",
     SCHEMA_ERROR: "The input or pins JSON does not have the expected shape (Log pins: [{role, key_id}]; Receipt pins: {\"referee\", \"players\"}).",
@@ -133,6 +141,7 @@
       verifySidecarV1: function (json, parent, key) { return call("verify_sidecar_v1", [json, parent, key]); },
       verifyLogChainPinned: function (log, pins) { return call("verify_log_chain_pinned", [log, pins]); },
       verifyReceiptV0Pinned: function (receipt, pins) { return call("verify_receipt_v0_pinned", [receipt, pins]); },
+      verifyBundleV1Pinned: function (bundle, manifest) { return call("verify_bundle_v1_pinned", [bundle, manifest]); },
       runConformanceVectors: function (doc) { return call("run_conformance_vectors", [doc]); },
       canonicalizeJcs: function (text) { return call("canonicalize_jcs", [text]); }
     };
@@ -302,6 +311,148 @@
     return failClosed("RESULT_SHAPE_INVALID", raw);
   }
 
+  var BUNDLE_SCOPES = {
+    "bundle-match-coupled-full": "Checks receipt envelope signatures, sidecar correlations against the receipt digest, and auxiliary QorTime hash-stamp binding to the receipt digest.",
+    "bundle-match-receipt-and-sidecar": "Checks receipt envelope signatures and sidecar correlations against the receipt digest (no auxiliary hash stamp present).",
+    "bundle-match-receipt-and-stamp-only": "Checks receipt envelope signatures and auxiliary QorTime hash-stamp binding to the receipt digest (no sidecar present).",
+    "bundle-match-receipt-signatures-only": "Checks receipt envelope signatures only (no sidecar or auxiliary hash stamp present).",
+    "bundle-agent-log-and-stamp": "Checks canonical log chain, optional commit_sha binding, and auxiliary QorTime hash-stamp binding to the log head digest.",
+    "bundle-agent-log-chain-only": "Checks canonical log chain and optional commit_sha binding (no auxiliary hash stamp present)."
+  };
+  var BUNDLE_VERDICTS = ["PASS", "PARTIAL", "ABSTAIN_UNCERTAIN", "FAIL"];
+  var FORBIDDEN_SECRET_KEYS = {
+    priv: true, priv_key: true, "private": true, private_key: true, private_hex: true,
+    seed: true, secret: true, secret_key: true, signing_key: true, sk: true,
+    pem: true, pkcs8: true, passphrase: true, mnemonic: true
+  };
+  var PRIVATE_KEY_ASCII_RE = /private key/i;
+
+  function containsForbiddenSecret(value) {
+    if (typeof value === "string") {
+      return PRIVATE_KEY_ASCII_RE.test(value);
+    }
+    if (Array.isArray(value)) {
+      for (var i = 0; i < value.length; i++) {
+        if (containsForbiddenSecret(value[i])) return true;
+      }
+      return false;
+    }
+    if (value && typeof value === "object") {
+      var keys = Object.keys(value);
+      for (var k = 0; k < keys.length; k++) {
+        var key = keys[k];
+        if (Object.prototype.hasOwnProperty.call(FORBIDDEN_SECRET_KEYS, key.toLowerCase()) ||
+            PRIVATE_KEY_ASCII_RE.test(key)) {
+          return true;
+        }
+        if (containsForbiddenSecret(value[key])) return true;
+      }
+    }
+    return false;
+  }
+
+  function computeManifestFingerprint(verifier, manifestText, sha256HexFn) {
+    var bad = checkWellFormed(manifestText);
+    if (bad) return { ok: false, code: bad, error: explain(bad) };
+    if (typeof manifestText !== "string" || !manifestText.trim()) {
+      return { ok: false, code: "JSON_PARSE_ERROR", error: explain("JSON_PARSE_ERROR") };
+    }
+    if (!verifier || typeof verifier.canonicalizeJcs !== "function") {
+      return { ok: false, code: "LOADER_ABI_MISMATCH", error: explain("LOADER_ABI_MISMATCH") };
+    }
+    var raw = verifier.canonicalizeJcs(manifestText);
+    var r = parseResult(raw);
+    if (!r) return { ok: false, code: "RESULT_SHAPE_INVALID", error: explain("RESULT_SHAPE_INVALID") };
+    if (r.ok === false && typeof r.code === "string") {
+      return { ok: false, code: r.code, error: explain(r.code) };
+    }
+    if (r.ok !== true || typeof r.canonical !== "string") {
+      return { ok: false, code: "RESULT_SHAPE_INVALID", error: explain("RESULT_SHAPE_INVALID") };
+    }
+    var parsed = parseResult(r.canonical);
+    if (containsForbiddenSecret(parsed)) {
+      return { ok: false, code: "PRIVATE_KEY_FORBIDDEN", error: explain("PRIVATE_KEY_FORBIDDEN") };
+    }
+    if (!parsed || parsed.schema !== "qorhub.keys.v1") {
+      return { ok: false, code: "MANIFEST_SCHEMA_INVALID", error: explain("MANIFEST_SCHEMA_INVALID") };
+    }
+    var hashFn = typeof sha256HexFn === "function" ? sha256HexFn : sha256Hex;
+    var fp = hashFn(new TextEncoder().encode(r.canonical));
+    return {
+      ok: true,
+      fingerprint: fp,
+      canonical: r.canonical,
+      label: typeof parsed.label === "string" ? stripControlChars(parsed.label) : ""
+    };
+  }
+
+  function verifyBundleV1WithKernel(verifier, bundleText, manifestText) {
+    var bad = checkWellFormed(bundleText) || checkWellFormed(manifestText);
+    if (bad) return failClosed(bad);
+    if (!bundleText || !manifestText) return failClosed("JSON_PARSE_ERROR");
+    var raw = verifier.verifyBundleV1Pinned(bundleText, manifestText);
+    var r = parseResult(raw);
+    if (!r) return failClosed("RESULT_SHAPE_INVALID", raw);
+    if (r.ok === false && typeof r.code === "string") return failClosed(r.code, raw);
+    if (r.ok !== true || r.schema !== "qor.bundle.v1" ||
+        (r.kind !== "match" && r.kind !== "agent_log") ||
+        BUNDLE_VERDICTS.indexOf(r.verdict) === -1 ||
+        r.trust !== "caller-pinned" ||
+        typeof r.scope !== "string" ||
+        !Object.prototype.hasOwnProperty.call(BUNDLE_SCOPES, r.scope) ||
+        r.scope.indexOf(r.kind === "match" ? "bundle-match-" : "bundle-agent-log-") !== 0 ||
+        typeof r.bundle_jcs_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(r.bundle_jcs_sha256) ||
+        typeof r.manifest_jcs_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(r.manifest_jcs_sha256) ||
+        typeof r.manifest_label !== "string") {
+      return failClosed("RESULT_SHAPE_INVALID", raw);
+    }
+    var detailParts = [
+      BUNDLE_SCOPES[r.scope],
+      "Manifest: " + (stripControlChars(r.manifest_label) || "unnamed") + " (SHA-256 " + r.manifest_jcs_sha256 + ").",
+      "Bundle JCS SHA-256: " + r.bundle_jcs_sha256 + "."
+    ];
+    if (typeof r.match_id === "string" && r.match_id) {
+      detailParts.push("Match ID: " + stripControlChars(r.match_id) + ".");
+    }
+    if (typeof r.sidecar_verdict === "string" && r.sidecar_verdict) {
+      detailParts.push("Sidecar verdict: " + stripControlChars(r.sidecar_verdict) + ".");
+    }
+    if (Number.isInteger(r.entries)) {
+      detailParts.push("Log entries checked: " + r.entries + ".");
+    }
+    if (typeof r.commit_sha === "string" && r.commit_sha) {
+      detailParts.push("Commit SHA: " + r.commit_sha + ".");
+    }
+    if (typeof r.stamp_id === "string" && r.stamp_id) {
+      detailParts.push("QorTime stamp ID: " + r.stamp_id + ".");
+    }
+    return {
+      pass: r.verdict === "PASS",
+      code: null,
+      verdict: r.verdict,
+      kind: r.kind,
+      scope: r.scope,
+      bundleSha256: r.bundle_jcs_sha256,
+      manifestSha256: r.manifest_jcs_sha256,
+      manifestLabel: r.manifest_label,
+      bundleId: typeof r.bundle_id === "string" ? r.bundle_id : null,
+      matchId: typeof r.match_id === "string" ? r.match_id : null,
+      receiptSha256: typeof r.receipt_jcs_sha256 === "string" ? r.receipt_jcs_sha256 : null,
+      verifiedSigners: Array.isArray(r.verified_signers) ? r.verified_signers : null,
+      sidecarSha256: typeof r.sidecar_jcs_sha256 === "string" ? r.sidecar_jcs_sha256 : null,
+      sidecarVerdict: typeof r.sidecar_verdict === "string" ? r.sidecar_verdict : null,
+      entries: Number.isInteger(r.entries) ? r.entries : null,
+      logHeadSha256: typeof r.log_head_sha256 === "string" ? r.log_head_sha256 : null,
+      commitSha: typeof r.commit_sha === "string" ? r.commit_sha : null,
+      stampId: typeof r.stamp_id === "string" ? r.stamp_id : null,
+      stampSha256: typeof r.stamp_jcs_sha256 === "string" ? r.stamp_jcs_sha256 : null,
+      tone: r.verdict === "PARTIAL" || r.verdict === "ABSTAIN_UNCERTAIN" ? "idle" : null,
+      label: "QorBundle v1 (" + r.kind + "): " + r.verdict + " (caller-pinned; " + r.scope + ")",
+      explanation: detailParts.join(" "),
+      raw: raw
+    };
+  }
+
   function conformanceVerdict(verifier, doc) {
     var bad = checkWellFormed(doc);
     if (bad) return failClosed(bad);
@@ -324,9 +475,15 @@
   var LOG_SCOPE_BOUNDARY = "Scope boundary: checks canonical JSON formatting, sequence continuity, hash links, and Ed25519 signatures against the caller-pinned keys only. Chain validity does not establish that tests ran, that all events were recorded, that no rollback occurred, or who operated any machine.";
   var SIDECAR_SCOPE_BOUNDARY = "Scope boundary: checks sidecar canonical JSON formatting, privacy invariants, Ed25519 signature against the caller-pinned key, and match against the caller-supplied parent receipt digest only. It does not check the parent receipt itself, does not decide a match winner, does not establish who operated a controller, and an ABSTAIN_UNCERTAIN or PARTIAL outcome is not an operational PASS.";
   var RECEIPT_SCOPE_BOUNDARY = "Scope boundary: Receipt envelope signatures only; does not replay match evidence or decide a winner.";
+  var BUNDLE_MATCH_SCOPE_BOUNDARY = "Scope boundary: Coupled match bundle check covers only the layers listed in scope against your caller-pinned qorhub.keys.v1 manifest; it does not replay raw capture evidence or decide a match winner.";
+  var BUNDLE_LOG_SCOPE_BOUNDARY = "Scope boundary: Coupled agent-log bundle check covers only the log chain, optional commit_sha, and optional hash stamp against your caller-pinned qorhub.keys.v1 manifest; it does not establish that tests ran or that no rollback occurred.";
+  var BUNDLE_GENERIC_SCOPE_BOUNDARY = "Scope boundary: Coupled proof bundle check covers only the layers present in the bundle against your caller-pinned qorhub.keys.v1 manifest.";
   var LOG_CANNOT_TELL = "What this result cannot tell you: Chain validity checks canonical JSON bytes, sequence continuity, hash links, and Ed25519 signatures against your caller-pinned keys only. It is not operational approval: it does not show that tests ran, that all events were recorded, that no rollback occurred, or who operated any machine.";
   var SIDECAR_CANNOT_TELL = "What this result cannot tell you: Checks sidecar canonical JSON, privacy invariants, Ed25519 signature against your caller-pinned key, and match to the supplied parent receipt digest only. It does not check the parent receipt itself, does not decide a match winner, does not show who operated a controller, and ABSTAIN_UNCERTAIN or PARTIAL is not a PASS.";
   var RECEIPT_CANNOT_TELL = "What this result cannot tell you: Receipt envelope signatures only; does not replay match evidence or decide a winner. Checking passes Ed25519 envelope signatures and key_id hashes against your caller-pinned referee or player keys only; it does not check checkpoint timelines, challenge outcomes, or who operated a controller.";
+  var BUNDLE_MATCH_CANNOT_TELL = "What this result cannot tell you: Coupled match bundle check covers only the layers listed in scope against your caller-pinned qorhub.keys.v1 manifest. It is not operational approval, does not replay raw capture evidence or decide a match winner, does not establish who operated any controller, and ABSTAIN_UNCERTAIN or PARTIAL is not a PASS.";
+  var BUNDLE_LOG_CANNOT_TELL = "What this result cannot tell you: Coupled agent-log bundle check covers only the layers listed in scope against your caller-pinned qorhub.keys.v1 manifest. It is not operational approval: it does not establish that tests ran, that all events were recorded, that no rollback occurred, or who operated any machine.";
+  var BUNDLE_GENERIC_CANNOT_TELL = "What this result cannot tell you: Coupled proof bundle check covers only the layers listed in scope against your caller-pinned qorhub.keys.v1 manifest. It is not operational approval, does not replay unbundled evidence, and does not establish who operated any controller or machine.";
 
   function hexToBytes(hex) {
     if (typeof hex !== "string" || !PUBKEY_HEX_RE.test(hex)) return null;
@@ -491,9 +648,15 @@
   }
 
   function formatPlainReport(opts) {
-    var mode = opts && (opts.mode === "sidecar" || opts.mode === "receipt") ? opts.mode : "log";
+    var mode = opts && (opts.mode === "sidecar" || opts.mode === "receipt" || opts.mode === "bundle") ? opts.mode : "log";
     var verdict = (opts && opts.verdict) || { pass: false, code: "UNKNOWN", label: "FAIL CLOSED: UNKNOWN" };
-    var modeName = mode === "sidecar" ? "QorTrio Sidecar v1" : mode === "receipt" ? "Qor Receipt v0" : "Log Chain v0.6";
+    var modeName = mode === "sidecar"
+      ? "QorTrio Sidecar v1"
+      : mode === "receipt"
+        ? "Qor Receipt v0"
+        : mode === "bundle"
+          ? "Coupled Proof Bundle v1"
+          : "Log Chain v0.6";
     var lines = [
       "QorHub Offline Check (" + modeName + ")",
       "Result: " + String(verdict.label || "")
@@ -529,6 +692,48 @@
         }
       }
       lines.push(RECEIPT_SCOPE_BOUNDARY);
+    } else if (mode === "bundle") {
+      var mFp = (typeof verdict.manifestSha256 === "string" && PUBKEY_HEX_RE.test(verdict.manifestSha256))
+        ? verdict.manifestSha256
+        : (opts && typeof opts.manifestFingerprint === "string" && PUBKEY_HEX_RE.test(opts.manifestFingerprint))
+          ? opts.manifestFingerprint
+          : "NONE (invalid or missing manifest)";
+      lines.push("Caller-pinned manifest SHA-256: " + mFp);
+      if (typeof verdict.manifestLabel === "string" && stripControlChars(verdict.manifestLabel)) {
+        lines.push("Manifest label: " + stripControlChars(verdict.manifestLabel));
+      }
+      if (typeof verdict.scope === "string" && verdict.scope) {
+        lines.push("Bundle scope: " + stripControlChars(verdict.scope));
+      }
+      if (typeof verdict.bundleSha256 === "string" && PUBKEY_HEX_RE.test(verdict.bundleSha256)) {
+        lines.push("Bundle JCS SHA-256: " + verdict.bundleSha256);
+      }
+      if (typeof verdict.matchId === "string" && stripControlChars(verdict.matchId)) {
+        lines.push("Match ID: " + stripControlChars(verdict.matchId));
+      }
+      if (typeof verdict.receiptSha256 === "string" && PUBKEY_HEX_RE.test(verdict.receiptSha256)) {
+        lines.push("Receipt JCS SHA-256: " + verdict.receiptSha256);
+      }
+      if (typeof verdict.sidecarSha256 === "string" && PUBKEY_HEX_RE.test(verdict.sidecarSha256)) {
+        lines.push("Sidecar JCS SHA-256: " + verdict.sidecarSha256 + " (" + stripControlChars(verdict.sidecarVerdict || "") + ")");
+      }
+      if (Number.isInteger(verdict.entries)) {
+        lines.push("Log entries checked: " + verdict.entries);
+      }
+      if (typeof verdict.logHeadSha256 === "string" && PUBKEY_HEX_RE.test(verdict.logHeadSha256)) {
+        lines.push("Log head SHA-256: " + verdict.logHeadSha256);
+      }
+      if (typeof verdict.commitSha === "string" && verdict.commitSha) {
+        lines.push("Commit SHA: " + stripControlChars(verdict.commitSha));
+      }
+      if (typeof verdict.stampId === "string" && verdict.stampId) {
+        lines.push("QorTime stamp ID: " + stripControlChars(verdict.stampId));
+      }
+      lines.push(verdict.kind === "match"
+        ? BUNDLE_MATCH_SCOPE_BOUNDARY
+        : verdict.kind === "agent_log"
+          ? BUNDLE_LOG_SCOPE_BOUNDARY
+          : BUNDLE_GENERIC_SCOPE_BOUNDARY);
     } else {
       var list = opts && Array.isArray(opts.fingerprints) ? opts.fingerprints : [];
       if (list.length === 0) {
@@ -617,7 +822,7 @@
     if (!report || typeof report !== "object" || Array.isArray(report)) {
       throw new Error("REPORT_SHAPE_INVALID");
     }
-    if (report.mode !== "log" && report.mode !== "sidecar" && report.mode !== "receipt") {
+    if (report.mode !== "log" && report.mode !== "sidecar" && report.mode !== "receipt" && report.mode !== "bundle") {
       throw new Error("REPORT_SHAPE_INVALID");
     }
     if (typeof report.ok !== "boolean") {
@@ -660,30 +865,33 @@
       if (!Number.isInteger(report.entries) || report.entries < 0) throw new Error("REPORT_SHAPE_INVALID");
       entries = report.entries;
     }
-    var parentDigest = null;
-    if (report.parentDigest !== undefined && report.parentDigest !== null) {
-      if (typeof report.parentDigest !== "string") throw new Error("REPORT_SHAPE_INVALID");
-      if (report.parentDigest.length > 0) {
-        parentDigest = PUBKEY_HEX_RE.test(report.parentDigest)
-          ? report.parentDigest
-          : "NONE (invalid or missing digest)";
-      }
-    }
-    var receiptSha256 = null;
-    if (report.receiptSha256 !== undefined && report.receiptSha256 !== null) {
-      if (typeof report.receiptSha256 !== "string") throw new Error("REPORT_SHAPE_INVALID");
-      if (report.receiptSha256.length > 0) {
-        receiptSha256 = PUBKEY_HEX_RE.test(report.receiptSha256)
-          ? report.receiptSha256
-          : "NONE (invalid or missing digest)";
-      }
-    }
-    var matchId = null;
-    if (report.matchId !== undefined && report.matchId !== null) {
-      if (typeof report.matchId !== "string") throw new Error("REPORT_SHAPE_INVALID");
-      var cleanedMatch = stripControlChars(report.matchId);
-      if (cleanedMatch) matchId = cleanedMatch;
-    }
+    var optHex = function (val) {
+      if (val === undefined || val === null) return null;
+      if (typeof val !== "string") throw new Error("REPORT_SHAPE_INVALID");
+      if (val.length === 0) return null;
+      return PUBKEY_HEX_RE.test(val) ? val : "NONE (invalid or missing digest)";
+    };
+    var optStr = function (val) {
+      if (val === undefined || val === null) return null;
+      if (typeof val !== "string") throw new Error("REPORT_SHAPE_INVALID");
+      var c = stripControlChars(val);
+      return c || null;
+    };
+    var parentDigest = optHex(report.parentDigest);
+    var receiptSha256 = optHex(report.receiptSha256);
+    var bundleSha256 = optHex(report.bundleSha256);
+    var manifestSha256 = optHex(report.manifestSha256);
+    var sidecarSha256 = optHex(report.sidecarSha256);
+    var logHeadSha256 = optHex(report.logHeadSha256);
+    var stampSha256 = optHex(report.stampSha256);
+    var matchId = optStr(report.matchId);
+    var manifestLabel = optStr(report.manifestLabel);
+    var bundleId = optStr(report.bundleId);
+    var bundleScope = optStr(report.scope);
+    var bundleKind = optStr(report.kind);
+    var sidecarVerdict = optStr(report.sidecarVerdict);
+    var commitSha = optStr(report.commitSha);
+    var stampId = optStr(report.stampId);
     var verifiedSigners = null;
     if (report.verifiedSigners !== undefined && report.verifiedSigners !== null) {
       if (!Array.isArray(report.verifiedSigners)) throw new Error("REPORT_SHAPE_INVALID");
@@ -699,7 +907,9 @@
       ? SIDECAR_CANNOT_TELL
       : report.mode === "receipt"
         ? RECEIPT_CANNOT_TELL
-        : LOG_CANNOT_TELL;
+        : report.mode === "bundle"
+          ? (bundleKind === "match" ? BUNDLE_MATCH_CANNOT_TELL : bundleKind === "agent_log" ? BUNDLE_LOG_CANNOT_TELL : BUNDLE_GENERIC_CANNOT_TELL)
+          : LOG_CANNOT_TELL;
     var scopeText = baseScope;
     if (report.scopeNote !== undefined && report.scopeNote !== null) {
       if (typeof report.scopeNote !== "string") throw new Error("REPORT_SHAPE_INVALID");
@@ -711,19 +921,19 @@
     var statusTag = "FAIL";
     var tone = "fail";
     if (!errorCode) {
-      if (report.mode === "sidecar") {
-        var sideVerdict = typeof report.verdict === "string" ? report.verdict : "";
-        if (!sideVerdict) {
-          if (/\bABSTAIN_UNCERTAIN\b/.test(verdictLabel)) sideVerdict = "ABSTAIN_UNCERTAIN";
-          else if (/\bPARTIAL\b/.test(verdictLabel)) sideVerdict = "PARTIAL";
-          else if (report.ok) sideVerdict = "PASS";
-          else sideVerdict = "FAIL";
+      if (report.mode === "sidecar" || report.mode === "bundle") {
+        var multiVerdict = typeof report.verdict === "string" ? report.verdict : "";
+        if (!multiVerdict) {
+          if (/\bABSTAIN_UNCERTAIN\b/.test(verdictLabel)) multiVerdict = "ABSTAIN_UNCERTAIN";
+          else if (/\bPARTIAL\b/.test(verdictLabel)) multiVerdict = "PARTIAL";
+          else if (report.ok) multiVerdict = "PASS";
+          else multiVerdict = "FAIL";
         }
-        if (sideVerdict === "PASS" && report.ok) {
+        if (multiVerdict === "PASS" && report.ok) {
           statusTag = "PASS";
           tone = "pass";
-        } else if (sideVerdict === "PARTIAL" || sideVerdict === "ABSTAIN_UNCERTAIN") {
-          statusTag = sideVerdict;
+        } else if (multiVerdict === "PARTIAL" || multiVerdict === "ABSTAIN_UNCERTAIN") {
+          statusTag = multiVerdict;
           tone = "uncertain";
         } else {
           statusTag = "FAIL";
@@ -745,6 +955,18 @@
       entries: entries,
       parentDigest: parentDigest,
       receiptSha256: receiptSha256,
+      bundleSha256: bundleSha256,
+      manifestSha256: manifestSha256,
+      manifestLabel: manifestLabel,
+      bundleId: bundleId,
+      bundleScope: bundleScope,
+      bundleKind: bundleKind,
+      sidecarSha256: sidecarSha256,
+      sidecarVerdict: sidecarVerdict,
+      logHeadSha256: logHeadSha256,
+      commitSha: commitSha,
+      stampId: stampId,
+      stampSha256: stampSha256,
       matchId: matchId,
       verifiedSigners: verifiedSigners,
       summary: summary,
@@ -755,7 +977,13 @@
 
   function buildScopeReport(opts) {
     if (!opts || typeof opts !== "object") throw new Error("REPORT_SHAPE_INVALID");
-    var mode = opts.mode === "sidecar" ? "sidecar" : opts.mode === "receipt" ? "receipt" : "log";
+    var mode = opts.mode === "sidecar"
+      ? "sidecar"
+      : opts.mode === "receipt"
+        ? "receipt"
+        : opts.mode === "bundle"
+          ? "bundle"
+          : "log";
     var verdict = opts.verdict;
     if (!verdict || typeof verdict !== "object") throw new Error("REPORT_SHAPE_INVALID");
     var fps = [];
@@ -763,6 +991,13 @@
       if (typeof opts.keyFingerprint === "string" && PUBKEY_HEX_RE.test(opts.keyFingerprint)) {
         fps.push({ role: "SIGNER", fingerprint: opts.keyFingerprint });
       }
+    } else if (mode === "bundle") {
+      var mSha = (typeof verdict.manifestSha256 === "string" && PUBKEY_HEX_RE.test(verdict.manifestSha256))
+        ? verdict.manifestSha256
+        : (typeof opts.manifestFingerprint === "string" && PUBKEY_HEX_RE.test(opts.manifestFingerprint))
+          ? opts.manifestFingerprint
+          : null;
+      if (mSha) fps.push({ role: "MANIFEST", fingerprint: mSha });
     } else if (Array.isArray(opts.fingerprints)) {
       for (var i = 0; i < opts.fingerprints.length; i++) {
         var row = opts.fingerprints[i] || {};
@@ -776,7 +1011,9 @@
       ? SIDECAR_CANNOT_TELL
       : mode === "receipt"
         ? RECEIPT_CANNOT_TELL
-        : LOG_CANNOT_TELL;
+        : mode === "bundle"
+          ? (verdict.kind === "match" ? BUNDLE_MATCH_CANNOT_TELL : verdict.kind === "agent_log" ? BUNDLE_LOG_CANNOT_TELL : BUNDLE_GENERIC_CANNOT_TELL)
+          : LOG_CANNOT_TELL;
     var report = {
       mode: mode,
       verdict: typeof verdict.verdict === "string" ? verdict.verdict : null,
@@ -784,13 +1021,27 @@
       ok: Boolean(verdict.pass),
       errorCode: !verdict.pass && verdict.code ? String(verdict.code) : null,
       trustedFingerprints: fps,
-      entries: mode === "log" && Number.isInteger(verdict.entries) ? verdict.entries : null,
+      entries: (mode === "log" || mode === "bundle") && Number.isInteger(verdict.entries) ? verdict.entries : null,
       parentDigest: mode === "sidecar" && typeof opts.expectedParent === "string" && opts.expectedParent.length > 0
         ? opts.expectedParent
         : null,
-      receiptSha256: mode === "receipt" && typeof verdict.receiptSha256 === "string" ? verdict.receiptSha256 : null,
-      matchId: mode === "receipt" && typeof verdict.matchId === "string" ? verdict.matchId : null,
-      verifiedSigners: mode === "receipt" && Array.isArray(verdict.verifiedSigners) ? verdict.verifiedSigners : null,
+      receiptSha256: (mode === "receipt" || mode === "bundle") && typeof verdict.receiptSha256 === "string" ? verdict.receiptSha256 : null,
+      matchId: (mode === "receipt" || mode === "bundle") && typeof verdict.matchId === "string" ? verdict.matchId : null,
+      verifiedSigners: (mode === "receipt" || mode === "bundle") && Array.isArray(verdict.verifiedSigners) ? verdict.verifiedSigners : null,
+      kind: mode === "bundle" && typeof verdict.kind === "string" ? verdict.kind : null,
+      scope: mode === "bundle" && typeof verdict.scope === "string" ? verdict.scope : null,
+      bundleSha256: mode === "bundle" && typeof verdict.bundleSha256 === "string" ? verdict.bundleSha256 : null,
+      manifestSha256: mode === "bundle"
+        ? (typeof verdict.manifestSha256 === "string" ? verdict.manifestSha256 : (typeof opts.manifestFingerprint === "string" ? opts.manifestFingerprint : null))
+        : null,
+      manifestLabel: mode === "bundle" && typeof verdict.manifestLabel === "string" ? verdict.manifestLabel : null,
+      bundleId: mode === "bundle" && typeof verdict.bundleId === "string" ? verdict.bundleId : null,
+      sidecarSha256: mode === "bundle" && typeof verdict.sidecarSha256 === "string" ? verdict.sidecarSha256 : null,
+      sidecarVerdict: mode === "bundle" && typeof verdict.sidecarVerdict === "string" ? verdict.sidecarVerdict : null,
+      logHeadSha256: mode === "bundle" && typeof verdict.logHeadSha256 === "string" ? verdict.logHeadSha256 : null,
+      commitSha: mode === "bundle" && typeof verdict.commitSha === "string" ? verdict.commitSha : null,
+      stampId: mode === "bundle" && typeof verdict.stampId === "string" ? verdict.stampId : null,
+      stampSha256: mode === "bundle" && typeof verdict.stampSha256 === "string" ? verdict.stampSha256 : null,
       summary: mode === "sidecar" && verdict.summary ? verdict.summary : null,
       wasmSha256: opts.wasmSha256,
       scopeNote: typeof opts.scopeNote === "string" ? opts.scopeNote : defaultScope
@@ -805,7 +1056,9 @@
       ? "QorTrio Sidecar v1"
       : r.mode === "receipt"
         ? "Qor Receipt v0"
-        : "Log Chain v0.6";
+        : r.mode === "bundle"
+          ? "Coupled Proof Bundle v1"
+          : "Log Chain v0.6";
     var lines = [
       "### QorHub Offline Check - Scope-Labelled Card (`" + modeTitle + "`)",
       "",
@@ -847,6 +1100,42 @@
           lines.push("- **Caller-pinned key SHA-256 (`" + escapeMarkdownValue(rItem.role) + "`):** `" + rFpText + "`");
         }
       }
+    } else if (r.mode === "bundle") {
+      if (r.manifestLabel) {
+        lines.push("- **Manifest label:** `" + escapeMarkdownValue(r.manifestLabel) + "`");
+      }
+      var mFp = r.manifestSha256 || (r.trustedFingerprints[0] && r.trustedFingerprints[0].fingerprint) || "NONE (invalid or missing manifest)";
+      lines.push("- **Trust-Root manifest SHA-256:** `" + escapeMarkdownValue(mFp) + "`");
+      if (r.bundleScope) {
+        lines.push("- **Layers checked:** `" + escapeMarkdownValue(r.bundleScope) + "`");
+      }
+      if (r.bundleId) {
+        lines.push("- **Bundle ID:** `" + escapeMarkdownValue(r.bundleId) + "`");
+      }
+      if (r.bundleSha256) {
+        lines.push("- **Bundle JCS SHA-256:** `" + escapeMarkdownValue(r.bundleSha256) + "`");
+      }
+      if (r.matchId) {
+        lines.push("- **Match ID:** `" + escapeMarkdownValue(r.matchId) + "`");
+      }
+      if (r.receiptSha256) {
+        lines.push("- **Receipt JCS SHA-256:** `" + escapeMarkdownValue(r.receiptSha256) + "`");
+      }
+      if (r.sidecarSha256) {
+        lines.push("- **Sidecar JCS SHA-256:** `" + escapeMarkdownValue(r.sidecarSha256) + "`");
+      }
+      if (r.entries !== null) {
+        lines.push("- **Entries checked:** `" + r.entries + "`");
+      }
+      if (r.logHeadSha256) {
+        lines.push("- **Log head SHA-256:** `" + escapeMarkdownValue(r.logHeadSha256) + "`");
+      }
+      if (r.commitSha) {
+        lines.push("- **Commit SHA:** `" + escapeMarkdownValue(r.commitSha) + "`");
+      }
+      if (r.stampId) {
+        lines.push("- **QorTime stamp ID:** `" + escapeMarkdownValue(r.stampId) + "`");
+      }
     } else {
       if (r.entries !== null) {
         lines.push("- **Entries checked:** `" + r.entries + "`");
@@ -873,7 +1162,9 @@
       ? "QorTrio Sidecar (v1)"
       : r.mode === "receipt"
         ? "Qor Receipt (v0)"
-        : "Log Chain (v0.6)";
+        : r.mode === "bundle"
+          ? "Coupled Proof Bundle (v1)"
+          : "Log Chain (v0.6)";
     var palette = r.tone === "pass"
       ? { stroke: "#57f2ca", fill: "#13343b", ink: "#57f2ca" }
       : r.tone === "uncertain"
@@ -914,6 +1205,42 @@
           var rFpText = rItem.fingerprint || "NONE (invalid or missing key)";
           detailLines = detailLines.concat(wrapTextLines("Caller-pinned key SHA-256 (" + rItem.role + "): " + rFpText, 84));
         }
+      }
+    } else if (r.mode === "bundle") {
+      if (r.manifestLabel) {
+        detailLines = detailLines.concat(wrapTextLines("Manifest label: " + r.manifestLabel, 84));
+      }
+      var mFpSvg = r.manifestSha256 || (r.trustedFingerprints[0] && r.trustedFingerprints[0].fingerprint) || "NONE (invalid or missing manifest)";
+      detailLines = detailLines.concat(wrapTextLines("Trust-Root manifest SHA-256: " + mFpSvg, 84));
+      if (r.bundleScope) {
+        detailLines = detailLines.concat(wrapTextLines("Layers checked: " + r.bundleScope, 84));
+      }
+      if (r.bundleId) {
+        detailLines = detailLines.concat(wrapTextLines("Bundle ID: " + r.bundleId, 84));
+      }
+      if (r.bundleSha256) {
+        detailLines = detailLines.concat(wrapTextLines("Bundle JCS SHA-256: " + r.bundleSha256, 84));
+      }
+      if (r.matchId) {
+        detailLines = detailLines.concat(wrapTextLines("Match ID: " + r.matchId, 84));
+      }
+      if (r.receiptSha256) {
+        detailLines = detailLines.concat(wrapTextLines("Receipt JCS SHA-256: " + r.receiptSha256, 84));
+      }
+      if (r.sidecarSha256) {
+        detailLines = detailLines.concat(wrapTextLines("Sidecar JCS SHA-256: " + r.sidecarSha256, 84));
+      }
+      if (r.entries !== null) {
+        detailLines.push("Entries checked: " + r.entries);
+      }
+      if (r.logHeadSha256) {
+        detailLines = detailLines.concat(wrapTextLines("Log head SHA-256: " + r.logHeadSha256, 84));
+      }
+      if (r.commitSha) {
+        detailLines = detailLines.concat(wrapTextLines("Commit SHA: " + r.commitSha, 84));
+      }
+      if (r.stampId) {
+        detailLines = detailLines.concat(wrapTextLines("QorTime stamp ID: " + r.stampId, 84));
       }
     } else {
       if (r.entries !== null) {
@@ -1005,6 +1332,7 @@
     parsePinnedKeysJson: parsePinnedKeysJson,
     buildReceiptPinsJson: buildReceiptPinsJson,
     parseReceiptPinsJson: parseReceiptPinsJson,
+    computeManifestFingerprint: computeManifestFingerprint,
     formatPlainReport: formatPlainReport,
     buildScopeReport: buildScopeReport,
     formatScopeCardMarkdown: formatScopeCardMarkdown,
@@ -1014,6 +1342,7 @@
     pinnedVerdict: pinnedVerdict,
     sidecarVerdict: sidecarVerdict,
     verifyReceiptV0WithKernel: verifyReceiptV0WithKernel,
+    verifyBundleV1WithKernel: verifyBundleV1WithKernel,
     conformanceVerdict: conformanceVerdict
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

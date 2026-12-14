@@ -1621,5 +1621,527 @@ test("22 T-0035 multi-listener DOM regression & honest SCHEMA_ERROR wording", ()
   assert.ok(get("explain").textContent.includes("home, away, referee"));
 });
 
+const HASH_STAMP_CLAIMS_TEST =
+  "Auxiliary hash-only timestamp: records when this QorTime service observed these SHA-256 digests. " +
+  "Not a referee match ruling, no \x67old, and does not establish capture validity or who held the controller.";
+
+function frameDomainMessage(label, dataBuf) {
+  const labelBuf = Buffer.from(label, "utf8");
+  const hdr1 = Buffer.alloc(8);
+  hdr1.writeBigUInt64BE(BigInt(labelBuf.length));
+  const hdr2 = Buffer.alloc(8);
+  hdr2.writeBigUInt64BE(BigInt(dataBuf.length));
+  return Buffer.concat([hdr1, labelBuf, hdr2, dataBuf]);
+}
+
+function buildHashStampV1(stampKey, receiptDigestHex) {
+  const unsignedPayload = {
+    alg: "Ed25519",
+    claims: HASH_STAMP_CLAIMS_TEST,
+    client_nonce: "11".repeat(32),
+    digests: {
+      hand_timeline_head: "22".repeat(32),
+      hand_timeline_sha256: "33".repeat(32),
+      receipt_sha256: receiptDigestHex
+    },
+    issued_wall_ms: 1700000000000,
+    key_id: stampKey.keyId16,
+    ledger_seq: 7,
+    prev_ledger_sha256: "44".repeat(32),
+    schema: "qortime.aux.hash_stamp.v1",
+    service: "qortime-aux-hash-stamp"
+  };
+  const uBytes = Buffer.from(jcs(unsignedPayload), "utf8");
+  const stampId = sha(frameDomainMessage("QORTIME-AUX-STAMP-ID-v1", uBytes));
+  const sig = crypto.sign(null, frameDomainMessage("QORTIME-AUX-HASH-STAMP-v1", uBytes), stampKey.priv).toString("hex");
+  return {
+    schema: "qortime.aux.hash_stamp.v1",
+    public_key: stampKey.pubHex,
+    stamp_id: stampId,
+    sig,
+    unsigned_payload: unsignedPayload
+  };
+}
+
+function buildSidecarForParent(signingKey, parentDigest, hudStatus = "ABSTAIN_UNCERTAIN") {
+  const correlations = {};
+  for (const name of ["hid_inputs", "imu_volatile", "hdmi_audio_onset", "haptics_rumble", "optical_flow", "hud_events"]) {
+    correlations[name] = { status: "PASS", confidence_bps: 9400, sample_count: 10, offset_us: 0 };
+  }
+  if (hudStatus !== "PASS") Object.assign(correlations.hud_events, { status: hudStatus, reason: "fixture" });
+  const body = {
+    schema: "qortrio.sidecar.v1",
+    parent_receipt_jcs_sha256: parentDigest,
+    key_id: "ed25519:" + signingKey.pubHex,
+    clock_sync: { warmup_frames_dropped: 10, drift_ppm: 0, hid_transport: "usb_0x01" },
+    imu_privacy: { ring_buffer_ms: 500, zeroized: true },
+    correlations
+  };
+  const sig = crypto.sign(null, Buffer.from("qortrio.sidecar.v1\n" + jcs(body)), signingKey.priv);
+  return JSON.parse(jcs({ ...body, sig: sig.toString("hex") }));
+}
+
+function buildAgentLogBundleFixtures(commitSha, stampKey) {
+  const runnerKey = keyFor(71);
+  const e0 = signedEntry(0, ZERO, runnerKey, "trust_root", { payload: 1 });
+  const h0 = sha(e0);
+  const e1 = signedEntry(1, h0, runnerKey, "hop", { commit_head: commitSha });
+  const h1 = sha(e1);
+  return {
+    runnerKeyId: runnerKey.keyId,
+    entries: [JSON.parse(e0), JSON.parse(e1)],
+    headSha256: h1,
+    stamp: buildHashStampV1(stampKey, h1)
+  };
+}
+
+test("23 T-0040 bundle loader gate, manifest fingerprint parity, EXPLAIN, and verifyBundleV1WithKernel", () => {
+  // Checked loader requires verify_bundle_v1_pinned
+  const bytes = Buffer.from(wasmBytes);
+  const name = "verify_bundle_v1_pinned";
+  for (let pos = bytes.indexOf(name); pos !== -1; pos = bytes.indexOf(name, pos + 1)) bytes[pos] = 120;
+  assert.equal(WebAssembly.Module.exports(new WebAssembly.Module(bytes)).some((e) => e.name === name), false);
+  assert.throws(() => Q.loadVerifierChecked(bytes, sha(bytes)), { message: "LOADER_ABI_MISMATCH" });
+
+  // All 7 new error codes explained without banned wording
+  const bannedExplain = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+  for (const code of [
+    "MANIFEST_SCHEMA_INVALID", "PRIVATE_KEY_FORBIDDEN", "HASH_STAMP_SCHEMA_INVALID",
+    "STAMP_ID_MISMATCH", "STAMP_DIGEST_MISMATCH", "BUNDLE_SCHEMA_INVALID", "COMMIT_SHA_MISMATCH"
+  ]) {
+    const msg = Q.explain(code);
+    assert.notEqual(msg, "The check failed closed with this code.", code);
+    assert.equal(msg.match(bannedExplain), null, code);
+  }
+
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const kSidecar = receiptKey(4);
+  const kStamp = receiptKey(5);
+  const commitSha = "ab".repeat(20);
+  const logFx = buildAgentLogBundleFixtures(commitSha, kStamp);
+
+  const manifestObj = {
+    schema: "qorhub.keys.v1",
+    label: "Stage 03 League Keys",
+    referee: kRef.pubHex,
+    players: [{ handle: "home", pubkey: kHome.pubHex }],
+    sidecar_pubkey: kSidecar.pubHex,
+    stamp_pubkey: kStamp.pubHex,
+    roles: [{ role: "RUNNER", key_id: logFx.runnerKeyId }]
+  };
+  // Pretty-printed with unsorted keys so JCS canonicalization parity is exercised
+  const prettyManifest = JSON.stringify({
+    roles: manifestObj.roles,
+    stamp_pubkey: manifestObj.stamp_pubkey,
+    sidecar_pubkey: manifestObj.sidecar_pubkey,
+    players: manifestObj.players,
+    referee: manifestObj.referee,
+    label: manifestObj.label,
+    schema: manifestObj.schema
+  }, null, 2);
+
+  const mf = Q.computeManifestFingerprint(V, prettyManifest, Q.sha256Hex);
+  assert.equal(mf.ok, true);
+  assert.equal(mf.label, "Stage 03 League Keys");
+
+  // Invalid or secret-bearing manifests fail closed in computeManifestFingerprint
+  assert.equal(Q.computeManifestFingerprint(V, "{bad", Q.sha256Hex).code, "JSON_PARSE_ERROR");
+  assert.equal(Q.computeManifestFingerprint(V, '{"schema":"wrong"}', Q.sha256Hex).code, "MANIFEST_SCHEMA_INVALID");
+  assert.equal(Q.computeManifestFingerprint(V, prettyManifest + "\r\n", Q.sha256Hex).code, "CR_FORBIDDEN");
+  assert.equal(Q.computeManifestFingerprint(V, "\ufeff" + prettyManifest, Q.sha256Hex).code, "BOM_FORBIDDEN");
+  assert.equal(Q.computeManifestFingerprint(V, JSON.stringify({ ...manifestObj, private_key: "deadbeef" }), Q.sha256Hex).code, "PRIVATE_KEY_FORBIDDEN");
+  assert.equal(Q.computeManifestFingerprint(V, JSON.stringify({ ...manifestObj, nested: [{ Seed: "00" }] }), Q.sha256Hex).code, "PRIVATE_KEY_FORBIDDEN");
+  assert.equal(Q.computeManifestFingerprint(V, JSON.stringify({ ...manifestObj, label: "-----BEGIN PRIVATE KEY-----" }), Q.sha256Hex).code, "PRIVATE_KEY_FORBIDDEN");
+
+  // 1) Match 3-layer bundle with ABSTAIN_UNCERTAIN sidecar -> manifest_jcs_sha256 parity + honest non-PASS
+  const receiptObj = JSON.parse(buildSignedReceiptV0({ home: kHome, referee: kRef, matchId: "m-coupled-1" }));
+  const receiptDigest = sha(Buffer.from(jcs(receiptObj), "utf8"));
+  const stampForReceipt = buildHashStampV1(kStamp, receiptDigest);
+
+  const matchAbstainBundle = JSON.stringify({
+    schema: "qor.bundle.v1",
+    kind: "match",
+    bundle_id: "b-match-abstain",
+    created_ms: 1700000001000,
+    receipt: receiptObj,
+    sidecar: buildSidecarForParent(kSidecar, receiptDigest, "ABSTAIN_UNCERTAIN"),
+    hash_stamp: stampForReceipt
+  });
+  const resAbstain = Q.verifyBundleV1WithKernel(V, matchAbstainBundle, prettyManifest);
+  assert.equal(resAbstain.pass, false);
+  assert.equal(resAbstain.verdict, "ABSTAIN_UNCERTAIN");
+  assert.equal(resAbstain.tone, "idle");
+  assert.equal(resAbstain.scope, "bundle-match-coupled-full");
+  assert.equal(resAbstain.manifestSha256, mf.fingerprint);
+  assert.equal(resAbstain.receiptSha256, receiptDigest);
+  assert.equal(resAbstain.stampId, stampForReceipt.stamp_id);
+  assert.match(resAbstain.label, /QorBundle v1 \(match\): ABSTAIN_UNCERTAIN \(caller-pinned; bundle-match-coupled-full\)/);
+
+  // 2) Match 3-layer PASS + other 3 match scopes
+  const matchPassBundle = JSON.stringify({
+    schema: "qor.bundle.v1",
+    kind: "match",
+    receipt: receiptObj,
+    sidecar: buildSidecarForParent(kSidecar, receiptDigest, "PASS"),
+    hash_stamp: stampForReceipt
+  });
+  const resPass = Q.verifyBundleV1WithKernel(V, matchPassBundle, prettyManifest);
+  assert.equal(resPass.pass, true);
+  assert.equal(resPass.verdict, "PASS");
+  assert.equal(resPass.scope, "bundle-match-coupled-full");
+
+  assert.equal(Q.verifyBundleV1WithKernel(V, JSON.stringify({
+    schema: "qor.bundle.v1", kind: "match", receipt: receiptObj,
+    sidecar: buildSidecarForParent(kSidecar, receiptDigest, "PASS")
+  }), prettyManifest).scope, "bundle-match-receipt-and-sidecar");
+
+  assert.equal(Q.verifyBundleV1WithKernel(V, JSON.stringify({
+    schema: "qor.bundle.v1", kind: "match", receipt: receiptObj,
+    hash_stamp: stampForReceipt
+  }), prettyManifest).scope, "bundle-match-receipt-and-stamp-only");
+
+  assert.equal(Q.verifyBundleV1WithKernel(V, JSON.stringify({
+    schema: "qor.bundle.v1", kind: "match", receipt: receiptObj
+  }), prettyManifest).scope, "bundle-match-receipt-signatures-only");
+
+  // 3) Agent log bundles (with stamp + chain-only)
+  const logFullBundle = JSON.stringify({
+    schema: "qor.bundle.v1",
+    kind: "agent_log",
+    bundle_id: "b-log-full",
+    log_entries: logFx.entries,
+    commit_sha: commitSha,
+    hash_stamp: logFx.stamp
+  });
+  const resLogFull = Q.verifyBundleV1WithKernel(V, logFullBundle, prettyManifest);
+  assert.equal(resLogFull.pass, true);
+  assert.equal(resLogFull.scope, "bundle-agent-log-and-stamp");
+  assert.equal(resLogFull.entries, 2);
+  assert.equal(resLogFull.commitSha, commitSha);
+  assert.equal(resLogFull.logHeadSha256, logFx.headSha256);
+
+  assert.equal(Q.verifyBundleV1WithKernel(V, JSON.stringify({
+    schema: "qor.bundle.v1", kind: "agent_log", log_entries: logFx.entries, commit_sha: commitSha
+  }), prettyManifest).scope, "bundle-agent-log-chain-only");
+
+  // 4) Negative paths
+  const privManifest = JSON.stringify({ ...manifestObj, private_key: "deadbeef" });
+  assert.equal(Q.verifyBundleV1WithKernel(V, matchPassBundle, privManifest).code, "PRIVATE_KEY_FORBIDDEN");
+  assert.equal(Q.verifyBundleV1WithKernel(V, JSON.stringify({
+    schema: "qor.bundle.v1", kind: "match", receipt: receiptObj,
+    hash_stamp: buildHashStampV1(kStamp, "0".repeat(64))
+  }), prettyManifest).code, "STAMP_DIGEST_MISMATCH");
+  assert.equal(Q.verifyBundleV1WithKernel(V, JSON.stringify({
+    schema: "qor.bundle.v1", kind: "match", receipt: receiptObj,
+    sidecar: buildSidecarForParent(kSidecar, "0".repeat(64), "PASS")
+  }), prettyManifest).code, "PARENT_HASH_MISMATCH");
+  assert.equal(Q.verifyBundleV1WithKernel(V, JSON.stringify({
+    schema: "qor.bundle.v1", kind: "agent_log", log_entries: logFx.entries, commit_sha: "ff".repeat(20)
+  }), prettyManifest).code, "COMMIT_SHA_MISMATCH");
+  assert.equal(Q.verifyBundleV1WithKernel(V, matchPassBundle, JSON.stringify({
+    schema: "qorhub.keys.v1", label: "missing stamp", referee: kRef.pubHex, sidecar_pubkey: kSidecar.pubHex
+  })).code, "NO_TRUST_ROOT");
+
+  // 5) Malformed kernel success output fails closed RESULT_SHAPE_INVALID
+  const validShape = JSON.parse(resPass.raw);
+  for (const patch of [
+    { scope: "bundle-invented-scope" },
+    { kind: "agent_log", scope: "bundle-match-coupled-full" },
+    { kind: "match", scope: "bundle-agent-log-and-stamp" },
+    { trust: "self-described" },
+    { schema: "qor.bundle.v0" },
+    { verdict: "UNKNOWN" },
+    { bundle_jcs_sha256: "short" },
+    { manifest_jcs_sha256: "short" },
+  ]) {
+    const fake = { verifyBundleV1Pinned: () => JSON.stringify({ ...validShape, ...patch }) };
+    assert.equal(Q.verifyBundleV1WithKernel(fake, "{}", "{}").code, "RESULT_SHAPE_INVALID");
+  }
+});
+
+test("24 T-0040 bundle Stage 03 cards & adversarial escaping (<= 92-char SVG lines, zero banned terms)", () => {
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const kSidecar = receiptKey(4);
+  const kStamp = receiptKey(5);
+  const wasmDigest = ctx.QOR_WASM_SHA256;
+  const bannedCard = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+
+  const manifestJson = JSON.stringify({
+    schema: "qorhub.keys.v1",
+    label: "Stage 03 Card Keys",
+    referee: kRef.pubHex,
+    players: [{ handle: "home", pubkey: kHome.pubHex }],
+    sidecar_pubkey: kSidecar.pubHex,
+    stamp_pubkey: kStamp.pubHex
+  });
+  const receiptObj = JSON.parse(buildSignedReceiptV0({ home: kHome, referee: kRef, matchId: "m-card" }));
+  const receiptDigest = sha(Buffer.from(jcs(receiptObj), "utf8"));
+  const bundleJson = JSON.stringify({
+    schema: "qor.bundle.v1",
+    kind: "match",
+    bundle_id: "bundle-card-1",
+    receipt: receiptObj,
+    sidecar: buildSidecarForParent(kSidecar, receiptDigest, "ABSTAIN_UNCERTAIN"),
+    hash_stamp: buildHashStampV1(kStamp, receiptDigest)
+  });
+
+  const res = Q.verifyBundleV1WithKernel(V, bundleJson, manifestJson);
+  const plain = Q.formatPlainReport({ mode: "bundle", verdict: res, manifestFingerprint: res.manifestSha256 });
+  assert.ok(plain.includes("Coupled Proof Bundle v1"));
+  assert.ok(plain.includes("bundle-match-coupled-full"));
+  assert.ok(plain.includes(res.manifestSha256));
+  assert.equal(plain.match(bannedCard), null);
+
+  const report = Q.buildScopeReport({ mode: "bundle", verdict: res, manifestFingerprint: res.manifestSha256, wasmSha256: wasmDigest });
+  const md = Q.formatScopeCardMarkdown(report);
+  const svg = Q.renderScopeCardSvg(report);
+  assert.ok(md.includes("Coupled Proof Bundle v1"));
+  assert.ok(md.includes("Stage 03 Card Keys"));
+  assert.ok(md.includes("ABSTAIN_UNCERTAIN"));
+  assert.ok(md.includes("What this result cannot tell you:"));
+  assert.equal(md.match(bannedCard), null);
+
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 840 \d+"/);
+  assert.ok(svg.includes(">ABSTAIN_UNCERTAIN<"));
+  assert.ok(svg.includes(res.manifestSha256));
+  assert.ok(svg.includes("#b4a9ff"));
+  assert.equal(svg.match(bannedCard), null);
+  for (const m of svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)) {
+    const decoded = m[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&#61;/g, "=").replace(/&amp;/g, "&");
+    assert.ok(decoded.length <= 92, `Bundle SVG text line exceeds 92 chars (${decoded.length}): ${decoded}`);
+  }
+
+  // Adversarial XML escaping on manifestLabel / bundleId
+  const xss = '<script>alert(1)</script> onload="alert(1)" &"\'<>';
+  const advSvg = Q.renderScopeCardSvg({
+    mode: "bundle",
+    kind: "match",
+    verdictLabel: "FAIL CLOSED: BUNDLE_SCHEMA_INVALID",
+    ok: false,
+    errorCode: "BUNDLE_SCHEMA_INVALID",
+    manifestLabel: xss,
+    bundleId: xss,
+    trustedFingerprints: [],
+    wasmSha256: wasmDigest
+  });
+  const advSvgNoNs = advSvg.replace('xmlns="http://www.w3.org/2000/svg"', "");
+  assert.ok(advSvg.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(advSvg.includes("&amp;&quot;&#39;&lt;&gt;"));
+  assert.doesNotMatch(advSvgNoNs, /<script|href=|xlink:href=|url\(http|https?:\/\/|\son\w+\s*=/i);
+});
+
+await testAsync("25 T-0040 bundle DOM flow, manifest async fingerprint race safety, and multi-listener regression", async () => {
+  const kHome = receiptKey(1);
+  const kRef = receiptKey(2);
+  const kSidecar = receiptKey(4);
+  const kStamp = receiptKey(5);
+  const commitSha = "cd".repeat(20);
+  const logFx = buildAgentLogBundleFixtures(commitSha, kStamp);
+
+  const manifestA = JSON.stringify({
+    schema: "qorhub.keys.v1",
+    label: "Manifest A",
+    referee: kRef.pubHex
+  });
+  const manifestB = JSON.stringify({
+    schema: "qorhub.keys.v1",
+    label: "Manifest B",
+    referee: kRef.pubHex,
+    players: [{ handle: "home", pubkey: kHome.pubHex }],
+    sidecar_pubkey: kSidecar.pubHex,
+    stamp_pubkey: kStamp.pubHex,
+    roles: [{ role: "RUNNER", key_id: logFx.runnerKeyId }]
+  }, null, 2);
+  const fpA = Q.computeManifestFingerprint(V, manifestA, Q.sha256Hex).fingerprint;
+  const fpB = Q.computeManifestFingerprint(V, manifestB, Q.sha256Hex).fingerprint;
+
+  const els = {};
+  const copied = [];
+  const downloads = [];
+  const blobPayloads = [];
+  let blobSeq = 0;
+  const deferreds = [];
+  const mkMultiNode = (tag, id = "") => {
+    let v = "";
+    const listenerLists = {};
+    const node = {
+      tagName: tag,
+      id,
+      textContent: "",
+      className: "",
+      disabled: true,
+      hidden: false,
+      href: "",
+      download: "",
+      children: [],
+      parentNode: null,
+      listenerLists,
+      files: [],
+      dataset: {},
+      setAttribute(name, value) { this[name] = value; },
+      appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx !== -1) this.children.splice(idx, 1);
+        child.parentNode = null;
+      },
+      click() {
+        if (this.tagName === "a") downloads.push({ href: this.href, download: this.download });
+        this.dispatch("click");
+      },
+      classList: { add() {}, remove() {} },
+      addEventListener(t, f) { (listenerLists[t] ||= []).push(f); },
+      dispatch(t, evt) { for (const fn of (listenerLists[t] || [])) fn(evt); }
+    };
+    if (id.endsWith("-text")) {
+      Object.defineProperty(node, "value", {
+        get() { return v; },
+        set(x) { v = String(x).replace(/\r\n?/g, "\n"); },
+      });
+    } else {
+      node.value = "";
+    }
+    return node;
+  };
+  const get = (id) => (els[id] ||= mkMultiNode("div", id));
+  get("simple-role-0").value = "RUNNER";
+  get("simple-key-0").value = "";
+  get("receipt-referee").value = "";
+  get("receipt-player-handle-0").value = "";
+  get("receipt-player-key-0").value = "";
+
+  function FileReaderFake() {
+    this.readAsArrayBuffer = (file) => {
+      this.result = file.bytes.buffer.slice(file.bytes.byteOffset, file.bytes.byteOffset + file.bytes.length);
+      this.onload();
+    };
+  }
+  function FakeBlob(parts, options) {
+    blobPayloads.push({ text: parts.join(""), type: options && options.type });
+  }
+  const fakeUrl = {
+    createObjectURL() { return "blob:qorbund-" + (++blobSeq); },
+    revokeObjectURL() {}
+  };
+  const page = sandbox({
+    document: { body: mkMultiNode("body", "body"), getElementById: get, createElement: (tag) => mkMultiNode(tag) },
+    navigator: { clipboard: { writeText(txt) { copied.push(txt); return Promise.resolve(); } } },
+    Blob: FakeBlob,
+    URL: fakeUrl,
+    crypto: {
+      subtle: {
+        digest(_alg, bytes) {
+          return new Promise((resolve, reject) => deferreds.push({ bytes, resolve, reject }));
+        }
+      }
+    },
+    FileReader: FileReaderFake,
+  });
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "samples/stage01/samples.js"), "utf8"), page);
+  vm.runInContext(fs.readFileSync(path.join(CHECK, "app.js"), "utf8"), page, { filename: "app.js" });
+
+  // Switch to bundle mode
+  get("mode").value = "bundle";
+  get("mode").dispatch("change");
+  assert.equal(get("log-panel").hidden, true);
+  assert.equal(get("side-panel").hidden, true);
+  assert.equal(get("receipt-panel").hidden, true);
+  assert.equal(get("bundle-panel").hidden, false);
+  assert.equal(get("manifest-panel").hidden, false);
+  assert.equal(get("bundle-scope").hidden, false);
+  assert.equal(get("bundle-run").disabled, false);
+
+  // Race-safe async manifest fingerprint updates + single listener guarantee across repeated edits
+  get("manifest-text").value = manifestA;
+  get("manifest-text").dispatch("input");
+  get("manifest-text").value = manifestB;
+  get("manifest-text").dispatch("input");
+  assert.equal(get("manifest-fp").textContent, `Trust-Root SHA-256: ${fpB} (Manifest B)`);
+  deferreds[0].resolve(Buffer.from(fpA, "hex").buffer);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(get("manifest-fp").textContent, `Trust-Root SHA-256: ${fpB} (Manifest B)`);
+
+  // Check listener count never duplicates across repeated edits
+  for (let i = 0; i < 4; i++) {
+    get("bundle-text").value = "{}";
+    get("bundle-text").dispatch("input");
+  }
+  assert.equal(get("bundle-run").listenerLists.click.length, 1);
+  assert.equal(get("manifest-text").listenerLists.input.length, 1);
+  assert.equal(get("bundle-text").listenerLists.input.length, 1);
+
+  // Load 3-layer match ABSTAIN_UNCERTAIN bundle via file picker and verify
+  const receiptObj = JSON.parse(buildSignedReceiptV0({ home: kHome, referee: kRef, matchId: "m-dom-1" }));
+  const receiptDigest = sha(Buffer.from(jcs(receiptObj), "utf8"));
+  const matchAbstainBundle = JSON.stringify({
+    schema: "qor.bundle.v1",
+    kind: "match",
+    bundle_id: "b-dom-abstain",
+    receipt: receiptObj,
+    sidecar: buildSidecarForParent(kSidecar, receiptDigest, "ABSTAIN_UNCERTAIN"),
+    hash_stamp: buildHashStampV1(kStamp, receiptDigest)
+  });
+  get("bundle-file").dispatch("change", { target: { files: [{ bytes: Buffer.from(matchAbstainBundle, "utf8") }] } });
+  get("manifest-file").dispatch("change", { target: { files: [{ bytes: Buffer.from(manifestB, "utf8") }] } });
+  get("bundle-run").dispatch("click");
+  assert.equal(get("verdict").className, "verdict idle");
+  assert.match(get("verdict").textContent, /ABSTAIN_UNCERTAIN/);
+  assert.equal(get("copy-card-md").disabled, false);
+  assert.equal(get("download-card-svg").disabled, false);
+
+  get("copy-card-md").dispatch("click");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(copied.length, 1);
+  assert.ok(copied[0].includes("Manifest B"));
+  assert.ok(copied[0].includes(fpB));
+
+  get("download-card-svg").dispatch("click");
+  assert.equal(downloads.length, 1);
+  assert.equal(downloads[0].download, "qorhub-bundle-card.svg");
+  assert.ok(blobPayloads[0].text.includes("Coupled Proof Bundle (v1)"));
+
+  // Editing manifest clears verdict and disables exports
+  get("manifest-text").dispatch("input");
+  assert.equal(get("verdict").textContent, "No check run yet.");
+  assert.equal(get("copy-card-md").hidden, true);
+  assert.equal(get("download-card-svg").hidden, true);
+
+  // Agent log bundle PASS check works cleanly too
+  const logBundle = JSON.stringify({
+    schema: "qor.bundle.v1",
+    kind: "agent_log",
+    log_entries: logFx.entries,
+    commit_sha: commitSha,
+    hash_stamp: logFx.stamp
+  });
+  get("bundle-text").value = logBundle;
+  get("bundle-text").dispatch("input");
+  get("manifest-text").value = manifestB;
+  get("manifest-text").dispatch("input");
+  get("bundle-run").dispatch("click");
+  assert.equal(get("verdict").className, "verdict pass");
+  assert.match(get("verdict").textContent, /QorBundle v1 \(agent_log\): PASS \(caller-pinned; bundle-agent-log-and-stamp\)/);
+
+  // SHOULD-1: manifest containing forbidden secret material refuses Trust-Root SHA-256 and clears card fingerprint
+  const secretManifest = JSON.stringify({
+    schema: "qorhub.keys.v1",
+    label: "Leak Test",
+    referee: kRef.pubHex,
+    private_key: "deadbeef"
+  });
+  get("manifest-text").value = secretManifest;
+  get("manifest-text").dispatch("input");
+  assert.match(get("manifest-fp").textContent, /PRIVATE_KEY_FORBIDDEN/);
+  assert.doesNotMatch(get("manifest-fp").textContent, /Trust-Root SHA-256/);
+  get("bundle-run").dispatch("click");
+  assert.equal(get("verdict").textContent, "FAIL CLOSED: PRIVATE_KEY_FORBIDDEN");
+  get("copy-report").dispatch("click");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(copied[copied.length - 1].includes("Caller-pinned manifest SHA-256: NONE"));
+});
+
 console.log(results.join("\n"));
 console.log(`check-page tests: ${passed}/${results.length} passed`);

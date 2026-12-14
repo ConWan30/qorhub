@@ -1,9 +1,14 @@
 use ed25519_dalek::{Signer, SigningKey};
 use qor_verify_core::chain::{LOG_DOMAIN, ZERO_HASH};
 use qor_verify_core::jcs::{canonicalize, parse_strict, sha256_hex, Value};
+use qor_verify_core::hash_stamp::{
+    frame_domain_message, HASH_STAMP_CLAIMS, HASH_STAMP_ID_LABEL, HASH_STAMP_SCHEMA_V1,
+    HASH_STAMP_SIG_LABEL,
+};
 use qor_verify_core::sidecar::SIDECAR_SIGNING_DOMAIN;
 use qor_verify_wasm::{
-    canonicalize_jcs, run_conformance_vectors, verify_log_chain, verify_log_chain_pinned,
+    canonicalize_jcs, run_conformance_vectors, verify_bundle_v1_pinned,
+    verify_hash_stamp_v1_pinned, verify_log_chain, verify_log_chain_pinned,
     verify_receipt_v0_pinned, verify_sidecar_v1,
 };
 
@@ -471,4 +476,86 @@ fn verify_receipt_v0_pinned_wasm_happy_and_negative() {
             );
         }
     }
+}
+
+fn signed_hash_stamp_v1(sk: &SigningKey, receipt_sha: Option<&str>) -> String {
+    let pub_bytes = sk.verifying_key().to_bytes();
+    let pub_hex = hex(&pub_bytes);
+    let key_id = sha256_hex(&pub_bytes)[..16].to_owned();
+    let digests = match receipt_sha {
+        Some(r) => format!(
+            "{{\"chunks\":5,\"hand_timeline_head\":\"{}\",\"hand_timeline_sha256\":\"{}\",\"receipt_sha256\":\"{r}\"}}",
+            "11".repeat(32),
+            "22".repeat(32)
+        ),
+        None => format!(
+            "{{\"chunks\":5,\"hand_timeline_head\":\"{}\",\"hand_timeline_sha256\":\"{}\"}}",
+            "11".repeat(32),
+            "22".repeat(32)
+        ),
+    };
+    let claims_json =
+        String::from_utf8(canonicalize(&Value::String(HASH_STAMP_CLAIMS.into()))).unwrap();
+    let u_raw = format!(
+        "{{\"alg\":\"Ed25519\",\"claims\":{claims_json},\"client_nonce\":\"{}\",\"digests\":{digests},\"issued_wall_ms\":1796980000000,\"key_id\":\"{key_id}\",\"ledger_seq\":9,\"prev_ledger_sha256\":\"{}\",\"schema\":\"{HASH_STAMP_SCHEMA_V1}\",\"service\":\"qortime-aux-hash-stamp\"}}",
+        "44".repeat(32),
+        "00".repeat(32)
+    );
+    let u_bytes = canonicalize(&parse_strict(u_raw.as_bytes()).unwrap());
+    let u_str = String::from_utf8(u_bytes.clone()).unwrap();
+    let stamp_id = sha256_hex(&frame_domain_message(HASH_STAMP_ID_LABEL, &u_bytes).unwrap());
+    let sig_msg = frame_domain_message(HASH_STAMP_SIG_LABEL, &u_bytes).unwrap();
+    let sig_hex = hex(&sk.sign(&sig_msg).to_bytes());
+    format!(
+        "{{\"public_key\":\"{pub_hex}\",\"schema\":\"{HASH_STAMP_SCHEMA_V1}\",\"sig\":\"{sig_hex}\",\"stamp_id\":\"{stamp_id}\",\"unsigned_payload\":{u_str}}}"
+    )
+}
+
+#[test]
+fn verify_hash_stamp_and_bundle_v1_pinned_wasm() {
+    let st_sk = signing_key(14);
+    let st_pub = hex(&st_sk.verifying_key().to_bytes());
+    let (receipt, home_pub, ref_pub) = signed_receipt_v0(1, 2, "m1");
+    let receipt_sha = sha256_hex(&canonicalize(&parse_strict(receipt.as_bytes()).unwrap()));
+    let stamp = signed_hash_stamp_v1(&st_sk, Some(&receipt_sha));
+
+    let raw_st_ok = verify_hash_stamp_v1_pinned(&stamp, &st_pub);
+    let st_ok = parse_out(&raw_st_ok);
+    assert_eq!(get(&st_ok, "ok"), &Value::Bool(true));
+    assert_eq!(get(&st_ok, "verdict").as_str(), Some("PASS"));
+    assert_eq!(get(&st_ok, "scope").as_str(), Some("hash-stamp-only"));
+    assert_eq!(get(&st_ok, "trust").as_str(), Some("caller-pinned"));
+    assert_eq!(raw_st_ok.as_bytes(), canonicalize(&st_ok));
+
+    let st_bad_id = parse_out(&verify_hash_stamp_v1_pinned(
+        &stamp.replace("\"ledger_seq\":9", "\"ledger_seq\":10"),
+        &st_pub,
+    ));
+    assert_eq!(get(&st_bad_id, "ok"), &Value::Bool(false));
+    assert_eq!(get(&st_bad_id, "code").as_str(), Some("STAMP_ID_MISMATCH"));
+
+    let manifest = format!(
+        "{{\"label\":\"wasm-bundle\",\"players\":[{{\"handle\":\"home\",\"pubkey\":\"{home_pub}\"}}],\"referee\":\"{ref_pub}\",\"roles\":[],\"schema\":\"qorhub.keys.v1\",\"sidecar_pubkey\":null,\"stamp_pubkey\":\"{st_pub}\"}}"
+    );
+    let bundle = format!(
+        "{{\"hash_stamp\":{stamp},\"kind\":\"match\",\"receipt\":{receipt},\"schema\":\"qor.bundle.v1\"}}"
+    );
+    let raw_b_ok = verify_bundle_v1_pinned(&bundle, &manifest);
+    let b_ok = parse_out(&raw_b_ok);
+    assert_eq!(get(&b_ok, "ok"), &Value::Bool(true));
+    assert_eq!(get(&b_ok, "verdict").as_str(), Some("PASS"));
+    assert_eq!(
+        get(&b_ok, "scope").as_str(),
+        Some("bundle-match-receipt-and-stamp-only")
+    );
+    assert_eq!(get(&b_ok, "trust").as_str(), Some("caller-pinned"));
+    assert_eq!(raw_b_ok.as_bytes(), canonicalize(&b_ok));
+
+    let bad_manifest = manifest.replace("\"label\":\"wasm-bundle\"", "\"label\":\"wasm-bundle\",\"seed\":\"00\"");
+    let b_priv = parse_out(&verify_bundle_v1_pinned(&bundle, &bad_manifest));
+    assert_eq!(get(&b_priv, "ok"), &Value::Bool(false));
+    assert_eq!(
+        get(&b_priv, "code").as_str(),
+        Some("PRIVATE_KEY_FORBIDDEN")
+    );
 }

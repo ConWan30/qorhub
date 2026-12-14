@@ -41,6 +41,7 @@
       <option value="log" selected>Log Chain (v0.6)</option>
       <option value="sidecar">QorTrio Sidecar (v1)</option>
       <option value="receipt">Qor Receipt (v0)</option>
+      <option value="bundle">Coupled Proof Bundle (v1)</option>
     </select>
   </label>
   <section id="log-panel" class="card" aria-labelledby="log-h">
@@ -116,6 +117,19 @@
     </div>
     <button id="receipt-run" type="button" disabled>Check receipt signatures</button>
   </section>
+  <section id="bundle-panel" class="card" hidden aria-labelledby="bundle-h">
+    <h2 id="bundle-h"><label for="bundle-text">1. Coupled Proof Bundle (<code>qor.bundle.v1</code> JSON)</label></h2>
+    <div id="bundle-drop" class="drop" tabindex="0">Drop a bundle JSON file here, or <label class="pick">choose a file<input id="bundle-file" type="file" accept=".json,application/json,text/plain"></label></div>
+    <textarea id="bundle-text" rows="9" spellcheck="false" placeholder="…or paste qor.bundle.v1 JSON here"></textarea>
+  </section>
+  <section id="manifest-panel" class="card" hidden aria-labelledby="manifest-h">
+    <h2 id="manifest-h"><label for="manifest-text">2. Pinned Key Manifest (<code>qorhub.keys.v1</code>)</label></h2>
+    <p class="hint">Compare the Trust-Root SHA-256 against an independent channel. Private keys are forbidden.</p>
+    <label class="pick small">Load manifest file<input id="manifest-file" type="file" accept=".json,application/json,text/plain"></label>
+    <textarea id="manifest-text" rows="7" spellcheck="false" placeholder='{"schema":"qorhub.keys.v1","label":"…"}'></textarea>
+    <p id="manifest-fp" class="fp-line hint" role="status"></p>
+    <button id="bundle-run" type="button" disabled>Check coupled bundle</button>
+  </section>
   <section class="card wide" aria-labelledby="out-h">
     <h2 id="out-h">Result</h2>
     <div id="verdict" class="verdict idle" role="status" aria-live="polite">No check run yet.</div>
@@ -142,6 +156,10 @@
   <section id="receipt-scope" class="card wide scope" hidden>
     <h2>What a passing receipt check covers</h2>
     <p>Receipt envelope signatures only; does not replay match evidence or decide a winner. A pass means canonical JSON bytes, matching key_id hashes, and valid Ed25519 envelope signatures against your caller-pinned referee or player keys. It does not check checkpoint timelines, challenge outcomes, or who operated a controller.</p>
+  </section>
+  <section id="bundle-scope" class="card wide scope" hidden>
+    <h2>What a passing coupled bundle check covers</h2>
+    <p>Checks only the layers present in the bundle against your caller-pinned <code>qorhub.keys.v1</code> manifest. It is not operational approval, does not replay unbundled evidence or decide a match winner, and <code>ABSTAIN_UNCERTAIN</code> or <code>PARTIAL</code> is never a <code>PASS</code>.</p>
   </section>
 </main>
 <footer class="foot">Apache-2.0 · runs offline · <code>web/check/</code></footer>

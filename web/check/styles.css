@@ -23,7 +23,7 @@ textarea { width: 100%; background: #0b1016; color: var(--ink); border: 1px soli
 .pick.small { display: inline-block; margin-bottom: 6px; }
 .pin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .pin-row { padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: #141833; }
-.fp-line { font-size: .82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 4px 0 8px; min-height: 1.2em; }
+.fp-line { font-size: .82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 4px 0 8px; min-height: 1.2em; overflow-wrap: anywhere; }
 .hint.bad { color: var(--fail); margin: 6px 0 0; }
 .copy-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
 #copy-status { min-height: 1.2em; }

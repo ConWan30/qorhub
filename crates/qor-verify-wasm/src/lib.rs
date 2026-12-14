@@ -5,6 +5,7 @@ use qor_verify_core::jcs::{
 };
 use qor_verify_core::vectors::run_vector_document;
 use qor_verify_core::{
+    verify_bundle_v1 as verify_bundle_v1_core, verify_hash_stamp_v1 as verify_hash_stamp_v1_core,
     verify_log_chain as verify_log_chain_core, verify_receipt_v0 as verify_receipt_v0_core,
     verify_sidecar_v1 as verify_sidecar_v1_core, ReceiptVerdict, RoleKey, VerifyError,
 };
@@ -417,4 +418,122 @@ fn verify_receipt_v0_pinned_impl(receipt_json: &str, pins_json: &str) -> Value {
 #[wasm_bindgen]
 pub fn verify_receipt_v0_pinned(receipt_json: &str, pins_json: &str) -> String {
     emit(&verify_receipt_v0_pinned_impl(receipt_json, pins_json))
+}
+
+fn verify_hash_stamp_v1_pinned_impl(stamp_json: &str, pinned_pubkey_hex: &str) -> Value {
+    match verify_hash_stamp_v1_core(stamp_json, pinned_pubkey_hex) {
+        Ok(summary) => {
+            let mut rows = vec![
+                ("claims", Value::String(summary.claims)),
+                ("hand_timeline_head", Value::String(summary.hand_timeline_head)),
+                (
+                    "hand_timeline_sha256",
+                    Value::String(summary.hand_timeline_sha256),
+                ),
+                ("issued_wall_ms", Value::Int(summary.issued_wall_ms)),
+                ("key_id", Value::String(summary.key_id)),
+                ("ledger_seq", Value::Int(summary.ledger_seq)),
+                ("ok", Value::Bool(true)),
+                ("public_key", Value::String(summary.public_key)),
+                ("schema", Value::String(summary.schema)),
+                ("scope", Value::String(String::from("hash-stamp-only"))),
+                ("service", Value::String(summary.service)),
+                ("stamp_id", Value::String(summary.stamp_id)),
+                ("stamp_jcs_sha256", Value::String(summary.stamp_jcs_sha256)),
+                ("trust", Value::String(String::from("caller-pinned"))),
+                ("verdict", Value::String(String::from("PASS"))),
+            ];
+            if let Some(frame_head) = summary.frame_chain_head {
+                rows.push(("frame_chain_head", Value::String(frame_head)));
+            }
+            if let Some(receipt_sha) = summary.receipt_sha256 {
+                rows.push(("receipt_sha256", Value::String(receipt_sha)));
+            }
+            if let Some(chunks) = summary.chunks {
+                rows.push(("chunks", Value::Int(chunks)));
+            }
+            obj(rows)
+        }
+        Err(err) => error_value(err.code()),
+    }
+}
+
+/// Verify a `qortime.aux.hash_stamp.v1` auxiliary timestamp against a caller-pinned pubkey.
+#[wasm_bindgen]
+pub fn verify_hash_stamp_v1_pinned(stamp_json: &str, pinned_pubkey_hex: &str) -> String {
+    emit(&verify_hash_stamp_v1_pinned_impl(
+        stamp_json,
+        pinned_pubkey_hex,
+    ))
+}
+
+fn verify_bundle_v1_pinned_impl(bundle_json: &str, manifest_json: &str) -> Value {
+    match verify_bundle_v1_core(bundle_json, manifest_json) {
+        Ok(summary) => {
+            let mut rows = vec![
+                ("bundle_jcs_sha256", Value::String(summary.bundle_jcs_sha256)),
+                ("kind", Value::String(summary.kind)),
+                (
+                    "manifest_jcs_sha256",
+                    Value::String(summary.manifest_jcs_sha256),
+                ),
+                ("manifest_label", Value::String(summary.manifest_label)),
+                ("ok", Value::Bool(true)),
+                ("schema", Value::String(summary.schema)),
+                ("scope", Value::String(summary.scope)),
+                ("trust", Value::String(String::from("caller-pinned"))),
+                ("verdict", Value::String(summary.verdict)),
+            ];
+            if let Some(bundle_id) = summary.bundle_id {
+                rows.push(("bundle_id", Value::String(bundle_id)));
+            }
+            if let Some(created_ms) = summary.created_ms {
+                rows.push(("created_ms", Value::Int(created_ms)));
+            }
+            if let Some(match_id) = summary.match_id {
+                rows.push(("match_id", Value::String(match_id)));
+            }
+            if let Some(receipt_sha) = summary.receipt_jcs_sha256 {
+                rows.push(("receipt_jcs_sha256", Value::String(receipt_sha)));
+            }
+            if let Some(signers) = summary.verified_signers {
+                rows.push((
+                    "verified_signers",
+                    Value::Array(signers.into_iter().map(Value::String).collect()),
+                ));
+            }
+            if let Some(sidecar_sha) = summary.sidecar_jcs_sha256 {
+                rows.push(("sidecar_jcs_sha256", Value::String(sidecar_sha)));
+            }
+            if let Some(sidecar_verdict) = summary.sidecar_verdict {
+                rows.push(("sidecar_verdict", Value::String(sidecar_verdict)));
+            }
+            if let Some(entries) = summary.entries {
+                rows.push((
+                    "entries",
+                    Value::Int(i64::try_from(entries).unwrap_or(i64::MAX)),
+                ));
+            }
+            if let Some(log_head) = summary.log_head_sha256 {
+                rows.push(("log_head_sha256", Value::String(log_head)));
+            }
+            if let Some(commit_sha) = summary.commit_sha {
+                rows.push(("commit_sha", Value::String(commit_sha)));
+            }
+            if let Some(stamp_id) = summary.stamp_id {
+                rows.push(("stamp_id", Value::String(stamp_id)));
+            }
+            if let Some(stamp_sha) = summary.stamp_jcs_sha256 {
+                rows.push(("stamp_jcs_sha256", Value::String(stamp_sha)));
+            }
+            obj(rows)
+        }
+        Err(err) => error_value(err.code()),
+    }
+}
+
+/// Verify a coupled `qor.bundle.v1` proof bundle against a `qorhub.keys.v1` manifest.
+#[wasm_bindgen]
+pub fn verify_bundle_v1_pinned(bundle_json: &str, manifest_json: &str) -> String {
+    emit(&verify_bundle_v1_pinned_impl(bundle_json, manifest_json))
 }

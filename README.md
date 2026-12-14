@@ -53,6 +53,15 @@ Attach caller-pinned `qorhub.log.v0.6` work logs or Track B `qortrio.sidecar.v1`
 - [docs/pilot/stage02/QUICKSTART.md](docs/pilot/stage02/QUICKSTART.md): 3-minute setup guide for external repositories.
 - [docs/pilot/stage02/LEAGUE-QUICKSTART.md](docs/pilot/stage02/LEAGUE-QUICKSTART.md): 3-minute Track B setup guide for non-gambling, non-wager competitive leagues.
 
+### Coupled Proof Bundles (`qor.bundle.v1`) & Key Manifests
+
+Package multi-layer match artifacts (`qor-receipt/v0`, optional `qortrio.sidecar.v1`, optional `qortime.aux.hash_stamp.v1`) or agent logs (`qorhub.log.v0.6`, optional `commit_sha`, optional `hash_stamp`) with explicit cross-layer SHA-256 coupling under caller-pinned `qorhub.keys.v1` manifests:
+
+- [docs/specs/QOR-BUNDLE-V1.md](docs/specs/QOR-BUNDLE-V1.md): wire specification for `qorhub.keys.v1`, `qortime.aux.hash_stamp.v1`, and `qor.bundle.v1`, including secret-field bans (`PRIVATE_KEY_FORBIDDEN`), digest coupling rules, and honest verdict composition.
+- [scripts/qorhub_bundle.py](scripts/qorhub_bundle.py): stdlib-only offline CLI (`manifest` and `pack`) with preflight coupling checks, `O_CREAT | O_EXCL` lockfiles, and atomic LF writes.
+- [actions/qorhub-verify/README.md](actions/qorhub-verify/README.md): portable offline GitHub Action and local CLI (`scripts/qorhub_check.sh`) with `--mode bundle` support.
+- [Try the verifier](https://conwan30.github.io/qorhub/check/) (or local [web/check/index.html](web/check/index.html)): zero-upload browser verifier; coupled bundle checks report caller-pinned cryptographic/coupling results (`ABSTAIN_UNCERTAIN` and `PARTIAL` stay distinct from `PASS`), do not grant operational `ACCEPT` or replace full log-rollback checks, and do not identify who operated a controller or machine.
+
 ## From records to results
 
 ![MCP and A2A transcripts become logs. The Rust core supplies strict canonical JSON and Ed25519 checks to bindings with distinct scopes.](docs/assets/qorhub-architecture.svg)

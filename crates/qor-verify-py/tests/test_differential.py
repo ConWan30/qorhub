@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import atexit
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
@@ -414,6 +415,164 @@ class DifferentialTests(unittest.TestCase):
                 rs.verify_receipt_v0_pinned(receipt_str, json.dumps({"referee": bad_hex})),
                 '{"code":"PINNED_PUBKEY_INVALID","ok":false}',
             )
+
+    @staticmethod
+    def _frame_domain(label: bytes, data: bytes) -> bytes:
+        return len(label).to_bytes(8, "big") + label + len(data).to_bytes(8, "big") + data
+
+    @classmethod
+    def _signed_hash_stamp_v1(cls, seed: int, receipt_sha: str | None) -> tuple[str, str]:
+        sk, kid_full = cls._keypair(seed)
+        pub_hex = kid_full.removeprefix("ed25519:")
+        key_id = sha256_hex(bytes.fromhex(pub_hex))[:16]
+        digests: dict[str, object] = {
+            "chunks": 5,
+            "hand_timeline_head": "11" * 32,
+            "hand_timeline_sha256": "22" * 32,
+        }
+        if receipt_sha is not None:
+            digests["receipt_sha256"] = receipt_sha
+        unsigned = {
+            "alg": "Ed25519",
+            "claims": (
+                "Auxiliary hash-only timestamp: records when this QorTime service observed these "
+                "SHA-256 digests. Not a referee match ruling, no \x67old, and does not establish "
+                "capture validity or who held the controller."
+            ),
+            "client_nonce": "44" * 32,
+            "digests": digests,
+            "issued_wall_ms": 1796980000000,
+            "key_id": key_id,
+            "ledger_seq": 9,
+            "prev_ledger_sha256": "00" * 32,
+            "schema": "qortime.aux.hash_stamp.v1",
+            "service": "qortime-aux-hash-stamp",
+        }
+        u_bytes = jcs_bytes(unsigned)
+        stamp_id = hashlib.sha256(cls._frame_domain(b"QORTIME-AUX-STAMP-ID-v1", u_bytes)).hexdigest()
+        sig_hex = sk.sign(cls._frame_domain(b"QORTIME-AUX-HASH-STAMP-v1", u_bytes)).hex()
+        stamp = {
+            "public_key": pub_hex,
+            "schema": "qortime.aux.hash_stamp.v1",
+            "sig": sig_hex,
+            "stamp_id": stamp_id,
+            "unsigned_payload": unsigned,
+        }
+        return jcs_bytes(stamp).decode("utf-8"), pub_hex
+
+    def test_verify_hash_stamp_and_bundle_v1_pinned_parity(self) -> None:
+        receipt_str, home_pub, ref_pub = self._signed_receipt_v0(1, 2)
+        receipt_sha = sha256_hex(receipt_str.encode("utf-8"))
+        stamp_str, stamp_pub = self._signed_hash_stamp_v1(14, receipt_sha)
+
+        raw_st = rs.verify_hash_stamp_v1_pinned(stamp_str, stamp_pub)
+        parsed_st = json.loads(raw_st)
+        self.assertEqual(raw_st, jcs_bytes(parsed_st).decode("utf-8"))
+        self.assertTrue(parsed_st["ok"])
+        self.assertEqual(parsed_st["verdict"], "PASS")
+        self.assertEqual(parsed_st["scope"], "hash-stamp-only")
+        self.assertEqual(parsed_st["trust"], "caller-pinned")
+        self.assertEqual(parsed_st["receipt_sha256"], receipt_sha)
+
+        # Tampered stamp payload -> STAMP_ID_MISMATCH
+        self.assertEqual(
+            rs.verify_hash_stamp_v1_pinned(stamp_str.replace('"ledger_seq":9', '"ledger_seq":10', 1), stamp_pub),
+            '{"code":"STAMP_ID_MISMATCH","ok":false}',
+        )
+
+        # Match bundle (receipt + stamp)
+        manifest = jcs_bytes(
+            {
+                "label": "py-bundle",
+                "players": [{"handle": "home", "pubkey": home_pub}],
+                "referee": ref_pub,
+                "roles": [],
+                "schema": "qorhub.keys.v1",
+                "sidecar_pubkey": None,
+                "stamp_pubkey": stamp_pub,
+            }
+        ).decode("utf-8")
+        bundle = jcs_bytes(
+            {
+                "hash_stamp": json.loads(stamp_str),
+                "kind": "match",
+                "receipt": json.loads(receipt_str),
+                "schema": "qor.bundle.v1",
+            }
+        ).decode("utf-8")
+        raw_b = rs.verify_bundle_v1_pinned(bundle, manifest)
+        parsed_b = json.loads(raw_b)
+        self.assertEqual(raw_b, jcs_bytes(parsed_b).decode("utf-8"))
+        self.assertTrue(parsed_b["ok"])
+        self.assertEqual(parsed_b["verdict"], "PASS")
+        self.assertEqual(parsed_b["scope"], "bundle-match-receipt-and-stamp-only")
+        self.assertEqual(parsed_b["trust"], "caller-pinned")
+        self.assertEqual(parsed_b["receipt_jcs_sha256"], receipt_sha)
+
+        # Secret key forbidden in manifest, receipt.signals, and lowercase PEM -> PRIVATE_KEY_FORBIDDEN
+        bad_manifest = manifest.replace('"label":"py-bundle"', '"label":"py-bundle","seed":"00"', 1)
+        self.assertEqual(
+            rs.verify_bundle_v1_pinned(bundle, bad_manifest),
+            '{"code":"PRIVATE_KEY_FORBIDDEN","ok":false}',
+        )
+        lower_pem_manifest = manifest.replace('"label":"py-bundle"', '"label":"-----begin private key-----"', 1)
+        self.assertEqual(
+            rs.verify_bundle_v1_pinned(bundle, lower_pem_manifest),
+            '{"code":"PRIVATE_KEY_FORBIDDEN","ok":false}',
+        )
+        sig_secret_bundle = bundle.replace('"signals":{}', '"signals":{"seed":"00"}', 1)
+        self.assertEqual(
+            rs.verify_bundle_v1_pinned(sig_secret_bundle, manifest),
+            '{"code":"PRIVATE_KEY_FORBIDDEN","ok":false}',
+        )
+
+        # Stamp digest mismatch -> STAMP_DIGEST_MISMATCH
+        wrong_stamp_str, _ = self._signed_hash_stamp_v1(14, "ff" * 32)
+        bad_bundle = jcs_bytes(
+            {
+                "hash_stamp": json.loads(wrong_stamp_str),
+                "kind": "match",
+                "receipt": json.loads(receipt_str),
+                "schema": "qor.bundle.v1",
+            }
+        ).decode("utf-8")
+        self.assertEqual(
+            rs.verify_bundle_v1_pinned(bad_bundle, manifest),
+            '{"code":"STAMP_DIGEST_MISMATCH","ok":false}',
+        )
+
+        # Agent log bundle with commit_sha + stamp
+        run_sk, run_kid = self._keypair(15)
+        c1 = "aa" * 20
+        e0 = self._signed_entry(0, "0" * 64, run_sk, run_kid, "trust_root", {"commit": c1})
+        h0 = sha256_hex(jcs_bytes(e0))
+        log_stamp_str, log_stamp_pub = self._signed_hash_stamp_v1(16, h0)
+        log_manifest = jcs_bytes(
+            {
+                "label": "py-log-bundle",
+                "roles": [{"key_id": run_kid, "role": "RUNNER"}],
+                "schema": "qorhub.keys.v1",
+                "stamp_pubkey": log_stamp_pub,
+            }
+        ).decode("utf-8")
+        log_bundle = jcs_bytes(
+            {
+                "commit_sha": c1,
+                "hash_stamp": json.loads(log_stamp_str),
+                "kind": "agent_log",
+                "log_entries": [e0],
+                "schema": "qor.bundle.v1",
+            }
+        ).decode("utf-8")
+        log_out = json.loads(rs.verify_bundle_v1_pinned(log_bundle, log_manifest))
+        self.assertTrue(log_out["ok"])
+        self.assertEqual(log_out["scope"], "bundle-agent-log-and-stamp")
+        self.assertEqual(log_out["log_head_sha256"], h0)
+
+        self.assertEqual(
+            rs.verify_bundle_v1_pinned(log_bundle.replace(c1, "bb" * 20, 1), log_manifest),
+            '{"code":"COMMIT_SHA_MISMATCH","ok":false}',
+        )
 
 
 if __name__ == "__main__":

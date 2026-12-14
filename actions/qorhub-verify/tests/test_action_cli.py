@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey 
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat  # noqa: E402
 from qorhub_contract import jcs_bytes, sha256_hex  # noqa: E402
 CLI_SCRIPT = REPO_ROOT / "scripts" / "qorhub_check.sh"
+BUNDLE_SCRIPT = REPO_ROOT / "scripts" / "qorhub_bundle.py"
 ACTION_DIR = REPO_ROOT / "actions" / "qorhub-verify"
 SAMPLES = REPO_ROOT / "web" / "check" / "samples" / "stage01"
 
@@ -687,6 +688,555 @@ class TestQorHubActionAndCli(unittest.TestCase):
             self.assertNotIn("- **Result:** `FAIL CLOSED`", summary)
             self.assertIn("m1' - **Result:** 'FAIL CLOSED' 'injected", summary)
             assert_no_banned_wording(self, summary, "receipt injected match_id summary")
+
+    @staticmethod
+    def _build_signed_sidecar(
+        seed: int,
+        parent_sha: str,
+        hud_status: str = "PASS",
+    ) -> tuple[str, str]:
+        sk = Ed25519PrivateKey.from_private_bytes(bytes([seed]) * 32)
+        pub_hex = sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        hud_entry: dict[str, object] = {
+            "confidence_bps": 9000 if hud_status == "PASS" else 2000,
+            "offset_us": 0,
+            "sample_count": 10 if hud_status == "PASS" else 2,
+            "status": hud_status,
+        }
+        if hud_status != "PASS":
+            hud_entry["reason"] = "hud check"
+        ch = {"confidence_bps": 9000, "offset_us": 0, "sample_count": 10, "status": "PASS"}
+        unsigned = {
+            "clock_sync": {"drift_ppm": 0, "hid_transport": "usb_0x01", "warmup_frames_dropped": 12},
+            "correlations": {
+                "haptics_rumble": dict(ch),
+                "hdmi_audio_onset": dict(ch),
+                "hid_inputs": dict(ch),
+                "hud_events": hud_entry,
+                "imu_volatile": dict(ch),
+                "optical_flow": dict(ch),
+            },
+            "imu_privacy": {"ring_buffer_ms": 1000, "zeroized": True},
+            "key_id": f"ed25519:{pub_hex}",
+            "parent_receipt_jcs_sha256": parent_sha,
+            "schema": "qortrio.sidecar.v1",
+        }
+        sig_hex = sk.sign(b"qortrio.sidecar.v1\n" + jcs_bytes(unsigned)).hex()
+        signed = dict(unsigned, sig=sig_hex)
+        return jcs_bytes(signed).decode("utf-8"), pub_hex
+
+    @staticmethod
+    def _build_signed_hash_stamp(seed: int, receipt_sha: str) -> tuple[str, str]:
+        sk = Ed25519PrivateKey.from_private_bytes(bytes([seed]) * 32)
+        pub_hex = sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        key_id = sha256_hex(bytes.fromhex(pub_hex))[:16]
+        claims = (
+            "Auxiliary hash-only timestamp: records when this QorTime service observed these "
+            "SHA-256 digests. Not a referee match ruling, no \x67old, and does not establish "
+            "capture validity or who held the controller."
+        )
+        unsigned = {
+            "alg": "Ed25519",
+            "claims": claims,
+            "client_nonce": "44" * 32,
+            "digests": {
+                "chunks": 12,
+                "hand_timeline_head": "11" * 32,
+                "hand_timeline_sha256": "22" * 32,
+                "receipt_sha256": receipt_sha,
+            },
+            "issued_wall_ms": 1796980000000,
+            "key_id": key_id,
+            "ledger_seq": 7,
+            "prev_ledger_sha256": "00" * 32,
+            "schema": "qortime.aux.hash_stamp.v1",
+            "service": "qortime-aux-hash-stamp",
+        }
+        u_bytes = jcs_bytes(unsigned)
+
+        def frame(label: bytes, data: bytes) -> bytes:
+            return len(label).to_bytes(8, "big") + label + len(data).to_bytes(8, "big") + data
+
+        stamp_id = sha256_hex(frame(b"QORTIME-AUX-STAMP-ID-v1", u_bytes))
+        sig_hex = sk.sign(frame(b"QORTIME-AUX-HASH-STAMP-v1", u_bytes)).hex()
+        signed = {
+            "public_key": pub_hex,
+            "schema": "qortime.aux.hash_stamp.v1",
+            "sig": sig_hex,
+            "stamp_id": stamp_id,
+            "unsigned_payload": unsigned,
+        }
+        return jcs_bytes(signed).decode("utf-8"), pub_hex
+
+    @staticmethod
+    def _build_signed_log_jsonl(seed: int, commit_sha: str) -> tuple[str, str, str]:
+        sk = Ed25519PrivateKey.from_private_bytes(bytes([seed]) * 32)
+        pub_hex = sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        kid = f"ed25519:{pub_hex}"
+
+        def sign_entry(seq: int, prev: str, entry_type: str, body: dict[str, object]) -> tuple[str, str]:
+            unsigned = {
+                "body": body,
+                "entry_type": entry_type,
+                "key_id": kid,
+                "prev_hash": prev,
+                "role": "RUNNER",
+                "schema_version": "qorhub.log.v0.6",
+                "seq": seq,
+            }
+            sig_hex = sk.sign(b"qorhub.log.v0.6\x00" + jcs_bytes(unsigned)).hex()
+            signed = dict(unsigned, sig=sig_hex)
+            raw = jcs_bytes(signed).decode("utf-8")
+            return raw, sha256_hex(raw.encode("utf-8"))
+
+        e0, h0 = sign_entry(0, "0" * 64, "trust_root", {"roles": [{"key_id": kid, "role": "RUNNER"}]})
+        e1, h1 = sign_entry(1, h0, "hop", {"commit": commit_sha})
+        return f"{e0}\n{e1}\n", pub_hex, h1
+
+    @staticmethod
+    def _run_bundler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(BUNDLE_SCRIPT), *args],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+
+    def test_bundle_mode_e2e_match_and_agent_log_roundtrips(self) -> None:
+        receipt_str, home_pub, ref_pub, receipt_sha = self._build_signed_receipt(1, 2, "m1")
+        sidecar_abstain, sc_pub = self._build_signed_sidecar(3, receipt_sha, "ABSTAIN_UNCERTAIN")
+        sidecar_pass, _ = self._build_signed_sidecar(3, receipt_sha, "PASS")
+        sidecar_fail, _ = self._build_signed_sidecar(3, receipt_sha, "FAIL")
+        stamp_match, st_pub = self._build_signed_hash_stamp(4, receipt_sha)
+        commit_40 = "ab" * 20
+        log_jsonl, runner_pub, log_head = self._build_signed_log_jsonl(5, commit_40)
+        stamp_log, log_st_pub = self._build_signed_hash_stamp(6, log_head)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            rec_path = t / "receipt.json"
+            rec_path.write_text(receipt_str, encoding="utf-8")
+            sc_ab_path = t / "sidecar-abstain.json"
+            sc_ab_path.write_text(sidecar_abstain, encoding="utf-8")
+            sc_pass_path = t / "sidecar-pass.json"
+            sc_pass_path.write_text(sidecar_pass, encoding="utf-8")
+            sc_fail_path = t / "sidecar-fail.json"
+            sc_fail_path.write_text(sidecar_fail, encoding="utf-8")
+            st_match_path = t / "stamp-match.json"
+            st_match_path.write_text(stamp_match, encoding="utf-8")
+            manifest_match = t / "manifest-match.json"
+            bundle_ab = t / "bundle-match-abstain.json"
+            bundle_pass = t / "bundle-match-pass.json"
+            bundle_fail = t / "bundle-match-fail.json"
+
+            # 1. Generate manifest + pack 3-layer match bundle (ABSTAIN_UNCERTAIN)
+            mk = self._run_bundler(
+                [
+                    "manifest",
+                    "--label",
+                    "e2e-match",
+                    "--referee",
+                    ref_pub,
+                    "--player",
+                    f"home={home_pub}",
+                    "--sidecar-pubkey",
+                    sc_pub,
+                    "--stamp-pubkey",
+                    st_pub,
+                    "--out",
+                    str(manifest_match),
+                ]
+            )
+            self.assertEqual(mk.returncode, 0, mk.stdout + mk.stderr)
+            manifest_sha = json.loads(mk.stdout)["manifest_jcs_sha256"]
+
+            pk_ab = self._run_bundler(
+                [
+                    "pack",
+                    "--kind",
+                    "match",
+                    "--receipt",
+                    str(rec_path),
+                    "--sidecar",
+                    str(sc_ab_path),
+                    "--hash-stamp",
+                    str(st_match_path),
+                    "--bundle-id",
+                    "b-abstain",
+                    "--out",
+                    str(bundle_ab),
+                ]
+            )
+            self.assertEqual(pk_ab.returncode, 0, pk_ab.stdout + pk_ab.stderr)
+
+            # Verify file --manifest -> rc=0, ABSTAIN_UNCERTAIN (never upgraded to PASS)
+            p_ab, s_ab, o_ab = self._run_cli(
+                [
+                    "--mode",
+                    "bundle",
+                    "--artifact",
+                    str(bundle_ab),
+                    "--manifest",
+                    str(manifest_match),
+                    "--json",
+                ]
+            )
+            self.assertEqual(p_ab.returncode, 0, p_ab.stderr + p_ab.stdout)
+            d_ab = json.loads(p_ab.stdout)
+            self.assertTrue(d_ab["ok"])
+            self.assertEqual(d_ab["result"], "ABSTAIN_UNCERTAIN")
+            self.assertEqual(d_ab["verdict"], "ABSTAIN_UNCERTAIN")
+            self.assertEqual(d_ab["bundle_kind"], "match")
+            self.assertEqual(d_ab["bundle_scope"], "bundle-match-coupled-full")
+            self.assertEqual(d_ab["manifest_jcs_sha256"], manifest_sha)
+            self.assertEqual(d_ab["key_fingerprint_sha256"], manifest_sha)
+            self.assertEqual(d_ab["receipt_jcs_sha256"], receipt_sha)
+            self.assertEqual(o_ab["result"], "ABSTAIN_UNCERTAIN")
+            self.assertEqual(o_ab["verdict"], "ABSTAIN_UNCERTAIN")
+            self.assertEqual(o_ab["key_fingerprint_sha256"], manifest_sha)
+            self.assertIn("`ABSTAIN_UNCERTAIN`", s_ab)
+            self.assertIn("NOT", s_ab)
+            self.assertIn("Explicit scope boundary", s_ab)
+            assert_no_banned_wording(self, s_ab, "bundle abstain summary")
+
+            # Verify inline --manifest + QORHUB_MANIFEST env var
+            manifest_text = manifest_match.read_text(encoding="utf-8").strip()
+            p_inline, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bundle_ab), "--manifest", manifest_text, "--json"]
+            )
+            self.assertEqual(p_inline.returncode, 0, p_inline.stderr + p_inline.stdout)
+            self.assertEqual(json.loads(p_inline.stdout)["verdict"], "ABSTAIN_UNCERTAIN")
+
+            p_env, _, o_env = self._run_cli(
+                [],
+                extra_env={
+                    "QORHUB_MODE": "bundle",
+                    "QORHUB_ARTIFACT_PATH": str(bundle_ab),
+                    "QORHUB_MANIFEST": str(manifest_match),
+                    "QORHUB_PINNED_PUBKEY_HEX": "",
+                    "QORHUB_PINS": "",
+                },
+            )
+            self.assertEqual(p_env.returncode, 0, p_env.stderr + p_env.stdout)
+            self.assertEqual(o_env["verdict"], "ABSTAIN_UNCERTAIN")
+
+            # 2. Match PASS bundle
+            pk_pass = self._run_bundler(
+                [
+                    "pack",
+                    "--kind",
+                    "match",
+                    "--receipt",
+                    str(rec_path),
+                    "--sidecar",
+                    str(sc_pass_path),
+                    "--hash-stamp",
+                    str(st_match_path),
+                    "--out",
+                    str(bundle_pass),
+                ]
+            )
+            self.assertEqual(pk_pass.returncode, 0, pk_pass.stdout + pk_pass.stderr)
+            p_pass, s_pass, o_pass = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bundle_pass), "--manifest", str(manifest_match), "--json"]
+            )
+            self.assertEqual(p_pass.returncode, 0, p_pass.stderr + p_pass.stdout)
+            self.assertEqual(json.loads(p_pass.stdout)["verdict"], "PASS")
+            self.assertEqual(o_pass["result"], "PASS")
+            assert_no_banned_wording(self, s_pass, "bundle pass summary")
+
+            # 3. Match FAIL sidecar bundle -> exit 1 (SIDECAR_CORRELATION_FAIL)
+            pk_fail = self._run_bundler(
+                [
+                    "pack",
+                    "--kind",
+                    "match",
+                    "--receipt",
+                    str(rec_path),
+                    "--sidecar",
+                    str(sc_fail_path),
+                    "--out",
+                    str(bundle_fail),
+                ]
+            )
+            self.assertEqual(pk_fail.returncode, 0, pk_fail.stdout + pk_fail.stderr)
+            p_fail, _, o_fail = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bundle_fail), "--manifest", str(manifest_match), "--json"]
+            )
+            self.assertEqual(p_fail.returncode, 1)
+            d_fail = json.loads(p_fail.stdout)
+            self.assertFalse(d_fail["ok"])
+            self.assertEqual(d_fail["result"], "FAIL CLOSED")
+            self.assertEqual(d_fail["error_code"], "SIDECAR_CORRELATION_FAIL")
+            self.assertEqual(o_fail["verdict"], "FAIL")
+
+            # 4. Agent log bundle with commit_sha + hash_stamp
+            log_path = t / "agent.jsonl"
+            log_path.write_text(log_jsonl, encoding="utf-8")
+            st_log_path = t / "stamp-log.json"
+            st_log_path.write_text(stamp_log, encoding="utf-8")
+            manifest_log = t / "manifest-log.json"
+            bundle_log = t / "bundle-log.json"
+
+            mk_log = self._run_bundler(
+                [
+                    "manifest",
+                    "--label",
+                    "e2e-log",
+                    "--role",
+                    f"RUNNER=ed25519:{runner_pub}",
+                    "--stamp-pubkey",
+                    log_st_pub,
+                    "--out",
+                    str(manifest_log),
+                ]
+            )
+            self.assertEqual(mk_log.returncode, 0, mk_log.stdout + mk_log.stderr)
+            pk_log = self._run_bundler(
+                [
+                    "pack",
+                    "--kind",
+                    "agent_log",
+                    "--log",
+                    str(log_path),
+                    "--commit-sha",
+                    commit_40,
+                    "--hash-stamp",
+                    str(st_log_path),
+                    "--out",
+                    str(bundle_log),
+                ]
+            )
+            self.assertEqual(pk_log.returncode, 0, pk_log.stdout + pk_log.stderr)
+            p_log, s_log, o_log = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bundle_log), "--manifest", str(manifest_log), "--json"]
+            )
+            self.assertEqual(p_log.returncode, 0, p_log.stderr + p_log.stdout)
+            d_log = json.loads(p_log.stdout)
+            self.assertEqual(d_log["verdict"], "PASS")
+            self.assertEqual(d_log["bundle_kind"], "agent_log")
+            self.assertEqual(d_log["bundle_scope"], "bundle-agent-log-and-stamp")
+            self.assertEqual(d_log["entries"], 2)
+            self.assertEqual(d_log["commit_sha"], commit_40)
+            self.assertEqual(d_log["log_head_sha256"], log_head)
+            self.assertEqual(o_log["result"], "PASS")
+            assert_no_banned_wording(self, s_log, "bundle agent_log summary")
+
+    def test_bundle_mode_fail_closed_cases_and_summary_sanitization(self) -> None:
+        receipt_str, home_pub, ref_pub, receipt_sha = self._build_signed_receipt(1, 2, "m1")
+        sidecar_ok, sc_pub = self._build_signed_sidecar(3, receipt_sha, "PASS")
+        stamp_ok, st_pub = self._build_signed_hash_stamp(4, receipt_sha)
+        commit_40 = "ab" * 20
+        log_jsonl, runner_pub, log_head = self._build_signed_log_jsonl(5, commit_40)
+        stamp_log, log_st_pub = self._build_signed_hash_stamp(6, log_head)
+
+        manifest_obj = {
+            "label": "neg-test",
+            "players": [{"handle": "home", "pubkey": home_pub}],
+            "referee": ref_pub,
+            "roles": [{"key_id": f"ed25519:{runner_pub}", "role": "RUNNER"}],
+            "schema": "qorhub.keys.v1",
+            "sidecar_pubkey": sc_pub,
+            "stamp_pubkey": st_pub,
+        }
+        bundle_match_obj = {
+            "hash_stamp": json.loads(stamp_ok),
+            "kind": "match",
+            "receipt": json.loads(receipt_str),
+            "schema": "qor.bundle.v1",
+            "sidecar": json.loads(sidecar_ok),
+        }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            manifest_path = t / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest_obj), encoding="utf-8")
+            bundle_path = t / "bundle.json"
+            bundle_path.write_text(json.dumps(bundle_match_obj), encoding="utf-8")
+
+            # 1. Missing --manifest -> NO_TRUST_ROOT
+            p_nom, _, o_nom = self._run_cli(["--mode", "bundle", "--artifact", str(bundle_path), "--json"])
+            self.assertEqual(p_nom.returncode, 1)
+            self.assertEqual(json.loads(p_nom.stdout)["error_code"], "NO_TRUST_ROOT")
+            self.assertEqual(o_nom["error_code"], "NO_TRUST_ROOT")
+
+            # 2. Conflicting --pins / --pubkey -> SCHEMA_ERROR
+            for conflict in (["--pins", "{}"], ["--pubkey", ref_pub]):
+                p_conf, _, _ = self._run_cli(
+                    ["--mode", "bundle", "--artifact", str(bundle_path), "--manifest", str(manifest_path), *conflict, "--json"]
+                )
+                self.assertEqual(p_conf.returncode, 1)
+                self.assertEqual(json.loads(p_conf.stdout)["error_code"], "SCHEMA_ERROR")
+
+            # 3. Symlink and broken-symlink manifest / pins -> MANIFEST_NOT_FILE / PINS_NOT_FILE
+            if hasattr(os, "symlink"):
+                sym_manifest = t / "sym-manifest.json"
+                os.symlink(manifest_path, sym_manifest)
+                p_sym, _, _ = self._run_cli(
+                    ["--mode", "bundle", "--artifact", str(bundle_path), "--manifest", str(sym_manifest), "--json"]
+                )
+                self.assertEqual(p_sym.returncode, 1)
+                self.assertEqual(json.loads(p_sym.stdout)["error_code"], "MANIFEST_NOT_FILE")
+
+                broken_manifest = t / "broken-manifest.json"
+                os.symlink(t / "does-not-exist.json", broken_manifest)
+                p_brk_m, _, _ = self._run_cli(
+                    ["--mode", "bundle", "--artifact", str(bundle_path), "--manifest", str(broken_manifest), "--json"]
+                )
+                self.assertEqual(p_brk_m.returncode, 1)
+                self.assertEqual(json.loads(p_brk_m.stdout)["error_code"], "MANIFEST_NOT_FILE")
+
+                rec_path = t / "rec-for-symlink.json"
+                rec_path.write_text(receipt_str, encoding="utf-8")
+                broken_pins = t / "broken-pins.json"
+                os.symlink(t / "missing-pins.json", broken_pins)
+                p_brk_p, _, _ = self._run_cli(
+                    ["--mode", "receipt", "--artifact", str(rec_path), "--pins", str(broken_pins), "--json"]
+                )
+                self.assertEqual(p_brk_p.returncode, 1)
+                self.assertEqual(json.loads(p_brk_p.stdout)["error_code"], "PINS_NOT_FILE")
+
+            # 3b. Mismatched bundle kind vs scope prefix -> RESULT_SHAPE_INVALID (via isValidBundleResultShape)
+            verify_url = (ACTION_DIR / "verify.mjs").as_uri()
+            node_check = subprocess.run(
+                [
+                    "node",
+                    "--input-type=module",
+                    "-e",
+                    (
+                        f"import {{ isValidBundleResultShape }} from {json.dumps(verify_url)};"
+                        "const h = 'a'.repeat(64);"
+                        "const matchOk = { ok: true, schema: 'qor.bundle.v1', kind: 'match', verdict: 'PASS', "
+                        "scope: 'bundle-match-coupled-full', trust: 'caller-pinned', bundle_jcs_sha256: h, "
+                        "manifest_jcs_sha256: h, manifest_label: 'x', match_id: 'm1', receipt_jcs_sha256: h, "
+                        "verified_signers: ['home', 'referee'] };"
+                        "const badMatchScope = { ...matchOk, scope: 'bundle-agent-log-chain-only' };"
+                        "const badLogScope = { ok: true, schema: 'qor.bundle.v1', kind: 'agent_log', verdict: 'PASS', "
+                        "scope: 'bundle-match-coupled-full', trust: 'caller-pinned', bundle_jcs_sha256: h, "
+                        "manifest_jcs_sha256: h, manifest_label: 'x', entries: 1, log_head_sha256: h };"
+                        "if (!isValidBundleResultShape(matchOk)) process.exit(2);"
+                        "if (isValidBundleResultShape(badMatchScope)) process.exit(3);"
+                        "if (isValidBundleResultShape(badLogScope)) process.exit(4);"
+                    ),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(node_check.returncode, 0, node_check.stderr + node_check.stdout)
+
+            # 4. PRIVATE_KEY_FORBIDDEN in manifest and in bundle receipt.signals
+            bad_manifest = dict(manifest_obj, seed="00")
+            p_pk1, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bundle_path), "--manifest", json.dumps(bad_manifest), "--json"]
+            )
+            self.assertEqual(p_pk1.returncode, 1)
+            self.assertEqual(json.loads(p_pk1.stdout)["error_code"], "PRIVATE_KEY_FORBIDDEN")
+
+            bad_sig_bundle = json.loads(json.dumps(bundle_match_obj))
+            bad_sig_bundle["receipt"]["signals"] = {"seed": "00"}
+            bad_sig_path = t / "bundle-secret.json"
+            bad_sig_path.write_text(json.dumps(bad_sig_bundle), encoding="utf-8")
+            p_pk2, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bad_sig_path), "--manifest", str(manifest_path), "--json"]
+            )
+            self.assertEqual(p_pk2.returncode, 1)
+            self.assertEqual(json.loads(p_pk2.stdout)["error_code"], "PRIVATE_KEY_FORBIDDEN")
+
+            # 5. STAMP_DIGEST_MISMATCH
+            wrong_stamp, _ = self._build_signed_hash_stamp(4, "ff" * 32)
+            bad_st_bundle = dict(bundle_match_obj, hash_stamp=json.loads(wrong_stamp))
+            bad_st_path = t / "bundle-bad-stamp.json"
+            bad_st_path.write_text(json.dumps(bad_st_bundle), encoding="utf-8")
+            p_st, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bad_st_path), "--manifest", str(manifest_path), "--json"]
+            )
+            self.assertEqual(p_st.returncode, 1)
+            self.assertEqual(json.loads(p_st.stdout)["error_code"], "STAMP_DIGEST_MISMATCH")
+
+            # 6. PARENT_HASH_MISMATCH
+            wrong_sc, _ = self._build_signed_sidecar(3, "ee" * 32, "PASS")
+            bad_sc_bundle = dict(bundle_match_obj, sidecar=json.loads(wrong_sc))
+            bad_sc_path = t / "bundle-bad-sidecar.json"
+            bad_sc_path.write_text(json.dumps(bad_sc_bundle), encoding="utf-8")
+            p_sc, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bad_sc_path), "--manifest", str(manifest_path), "--json"]
+            )
+            self.assertEqual(p_sc.returncode, 1)
+            self.assertEqual(json.loads(p_sc.stdout)["error_code"], "PARENT_HASH_MISMATCH")
+
+            # 7. COMMIT_SHA_MISMATCH on agent_log bundle
+            log_entries = [json.loads(line) for line in log_jsonl.splitlines()]
+            log_manifest = dict(manifest_obj, stamp_pubkey=log_st_pub)
+            bad_commit_bundle = {
+                "commit_sha": "cc" * 20,
+                "hash_stamp": json.loads(stamp_log),
+                "kind": "agent_log",
+                "log_entries": log_entries,
+                "schema": "qor.bundle.v1",
+            }
+            bad_commit_path = t / "bundle-bad-commit.json"
+            bad_commit_path.write_text(json.dumps(bad_commit_bundle), encoding="utf-8")
+            p_cm, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bad_commit_path), "--manifest", json.dumps(log_manifest), "--json"]
+            )
+            self.assertEqual(p_cm.returncode, 1)
+            self.assertEqual(json.loads(p_cm.stdout)["error_code"], "COMMIT_SHA_MISMATCH")
+
+            # 8. Control chars in manifest.label / bundle_id fail closed; backticks & receipt match_id newlines sanitize cleanly
+            bad_lbl_manifest = dict(manifest_obj, label="lbl\nnewline")
+            p_bad_lbl, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bundle_path), "--manifest", json.dumps(bad_lbl_manifest), "--json"]
+            )
+            self.assertEqual(p_bad_lbl.returncode, 1)
+            self.assertEqual(json.loads(p_bad_lbl.stdout)["error_code"], "MANIFEST_SCHEMA_INVALID")
+
+            bad_bid_bundle = dict(bundle_match_obj, bundle_id="bid\nnewline")
+            bad_bid_path = t / "bundle-bad-id.json"
+            bad_bid_path.write_text(json.dumps(bad_bid_bundle), encoding="utf-8")
+            p_bad_bid, _, _ = self._run_cli(
+                ["--mode", "bundle", "--artifact", str(bad_bid_path), "--manifest", str(manifest_path), "--json"]
+            )
+            self.assertEqual(p_bad_bid.returncode, 1)
+            self.assertEqual(json.loads(p_bad_bid.stdout)["error_code"], "BUNDLE_SCHEMA_INVALID")
+
+            inj_match_id = "m1`\n- **Result:** `FAIL CLOSED`\n`z"
+            inj_receipt_str, _, _, inj_receipt_sha = self._build_signed_receipt(1, 2, inj_match_id)
+            inj_sidecar, _ = self._build_signed_sidecar(3, inj_receipt_sha, "PASS")
+            inj_stamp, _ = self._build_signed_hash_stamp(4, inj_receipt_sha)
+            inj_manifest = dict(manifest_obj, label="lbl` - **Result:** `FAIL CLOSED` `x")
+            inj_bundle = {
+                "bundle_id": "bid` - **Result:** `FAIL CLOSED` `y",
+                "hash_stamp": json.loads(inj_stamp),
+                "kind": "match",
+                "receipt": json.loads(inj_receipt_str),
+                "schema": "qor.bundle.v1",
+                "sidecar": json.loads(inj_sidecar),
+            }
+            inj_bundle_path = t / "bundle-inj.json"
+            inj_bundle_path.write_text(json.dumps(inj_bundle), encoding="utf-8")
+            p_inj, s_inj, o_inj = self._run_cli(
+                [
+                    "--mode",
+                    "bundle",
+                    "--artifact",
+                    str(inj_bundle_path),
+                    "--manifest",
+                    json.dumps(inj_manifest),
+                    "--json",
+                ]
+            )
+            self.assertEqual(p_inj.returncode, 0, p_inj.stderr + p_inj.stdout)
+            self.assertEqual(o_inj["result"], "PASS")
+            self.assertIn("- **Result:** `PASS`", s_inj)
+            self.assertNotIn("- **Result:** `FAIL CLOSED`", s_inj)
+            self.assertIn("lbl' - **Result:** 'FAIL CLOSED' 'x", s_inj)
+            self.assertIn("bid' - **Result:** 'FAIL CLOSED' 'y", s_inj)
+            self.assertIn("m1' - **Result:** 'FAIL CLOSED' 'z", s_inj)
+            assert_no_banned_wording(self, s_inj, "bundle injected label summary")
 
 
 if __name__ == "__main__":
