@@ -139,6 +139,8 @@ Phase 1 keeps the `ideas/agent-hub*` directory structure exactly as it was in `q
 
 ### MCP and A2A adapter
 
+[Bring your own agent](docs/BRING-YOUR-OWN-AGENT.md) — turn saved MCP or A2A calls into a signed example log and check it locally.
+
 `ideas/agent-hub-adapter/` converts a recorded MCP `tools/call` transcript or a recorded A2A send, status, and artifact transcript into one signed `qorhub.log.v0.6` log and then runs the checker INTERFACE gate. The adapter verdict is the checker verdict. The new log is staged in a hidden directory beside `--out-log` so the final publish is a same-filesystem rename (no cross-device `EXDEV` failure on another mount such as `/workspace` or `/dev/shm`), and it is published only after `ACCEPT`. Refused, rejected, or crashed runs leave no output log, no staging directory, and no directory the run created. See `ideas/agent-hub-adapter/README.md`.
 
 ## Running the tests

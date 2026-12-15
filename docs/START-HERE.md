@@ -19,6 +19,7 @@ The sample uses an example key. For real records, get the expected key from a so
 
 ## Which tool should I use?
 
+- [Bring your own agent](BRING-YOUR-OWN-AGENT.md) — convert saved MCP or A2A calls into a signed example log.
 - [Browser workbench](https://conwan30.github.io/qorhub/check/#mode-dock-h) — check a file locally without installing anything.
 - Observatory — open **Go deeper** to see which parts of a sample agree.
 - Scope cards — share a short result that states exactly what was checked.
