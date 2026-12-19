@@ -21,6 +21,6 @@ This file is the U9 index for M1 to M16. The v2 integration run no longer uses e
 | M15: runner/tools formerly ignored the hub log | Same test; both consume the single hub log directly. |
 | M16: T2 formerly used e2e glue | Same test; T2 invokes reel's native checker path (`verify_log_with_checker`) and requires a non-zero fail-closed result. |
 
-## Tamper matrix
+## Mutation matrix
 
 `test_full_v2_chain_real_heads_interface_parity_and_tampers` requires seven fail-closed cases: T1 checker, T2 native reel, T3 native UI verifier, T4 harness ledger, T5 `INTERFACE_CONTRACT_STALE_TREE_SHA`, T6 `INTERFACE_HOP_INPUT_HEAD_NOT_ON_SPINE`, and T7 `INTERFACE_VECTORS_DIGEST_MISMATCH`.

@@ -1,7 +1,0 @@
-....usage error: trust-root pin must be 64 lowercase hex characters
-{"checker":{"name":"qorhub-replay","version":"0.1.0"},"error_type":"RuntimeError","exit_code":3,"rule_set_version":"qorhub.rules.v1.2","verdict":"ERROR"}
-..................................
-----------------------------------------------------------------------
-Ran 38 tests in 90.762s
-
-OK

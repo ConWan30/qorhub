@@ -804,7 +804,12 @@ class TestOfflineBrowserParityAndFailClosedUI(unittest.TestCase):
             {"width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": True},
         )
         self.cdp.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
-        time.sleep(0.15)
+        # Chromium delivers media changes asynchronously, sometimes after the next frame.
+        _wait_for_ui_ready(
+            lambda _expr: self.cdp.eval_js('document.body.classList.contains("reduced-motion")'),
+            timeout_s=5.0,
+            poll_s=0.05,
+        )
         mobile_metrics = self.cdp.eval_js(
             """({
               scrollW: document.documentElement.scrollWidth,

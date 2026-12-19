@@ -61,7 +61,11 @@
     VECTORS_DIGEST_MISMATCH: "Vector counts matched but the result digest differs from the pinned digest.",
     LOADER_ABI_MISMATCH: "The Wasm module does not expose the expected qor-verify-wasm exports.",
     WASM_DIGEST_MISMATCH: "The SHA-256 of the loaded Wasm bytes does not equal the digest recorded with them, so the kernel was not started.",
-    WASM_DIGEST_MISSING: "No valid SHA-256 was recorded with the Wasm bytes, so the kernel was not started."
+    WASM_DIGEST_MISSING: "No valid SHA-256 was recorded with the Wasm bytes, so the kernel was not started.",
+    EMPTY_DIFF: "Paste or drop a non-empty unified diff file.",
+    NOT_A_DIFF: "Input does not contain recognizable unified diff headers or hunks.",
+    MALFORMED_HUNK: "Diff hunk header line counts do not match the hunk body lines.",
+    INPUT_TOO_LARGE: "Diff text exceeds the 4 MiB size cap."
   };
 
   function explain(code) {
@@ -97,6 +101,12 @@
   }
 
   function loadVerifier(wasmBytes) {
+    return bindVerifierModule(new WebAssembly.Module(wasmBytes));
+  }
+
+  // Precompiled hosts validate the binary at packaging time. This adapter only
+  // instantiates the trusted module. It neither assigns a digest nor a verdict.
+  function bindVerifierModule(module) {
     var imports = {
       __wbindgen_placeholder__: { __wbindgen_describe: function () {} },
       __wbindgen_externref_xform__: {
@@ -104,7 +114,7 @@
         __wbindgen_externref_table_set_null: function () {}
       }
     };
-    var instance = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes), imports);
+    var instance = new WebAssembly.Instance(module, imports);
     var ex = instance.exports;
     for (var i = 0; i < REQUIRED_EXPORTS.length; i++) {
       if (!(REQUIRED_EXPORTS[i] in ex)) throw new Error("LOADER_ABI_MISMATCH");
@@ -143,7 +153,13 @@
       verifyReceiptV0Pinned: function (receipt, pins) { return call("verify_receipt_v0_pinned", [receipt, pins]); },
       verifyBundleV1Pinned: function (bundle, manifest) { return call("verify_bundle_v1_pinned", [bundle, manifest]); },
       runConformanceVectors: function (doc) { return call("run_conformance_vectors", [doc]); },
-      canonicalizeJcs: function (text) { return call("canonicalize_jcs", [text]); }
+      canonicalizeJcs: function (text) { return call("canonicalize_jcs", [text]); },
+      blastRadiusCounts: function (diffText) {
+        if (!ex.blast_radius_counts) {
+          return JSON.stringify({ ok: false, code: "LOADER_ABI_MISMATCH" });
+        }
+        return call("blast_radius_counts", [diffText]);
+      }
     };
   }
 
@@ -1427,6 +1443,160 @@
     return lines.join("\n");
   }
 
+  var EVIDENCE_CHECK_ORDER = [
+    { id: "log", title: "Log chain check" },
+    { id: "sidecar", title: "Sidecar check" },
+    { id: "receipt", title: "Receipt check" },
+    { id: "bundle", title: "Bundle check" }
+  ];
+
+  function buildEvidenceCard(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    if (typeof input.wasmSha256 !== "string" || !PUBKEY_HEX_RE.test(input.wasmSha256)) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    var checksIn = input.checks && typeof input.checks === "object" && !Array.isArray(input.checks)
+      ? input.checks
+      : {};
+    var rows = [];
+    var evidence = [];
+    var seenEvidence = {};
+    var incomplete = [];
+    var limits = [];
+    var seenLimit = {};
+    var reviewedSha = null;
+    function addEvidence(name, value) {
+      if (typeof value !== "string" || !value || value.indexOf("NONE") === 0) return;
+      var key = name + "|" + value;
+      if (seenEvidence[key]) return;
+      seenEvidence[key] = true;
+      evidence.push({ name: name, value: value });
+    }
+    function addLimit(text) {
+      if (typeof text !== "string" || !text || seenLimit[text]) return;
+      seenLimit[text] = true;
+      limits.push(text);
+    }
+    for (var i = 0; i < EVIDENCE_CHECK_ORDER.length; i++) {
+      var slot = EVIDENCE_CHECK_ORDER[i];
+      var raw = checksIn[slot.id];
+      if (!raw) {
+        rows.push({ id: slot.id, title: slot.title, status: "NOT RUN", label: null, errorCode: null });
+        incomplete.push(slot.title + " (not run)");
+        continue;
+      }
+      var r = normalizeScopeReport(raw);
+      if (r.mode !== slot.id) throw new Error("REPORT_SHAPE_INVALID");
+      rows.push({ id: slot.id, title: slot.title, status: r.statusTag, label: r.verdictLabel, errorCode: r.errorCode });
+      if (r.statusTag !== "PASS") {
+        incomplete.push(slot.title + " (" + r.statusTag + (r.errorCode ? ": " + r.errorCode : "") + ")");
+      }
+      for (var j = 0; j < r.trustedFingerprints.length; j++) {
+        addEvidence("Caller-pinned key SHA-256 (" + r.trustedFingerprints[j].role + ")", r.trustedFingerprints[j].fingerprint);
+      }
+      addEvidence("Receipt JCS SHA-256", r.receiptSha256);
+      addEvidence("Bundle JCS SHA-256", r.bundleSha256);
+      addEvidence("Manifest SHA-256", r.manifestSha256);
+      addEvidence("Sidecar JCS SHA-256", r.sidecarSha256);
+      addEvidence("Log head SHA-256", r.logHeadSha256);
+      addEvidence("Stamp SHA-256", r.stampSha256);
+      addEvidence("Bundle ID", r.bundleId);
+      addEvidence("Match ID", r.matchId);
+      addEvidence("Stamp ID", r.stampId);
+      if (r.entries !== null && r.entries !== undefined) addEvidence("Checked entries (" + slot.id + ")", String(r.entries));
+      if (slot.id === "bundle" && typeof r.commitSha === "string" && /^[0-9a-f]{7,64}$/.test(r.commitSha)) {
+        reviewedSha = r.commitSha;
+      }
+      addLimit(r.scopeText);
+    }
+    var counts = null;
+    var diffError = null;
+    var diffRow = { id: "diff", title: "Structural change counts", status: "NOT RUN", label: null, errorCode: null };
+    if (typeof input.diffError === "string" && input.diffError) {
+      diffError = stripControlChars(input.diffError) || null;
+      if (diffError) {
+        diffRow.status = "FAIL";
+        diffRow.errorCode = diffError;
+        incomplete.push(diffRow.title + " (FAIL: " + diffError + ")");
+      }
+    }
+    if (!diffError && input.diffCounts !== null && input.diffCounts !== undefined) {
+      if (typeof input.diffCounts !== "object" || Array.isArray(input.diffCounts)) {
+        throw new Error("REPORT_SHAPE_INVALID");
+      }
+      counts = {};
+      var countKeys = Object.keys(input.diffCounts).sort();
+      for (var c = 0; c < countKeys.length; c++) {
+        var cv = input.diffCounts[countKeys[c]];
+        if (!Number.isInteger(cv) || cv < 0) throw new Error("REPORT_SHAPE_INVALID");
+        counts[countKeys[c]] = cv;
+      }
+      diffRow.status = "COUNTS ONLY";
+      addLimit("Structural counts are local heuristics from diff text. They describe change shape only and are not a check result.");
+    }
+    if (diffRow.status === "NOT RUN") incomplete.push(diffRow.title + " (not run)");
+    rows.push(diffRow);
+    return {
+      wasmSha256: input.wasmSha256,
+      rows: rows,
+      evidence: evidence,
+      reviewedSha: reviewedSha,
+      counts: counts,
+      diffError: diffError,
+      incomplete: incomplete,
+      limits: limits
+    };
+  }
+
+  function formatEvidenceCardMarkdown(card) {
+    if (!card || typeof card !== "object" || !Array.isArray(card.rows)) {
+      throw new Error("REPORT_SHAPE_INVALID");
+    }
+    var lines = [
+      "### QorHub Offline Check - PR Evidence Card",
+      "",
+      "Checks are listed separately. Check results and counts do not combine into an approval. Missing values stay missing.",
+      ""
+    ];
+    for (var i = 0; i < card.rows.length; i++) {
+      var row = card.rows[i];
+      var line = "- **" + row.title + ":** `" + escapeMarkdownValue(row.status) + "`";
+      if (row.label) line += " - `" + escapeMarkdownValue(row.label) + "`";
+      if (row.errorCode) line += " (`" + escapeMarkdownValue(row.errorCode) + "`)";
+      lines.push(line);
+    }
+    lines.push("- **Reviewed commit (from bundle evidence):** `" +
+      (card.reviewedSha ? escapeMarkdownValue(card.reviewedSha) : "NOT RECORDED IN EVIDENCE") + "`");
+    if (card.evidence && card.evidence.length > 0) {
+      for (var e = 0; e < card.evidence.length; e++) {
+        lines.push("- **" + escapeMarkdownValue(card.evidence[e].name) + ":** `" + escapeMarkdownValue(card.evidence[e].value) + "`");
+      }
+    } else {
+      lines.push("- **Evidence IDs:** `NONE RECORDED YET`");
+    }
+    if (card.counts) {
+      var keys = Object.keys(card.counts).sort();
+      for (var k = 0; k < keys.length; k++) {
+        lines.push("- **Change count " + escapeMarkdownValue(keys[k]) + ":** `" + card.counts[keys[k]] + "`");
+      }
+    }
+    if (card.incomplete && card.incomplete.length > 0) {
+      lines.push("- **Incomplete or not run:** `" + escapeMarkdownValue(card.incomplete.join("; ")) + "`");
+    } else {
+      lines.push("- **Incomplete or not run:** `NONE`");
+    }
+    lines.push("- **Kernel (`qor-verify-wasm`) SHA-256:** `" + escapeMarkdownValue(card.wasmSha256 || "") + "`");
+    if (card.limits && card.limits.length > 0) {
+      lines.push("");
+      lines.push("**Trust limits:**");
+      for (var l = 0; l < card.limits.length; l++) {
+        lines.push("- " + escapeMarkdownValue(card.limits[l]));
+      }
+    }
+    return lines.join("\n");
+  }
   var ROOT_SEAM_CODES = {
     PRIVATE_KEY_FORBIDDEN: true,
     NO_TRUST_ROOT: true,
@@ -1852,6 +2022,78 @@
     return out.join("\n");
   }
 
+  var DIFF_LIMIT = 4 * 1024 * 1024;
+  var DIFF_METRICS = (
+    "files_touched files_added files_deleted files_renamed " +
+    "lines_added lines_removed deps_added deps_removed " +
+    "network_sinks_added exec_sinks_added test_files_touched prod_files_touched " +
+    "test_assertions_removed protected_paths_hit frozen_surface_hit ci_config_touched " +
+    "files_unparsed functions_added functions_removed types_added " +
+    "types_removed routes_added routes_removed"
+  ).split(" ");
+
+  function validDiffResult(r) {
+    function natural(n) { return Number.isSafeInteger(n) && n >= 0; }
+    var c = r.counts;
+    if (r.ok !== true || r.scope !== "structural-diff-counts-only" ||
+        r.scanner_version !== "blast-scan.v0.1" || !c || typeof c !== "object" ||
+        Object.keys(c).length !== DIFF_METRICS.length ||
+        !DIFF_METRICS.every(function (k) { return natural(c[k]); }) ||
+        !Array.isArray(r.files) || !r.files.length || r.files.length > 4096 ||
+        r.files.length !== c.files_touched) return false;
+    var paths = new Set();
+    var added = 0, removed = 0, tests = 0, frozen = 0;
+    for (var row of r.files) {
+      if (!row || typeof row.path !== "string" || !row.path.trim() || paths.has(row.path) ||
+          ["modified", "renamed", "added", "deleted", "binary"].indexOf(row.status) < 0 ||
+          !natural(row.lines_added) || !natural(row.lines_removed) ||
+          typeof row.is_test !== "boolean" || typeof row.frozen_surface !== "boolean") return false;
+      paths.add(row.path);
+      added += row.lines_added;
+      removed += row.lines_removed;
+      tests += Number(row.is_test);
+      frozen += Number(row.frozen_surface);
+    }
+    return added === c.lines_added && removed === c.lines_removed &&
+      tests === c.test_files_touched && c.prod_files_touched === paths.size - tests &&
+      frozen === c.frozen_surface_hit;
+  }
+
+  function blastRadiusCountsVerdict(verifier, diffText) {
+    if (typeof diffText !== "string") return { ok: false, code: "NOT_A_DIFF" };
+    if (diffText.length > DIFF_LIMIT || new TextEncoder().encode(diffText).length > DIFF_LIMIT) {
+      return { ok: false, code: "INPUT_TOO_LARGE", error: explain("INPUT_TOO_LARGE") };
+    }
+    var bad = checkWellFormed(diffText);
+    if (bad) return { ok: false, code: bad, error: explain(bad) };
+    if (!diffText.trim()) {
+      return { ok: false, code: "EMPTY_DIFF", error: explain("EMPTY_DIFF") };
+    }
+    if (!verifier || typeof verifier.blastRadiusCounts !== "function") {
+      return { ok: false, code: "LOADER_ABI_MISMATCH", error: explain("LOADER_ABI_MISMATCH") };
+    }
+    var raw;
+    try { raw = verifier.blastRadiusCounts(diffText); }
+    catch (_) { return { ok: false, code: "RESULT_SHAPE_INVALID" }; }
+    var r = parseResult(raw);
+    if (!r) return { ok: false, code: "RESULT_SHAPE_INVALID", error: explain("RESULT_SHAPE_INVALID"), raw: raw };
+    if (r.ok === false && typeof r.code === "string") {
+      return { ok: false, code: r.code, error: explain(r.code), raw: raw };
+    }
+    if (!validDiffResult(r)) {
+      return { ok: false, code: "RESULT_SHAPE_INVALID", error: explain("RESULT_SHAPE_INVALID"), raw: raw };
+    }
+    return {
+      ok: true,
+      code: null,
+      scope: r.scope,
+      scanner_version: r.scanner_version,
+      counts: r.counts,
+      files: r.files,
+      raw: raw
+    };
+  }
+
   root.QorCheck = {
     PINNED_PASS_LABEL: PINNED_PASS_LABEL,
     RECEIPT_PASS_LABEL: RECEIPT_PASS_LABEL,
@@ -1862,6 +2104,9 @@
     checkWellFormed: checkWellFormed,
     decodeFileBytes: decodeFileBytes,
     loadVerifier: loadVerifier,
+    DIFF_LIMIT: DIFF_LIMIT,
+    blastRadiusCountsVerdict: blastRadiusCountsVerdict,
+    bindVerifierModule: bindVerifierModule,
     sha256Hex: sha256Hex,
     hexToBytes: hexToBytes,
     pubkeyFingerprintHex: pubkeyFingerprintHex,
@@ -1876,6 +2121,8 @@
     formatPlainReport: formatPlainReport,
     buildScopeReport: buildScopeReport,
     formatScopeCardMarkdown: formatScopeCardMarkdown,
+    buildEvidenceCard: buildEvidenceCard,
+    formatEvidenceCardMarkdown: formatEvidenceCardMarkdown,
     renderScopeCardSvg: renderScopeCardSvg,
     checkWasmDigest: checkWasmDigest,
     loadVerifierChecked: loadVerifierChecked,

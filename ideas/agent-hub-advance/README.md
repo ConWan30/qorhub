@@ -114,4 +114,4 @@ Classes `G01`-`G16` map one-to-one to the 16 required groups in the task file.
   still need Con to type `check the loop`.
 * Cross-host determinism (Windows vs Linux) is UNMEASURED; the TZ/LANG test ran on one Linux box.
 
-Wording: skill-proof / fair-proof only.
+Wording: scope-limited / scope-limited only.

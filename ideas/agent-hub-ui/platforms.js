@@ -68,7 +68,7 @@
 
   var MOCK_HANDOFF_DEMO = {
     is_mock_unsigned: true,
-    label: "MOCK DEMO ONLY · UNSIGNED · NOT A VERIFIED LOG",
+    label: "MOCK DEMO ONLY · UNSIGNED · NOT A CHECKED LOG",
     steps: [
       { seq: 0, actor: "QorVolution", action: "task_open · dispatch & caps" },
       { seq: 1, actor: "AG-MAIN", action: "build_commit · offline UI patch" },

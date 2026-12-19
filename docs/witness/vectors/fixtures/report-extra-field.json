@@ -1,0 +1,6 @@
+{
+  "schema": "qor-witness-report/v0",
+  "status": "FAILED",
+  "reason": "SCHEMA_ERROR",
+  "extra": 1
+}

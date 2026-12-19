@@ -1,0 +1,36 @@
+{
+  "schema": "qor-witness/v9",
+  "nonce": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+  "repo": {
+    "head": "abababababababababababababababababababababababababababababababab",
+    "tree": {
+      "algorithm": "git-tree-sha256",
+      "digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+    }
+  },
+  "command": {
+    "argv": [
+      "cargo",
+      "test",
+      "--locked",
+      "-p",
+      "qorlounge-d"
+    ],
+    "cwd": "/home/agent/repo",
+    "exit_code": 0
+  },
+  "diff": {
+    "sha256": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+    "files": 1,
+    "added": 3,
+    "deleted": 0,
+    "summary": "crates/qorlounge-d/tests/room_replay.rs | 3 ++"
+  },
+  "witness": {
+    "key_id": "10ba682c8ad13513"
+  },
+  "started_ms": 1781909614000,
+  "finished_ms": 1781909614250,
+  "witnessed_ms": 1781909614310,
+  "sig": "68e075459ec1498b11bf3a30a4ba2ec4f86ae6867d59d47590b8492d6fdb0efa80399ac4accd2b540c9420a551f1012e0d3dda285a4ac05c78cceada874c7a09"
+}

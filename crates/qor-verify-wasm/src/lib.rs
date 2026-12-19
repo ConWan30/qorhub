@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod blast_radius;
+
 use qor_verify_core::jcs::{
     canonicalize, decode_hex, parse_strict, sha256_hex, validate_key_id, Value,
 };
@@ -536,4 +538,17 @@ fn verify_bundle_v1_pinned_impl(bundle_json: &str, manifest_json: &str) -> Value
 #[wasm_bindgen]
 pub fn verify_bundle_v1_pinned(bundle_json: &str, manifest_json: &str) -> String {
     emit(&verify_bundle_v1_pinned_impl(bundle_json, manifest_json))
+}
+
+fn blast_radius_counts_impl(diff_text: &str) -> Value {
+    match blast_radius::scan_diff(diff_text) {
+        Ok((counts, files)) => blast_radius::blast_radius_json_value(&counts, &files),
+        Err(code) => error_value(code),
+    }
+}
+
+/// Compute integer structural change counts from unified git diff text.
+#[wasm_bindgen]
+pub fn blast_radius_counts(diff_text: &str) -> String {
+    emit(&blast_radius_counts_impl(diff_text))
 }

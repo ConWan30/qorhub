@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qorhub:witness-report:v0",
+  "title": "QorHub witness outcome report (qor-witness-report/v0)",
+  "description": "Closed-object outcome word for one witnessed command, written by the collector hook for the consuming loop. The receipt itself is a separate file; this object references it by digest. Statuses are the only outcome words permitted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "status"],
+  "properties": {
+    "schema": {
+      "const": "qor-witness-report/v0"
+    },
+    "status": {
+      "enum": ["RECORDED", "UNCONFIRMED", "FAILED"],
+      "description": "RECORDED: a signed receipt exists and checks against the pinned witness key. UNCONFIRMED: no receipt was produced (witness absent, timed out, or unreachable); never treated as recorded. FAILED: a produced receipt fails a schema, signature, or key-pin check, or the witness refused the request."
+    },
+    "receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the receipt file bytes, lowercase hex. Required when status is RECORDED; must be absent when status is UNCONFIRMED."
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "Short machine-stable reason text (for example WITNESS_TIMEOUT or BAD_SIGNATURE). Required when status is FAILED."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"status": {"const": "RECORDED"}},
+        "required": ["status"]
+      },
+      "then": {"required": ["receipt_sha256"]}
+    },
+    {
+      "if": {
+        "properties": {"status": {"const": "FAILED"}},
+        "required": ["status"]
+      },
+      "then": {"required": ["reason"]}
+    },
+    {
+      "if": {
+        "properties": {"status": {"const": "UNCONFIRMED"}},
+        "required": ["status"]
+      },
+      "then": {"not": {"required": ["receipt_sha256"]}}
+    }
+  ]
+}

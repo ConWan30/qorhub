@@ -16,9 +16,9 @@ M1 to M12 are as listed in PR #52 `MISMATCHES.md`. Reading `run_e2e.py` adds fou
 | **M13** | Step 4 (`advance`) runs on placeholder heads (`head_sha="3"*40`, `base_sha="1"*40`, `script_sha256="a"*64`) and counts `WAIT` as a pass, so head-bound approval is never exercised on a real commit. | `run_e2e.py` `_step_advance` (`head_sha=`, `ok = ... in ("HOP", "WAIT")`) |
 | **M14** | Step 5 (`loop`) runs its own `--scenario happy` and never reads the step-1 writer log. | `run_e2e.py` `_step_loop` |
 | **M15** | Steps 7a and 7b (`runner`, `tools`) scan the repo and the output folder, not the hub log. | `run_e2e.py` `_step_runner`, `_step_tools` |
-| **M16** | Tamper case T2 reaches the checker through e2e-owned glue (`reel_state_registry.py` / `reel_checker_bridge.py`), not a native reel path; the reel's fixture repo head is separate from the writer log head. | `adapters/reel_state_registry.py`, `adapters/reel_checker_bridge.py`, `run_e2e.py` T2 block |
+| **M16** | Mutation case T2 reaches the checker through e2e-owned glue (`reel_state_registry.py` / `reel_checker_bridge.py`), not a native reel path; the reel's fixture repo head is separate from the writer log head. | `adapters/reel_state_registry.py`, `adapters/reel_checker_bridge.py`, `run_e2e.py` T2 block |
 
-So "9 of 9 PASS" means each package runs offline and the four tamper cases are caught. It does **not** yet mean the nine packages consume **one log with real heads**. Any design below has to close that.
+So "9 of 9 PASS" means each package runs offline and the four mutation cases are caught. It does **not** yet mean the nine packages consume **one log with real heads**. Any design below has to close that.
 
 ## 2. Root causes (plain words)
 
@@ -216,7 +216,7 @@ Suggested slug: `SWARM-YYYYMMDD-hub-contracts`.
    - runner and tools read the log;
    - T2 is caught by reel's native path.
 3. Checker `INTERFACE` gate ACCEPTs the happy run, and Python and JS reports are byte-identical.
-4. Tamper cases T1 to T4 still fail closed. Three new ones also fail with named codes:
+4. Mutation cases T1 to T4 still fail closed. Three new ones also fail with named codes:
    - **T5:** edit one package file without re-pinning its contract (stale `tree_sha`);
    - **T6:** a hop citing a head not on the spine;
    - **T7:** a package whose vectors digest differs.

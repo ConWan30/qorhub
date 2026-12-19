@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/qor-verify-core", "crates/qor-verify-wasm", "crates/qor-verify-py", "crates/qor-verify-c"]
+members = ["crates/qor-verify-core", "crates/qor-verify-wasm", "crates/qor-verify-py", "crates/qor-verify-c", "crates/qorlounge-d", "crates/qorlounge-mcp"]
 resolver = "2"
 
 [workspace.package]

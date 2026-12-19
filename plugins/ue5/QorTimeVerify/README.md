@@ -26,10 +26,10 @@ subsystem in Blueprint and call `VerifyReceiptV0Json` or `VerifySidecarV1Json`.
   (`"scope":"envelope_signatures_only"`). It does NOT replay match evidence or award a
   match-level trust status. Caller-pinned Ed25519 signers (`pinned_signers`, passed via the
   referee key pin) are separate from unpinned receipt-body player keys listed in
-  `verified_signers`.
+  `checked_signers`.
 - **Sidecar parent binding:** `VerifySidecarV1Json` has no separate expected-parent
   parameter. Callers MUST compare `summary.parent_receipt_jcs_sha256` from the returned
-  JSON against the verified receipt's `receipt_jcs_sha256` and inspect `verdict`.
+  JSON against the checked receipt's `receipt_jcs_sha256` and inspect `verdict`.
 
 ## Standalone Mock Tests
 

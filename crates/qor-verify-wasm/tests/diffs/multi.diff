@@ -1,0 +1,10 @@
+--- a/contracts/x.rs
++++ b/contracts/x.rs
+@@ -1 +1 @@
+-old
++new
+--- a/src/y.test.tsx
++++ b/src/y.test.tsx
+@@ -1 +1 @@
+-assert(x)
++app.get("/ok", ok)

@@ -25,6 +25,10 @@
   var lastCardMarkdown = "";
   var lastCardSvg = "";
   var lastCardMode = "log";
+  var evidenceChecks = { log: null, sidecar: null, receipt: null, bundle: null };
+  var evidenceDiffCounts = null;
+  var evidenceDiffError = null;
+  var lastEvidenceMarkdown = "";
   var digestSeq = 0;
 
   function setPressed(el, val) {
@@ -125,6 +129,45 @@
     btn.disabled = !active;
   }
 
+  function renderEvidenceCard() {
+    var linesEl = $("evidence-lines");
+    var mdEl = $("evidence-md");
+    var copyBtn = $("copy-evidence");
+    lastEvidenceMarkdown = "";
+    var card = null;
+    try {
+      card = Q.buildEvidenceCard({
+        wasmSha256: verifier ? verifier.wasmSha256 : "",
+        checks: evidenceChecks,
+        diffCounts: evidenceDiffCounts,
+        diffError: evidenceDiffError
+      });
+    } catch (e) {
+      card = null;
+    }
+    if (!card) {
+      if (linesEl) linesEl.textContent = "Evidence card unavailable until the checker is ready.";
+      if (mdEl) mdEl.value = "";
+      if (copyBtn) { copyBtn.hidden = true; copyBtn.disabled = true; }
+      return;
+    }
+    var md = "";
+    try { md = Q.formatEvidenceCardMarkdown(card); } catch (e) { md = ""; }
+    lastEvidenceMarkdown = md;
+    if (linesEl) linesEl.textContent = md;
+    if (mdEl) mdEl.value = md;
+    var hasEvidence = Boolean(evidenceChecks.log || evidenceChecks.sidecar || evidenceChecks.receipt ||
+      evidenceChecks.bundle || evidenceDiffCounts || evidenceDiffError);
+    if (copyBtn) { copyBtn.hidden = !hasEvidence; copyBtn.disabled = !hasEvidence; }
+  }
+
+  function recordEvidenceCheck(mode, report) {
+    if (mode === "log" || mode === "sidecar" || mode === "receipt" || mode === "bundle") {
+      evidenceChecks[mode] = report || null;
+    }
+    renderEvidenceCard();
+  }
+
   function clearCopyReport() {
     lastReport = "";
     lastCardMarkdown = "";
@@ -134,6 +177,8 @@
     setActionButton("download-card-svg", false);
     var copyStatus = $("copy-status");
     if (copyStatus) copyStatus.textContent = "";
+    evidenceChecks = { log: null, sidecar: null, receipt: null, bundle: null };
+    renderEvidenceCard();
   }
 
   function enableResultActions(opts) {
@@ -148,11 +193,13 @@
       lastCardSvg = Q.renderScopeCardSvg(report);
       setActionButton("copy-card-md", Boolean(lastCardMarkdown));
       setActionButton("download-card-svg", Boolean(lastCardSvg));
+      recordEvidenceCheck(lastCardMode, report);
     } catch (e) {
       lastCardMarkdown = "";
       lastCardSvg = "";
       setActionButton("copy-card-md", false);
       setActionButton("download-card-svg", false);
+      recordEvidenceCheck(lastCardMode, null);
     }
     var copyStatus = $("copy-status");
     if (copyStatus) copyStatus.textContent = "";
@@ -830,7 +877,9 @@
     $("side-run").disabled = false;
     if ($("receipt-run")) $("receipt-run").disabled = false;
     if ($("bundle-run")) $("bundle-run").disabled = false;
+    if ($("blast-run")) $("blast-run").disabled = false;
     $("self").disabled = typeof globalThis.QOR_CONFORMANCE_V0 !== "string";
+    renderEvidenceCard();
   } catch (e) {
     $("engine").textContent = "Kernel: not loaded (" + e.message + (e.digest ? "; runtime sha256 " + e.digest : "") + ")";
     $("engine").className = "engine bad";
@@ -1308,12 +1357,200 @@
     });
   }
 
+  if ($("copy-evidence")) {
+    $("copy-evidence").addEventListener("click", function () {
+      var statusEl = $("evidence-copy-status");
+      var mdEl = $("evidence-md");
+      var clip = globalThis.navigator && globalThis.navigator.clipboard;
+      if (!lastEvidenceMarkdown) return;
+      if (!clip || typeof clip.writeText !== "function") {
+        if (mdEl && typeof mdEl.select === "function") mdEl.select();
+        if (statusEl) statusEl.textContent = "Clipboard unavailable. The card text below is ready to select and copy manually.";
+        return;
+      }
+      Promise.resolve(clip.writeText(lastEvidenceMarkdown)).then(function () {
+        if (statusEl) statusEl.textContent = "Copied evidence card.";
+      }).catch(function () {
+        if (mdEl && typeof mdEl.select === "function") mdEl.select();
+        if (statusEl) statusEl.textContent = "Clipboard copy blocked. The card text below is ready to select and copy manually.";
+      });
+    });
+  }
+
   if ($("download-card-svg")) {
     $("download-card-svg").addEventListener("click", function () {
       downloadSvgCard(lastCardSvg, lastCardMode);
     });
   }
 
+
+  function createEl(tag) {
+    if (typeof document !== "undefined" && typeof document.createElement === "function") {
+      return document.createElement(tag);
+    }
+    return {
+      tagName: tag,
+      textContent: "",
+      children: [],
+      appendChild: function (c) { this.children.push(c); }
+    };
+  }
+
+  // Change counts (unified diff) panel
+  var blastRun = $("blast-run");
+  var blastText = $("blast-text");
+  var blastDrop = $("blast-drop");
+  var blastFile = $("blast-file");
+  var blastSample = $("blast-sample");
+  var blastClear = $("blast-clear");
+  var blastStatus = $("blast-status");
+  var blastResults = $("blast-results");
+  var blastCountsBody = $("blast-counts-body");
+  var blastFilesBody = $("blast-files-body");
+
+  // Embed for file:// use. Tests compare the bytes with samples/changes.diff.
+  var SAMPLE_DIFF = [
+    "diff --git a/Cargo.toml b/Cargo.toml",
+    "index 1111111..2222222 100644",
+    "--- a/Cargo.toml",
+    "+++ b/Cargo.toml",
+    "@@ -1,2 +1,3 @@",
+    " [dependencies]",
+    "-serde = \"1.0\"",
+    "+serde = \"1.0.200\"",
+    "+reqwest = \"0.12\"",
+    "diff --git a/src/server.rs b/src/server.rs",
+    "index 3333333..4444444 100644",
+    "--- a/src/server.rs",
+    "+++ b/src/server.rs",
+    "@@ -1,2 +1,4 @@",
+    " fn init() {",
+    "+    app.get(\"/status\", status_handler);",
+    "+    std::process::Command::new(\"whoami\");",
+    " }"
+  ].join("\n") + "\n";
+
+  var selection = 0;
+  function clearBlastResults() {
+    evidenceDiffCounts = null; evidenceDiffError = null; renderEvidenceCard();
+    selection++;
+    if (blastStatus) blastStatus.textContent = "";
+    if (blastResults) blastResults.hidden = true;
+    if (blastCountsBody) blastCountsBody.textContent = "";
+    if (blastFilesBody) blastFilesBody.textContent = "";
+  }
+
+  function runBlastCounts() {
+    if (!blastText) return;
+    clearBlastResults();
+    var text = blastText.value;
+    var res = Q.blastRadiusCountsVerdict(verifier, text);
+    if (!res.ok) {
+      evidenceDiffCounts = null; evidenceDiffError = res.code || "UNKNOWN"; renderEvidenceCard();
+      if (blastStatus) blastStatus.textContent = "Fail closed: " + res.code + (res.error ? " (" + res.error + ")" : "");
+      return;
+    }
+    evidenceDiffCounts = res.counts; evidenceDiffError = null; renderEvidenceCard();
+    if (blastResults) blastResults.hidden = false;
+    if (blastCountsBody) {
+      var keys = Object.keys(res.counts).sort();
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var tr = createEl("tr");
+        var tdK = createEl("td");
+        tdK.textContent = k;
+        var tdV = createEl("td");
+        tdV.textContent = String(res.counts[k]);
+        tr.appendChild(tdK);
+        tr.appendChild(tdV);
+        if (typeof blastCountsBody.appendChild === "function") blastCountsBody.appendChild(tr);
+      }
+    }
+    if (blastFilesBody) {
+      for (var j = 0; j < res.files.length; j++) {
+        var f = res.files[j];
+        var ftr = createEl("tr");
+        var tdPath = createEl("td");
+        tdPath.textContent = f.path;
+        var tdStatus = createEl("td");
+        tdStatus.textContent = f.status;
+        var tdAdd = createEl("td");
+        tdAdd.textContent = String(f.lines_added);
+        var tdRem = createEl("td");
+        tdRem.textContent = String(f.lines_removed);
+        var tdTest = createEl("td");
+        tdTest.textContent = f.is_test ? "yes" : "no";
+        var tdFrozen = createEl("td");
+        tdFrozen.textContent = f.frozen_surface ? "yes" : "no";
+        ftr.appendChild(tdPath);
+        ftr.appendChild(tdStatus);
+        ftr.appendChild(tdAdd);
+        ftr.appendChild(tdRem);
+        ftr.appendChild(tdTest);
+        ftr.appendChild(tdFrozen);
+        if (typeof blastFilesBody.appendChild === "function") blastFilesBody.appendChild(ftr);
+      }
+    }
+  }
+
+  if (blastRun) blastRun.addEventListener("click", runBlastCounts);
+  if (blastText) blastText.addEventListener("input", clearBlastResults);
+  if (blastClear) {
+    blastClear.addEventListener("click", function () {
+      if (blastText) blastText.value = "";
+      clearBlastResults();
+    });
+  }
+  if (blastSample) {
+    blastSample.addEventListener("click", function () {
+      if (blastText) blastText.value = SAMPLE_DIFF;
+      runBlastCounts();
+    });
+  }
+  function readDiff(files) {
+    clearBlastResults();
+    var id = selection;
+    blastText.value = "";
+    function fail(message) {
+      if (selection !== id) return;
+      clearBlastResults();
+      blastStatus.textContent = "Could not read diff. " + message;
+    }
+    if (!files || files.length !== 1) return fail("Choose one file.");
+    var file = files[0];
+    if (!Number.isSafeInteger(file.size) || file.size < 0 || file.size > Q.DIFF_LIMIT) {
+      return fail(Q.explain("INPUT_TOO_LARGE"));
+    }
+    var reader = new FileReader();
+    reader.onerror = reader.onabort = function () { fail("Try choosing the file again."); };
+    reader.onload = function () {
+      if (selection !== id) return;
+      if (!reader.result || reader.result.byteLength !== file.size) return fail("Incomplete read.");
+      var decoded = Q.decodeFileBytes(new Uint8Array(reader.result));
+      if (!decoded.ok) return fail(Q.explain(decoded.code));
+      blastText.value = decoded.text;
+      runBlastCounts();
+    };
+    try { reader.readAsArrayBuffer(file); }
+    catch (_) { fail("Try choosing the file again."); }
+  }
+  if (blastFile) {
+    blastFile.addEventListener("change", function (e) {
+      readDiff(e.target.files);
+      e.target.value = "";
+    });
+  }
+  if (blastDrop) {
+    ["dragenter", "dragover"].forEach(function (t) {
+      blastDrop.addEventListener(t, function (e) { e.preventDefault(); blastDrop.classList.add("hover"); });
+    });
+    ["dragleave", "drop"].forEach(function (t) {
+      blastDrop.addEventListener(t, function (e) { e.preventDefault(); blastDrop.classList.remove("hover"); });
+    });
+    blastDrop.addEventListener("drop", function (e) {
+      readDiff(e.dataTransfer && e.dataTransfer.files);
+    });
+  }
   $("self").addEventListener("click", function () {
     var v = Q.conformanceVerdict(verifier, globalThis.QOR_CONFORMANCE_V0);
     show($("self-verdict"), $("self-detail"), null, v);

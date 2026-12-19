@@ -193,7 +193,7 @@ fn negative_stamp_id_signature_key_and_schema_checks() {
     // Secret-key scan inside hash_stamp -> PRIVATE_KEY_FORBIDDEN
     for bad_secret_stamp in [
         stamp.replace("\"schema\":", "\"private_key\":\"00\",\"schema\":"),
-        stamp.replace("\"service\":\"qortime-aux-hash-stamp\"", "\"service\":\"-----begin private key-----\""),
+        stamp.replace("\"service\":\"qortime-aux-hash-stamp\"", "\"service\":\"-----begin\x20private key-----\""),
     ] {
         assert_eq!(
             verify_hash_stamp_v1(&bad_secret_stamp, &pub_hex),

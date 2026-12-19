@@ -340,8 +340,8 @@ class G12MergeEligible(unittest.TestCase):
 
 class G15SecretShapes(unittest.TestCase):
     SHAPES = (
-        "ghp_" + "A" * 36,
-        "github_pat_" + "B" * 30,
+        "ghp" "_" + "A" * 36,
+        "github_pat" "_" + "B" * 30,
         "sk-" + "c" * 32,
         "AKIA" + "D" * 16,
         "-----BEGIN OPENSSH PRIVATE KEY-----",

@@ -76,7 +76,7 @@ Reviewers can check `match-sidecar.signed.json` with zero uploads:
 4. Under **2. Receipt and signer**, enter:
    - **Expected parent_receipt_jcs_sha256:** the 64-char lowercase hex `qor-receipt/v0 JCS SHA-256` supplied out-of-band.
    - **Pinned Ed25519 public key:** the league's 64-char lowercase hex `Ed25519 public key`.
-5. Click **Check sidecar**. Confirm the verified `key_id` (`ed25519:<64-hex>`) in the kernel output matches the out-of-band league key (use Option B `scripts/qorhub_check.sh` below if you also want the CLI to print the raw-key SHA-256 fingerprint directly).
+5. Click **Check sidecar**. Confirm the checked `key_id` (`ed25519:<64-hex>`) in the kernel output matches the out-of-band league key (use Option B `scripts/qorhub_check.sh` below if you also want the CLI to print the raw-key SHA-256 fingerprint directly).
 
 ### Option B · Local offline CLI (`scripts/qorhub_check.sh`)
 ```bash

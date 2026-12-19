@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qorhub:witness:v0",
+  "title": "QorHub out-of-process witness receipt (qor-witness/v0)",
+  "description": "Closed-object signed record of one command an agent ran. The signature is an Ed25519 signature over the JCS (RFC 8785) canonicalization of this object with the sig member removed. The witness key id is the first 16 lowercase hex characters of the SHA-256 of the 32-byte public key. This schema is additive: it shares no fields or semantics with qor-receipt/v0 and changes nothing about it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "nonce",
+    "repo",
+    "command",
+    "diff",
+    "witness",
+    "started_ms",
+    "finished_ms",
+    "witnessed_ms",
+    "sig"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qor-witness/v0",
+      "description": "Format id; embeds the version. Any other value means the object is not a v0 witness receipt."
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "16 random bytes drawn by the witness at sign time, lowercase hex. Chosen by the witness so a requester cannot pre-compute the signed payload."
+    },
+    "repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["head", "tree"],
+      "properties": {
+        "head": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+          "description": "Repository HEAD commit id, lowercase hex. 40 chars for SHA-1 repositories, 64 for SHA-256 repositories."
+        },
+        "tree": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["algorithm", "digest"],
+          "if": {
+            "properties": {"algorithm": {"const": "git-tree-sha1"}},
+            "required": ["algorithm"]
+          },
+          "then": {
+            "properties": {"digest": {"minLength": 40, "maxLength": 40}}
+          },
+          "else": {
+            "properties": {"digest": {"minLength": 64, "maxLength": 64}}
+          },
+          "properties": {
+            "algorithm": {
+              "enum": ["git-tree-sha1", "git-tree-sha256", "sha256-manifest"],
+              "description": "Digest method. git-tree-* is the commit's own tree id in the repo's object format; sha256-manifest is SHA-256 over the collector's canonical tracked-file manifest (see WITNESS-RECEIPT.md section 3)."
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+              "description": "Lowercase hex. Length must match the algorithm: 40 for git-tree-sha1, 64 for the SHA-256 methods."
+            }
+          }
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["argv", "exit_code"],
+      "properties": {
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "description": "Exact argument vector as reported by the collector hook. argv[0] is the program as invoked; no shell re-splitting."
+        },
+        "cwd": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "Optional working directory as reported by the collector. Recorded as observed; a dishonest collector can report a false value."
+        },
+        "exit_code": {
+          "type": "integer",
+          "description": "Exit code as reported by the collector or harness. Recorded as data: a nonzero value does not change the receipt status."
+        }
+      }
+    },
+    "diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "files", "added", "deleted"],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the unified-diff bytes covering only files under the configured test paths, in git's output encoding (LF endings, no CRLF), lowercase hex."
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of test-path files present in the diff."
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Added lines counted by the diff, both path ends included for renames."
+        },
+        "deleted": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Deleted lines counted by the diff."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "Optional bounded human-readable summary (for example a numstat-style listing), LF-separated."
+        }
+      }
+    },
+    "witness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key_id"],
+      "properties": {
+        "key_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$",
+          "description": "First 16 lowercase hex chars of SHA-256 of the 32-byte Ed25519 public key that produced sig. Consumers pin the public key out of band; the key id is a lookup hint, not a trust root."
+        }
+      }
+    },
+    "started_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Command start time in milliseconds since the Unix epoch, as reported by the collector."
+    },
+    "finished_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Command end time in milliseconds since the Unix epoch, as reported by the collector."
+    },
+    "witnessed_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Receive/sign time in milliseconds since the Unix epoch, taken from the witness's own clock inside the witness process."
+    },
+    "sig": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{128}$",
+      "description": "64-byte Ed25519 signature, lowercase hex, over the JCS canonicalization of this object with this member removed."
+    }
+  }
+}

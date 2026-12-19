@@ -4,7 +4,7 @@ QorHub is a free, open-source tool that checks whether a match record, receipt o
 
 ## Try it in 60 seconds
 
-[Start here](https://conwan30.github.io/qorhub/). Tap **Start here** to check the original sample. Look for **PASS**, then tap **Now tamper it**. The edited copy fails with `BAD_SIGNATURE`. No install or upload.
+[Start here](https://conwan30.github.io/qorhub/). Tap **Start here** to check the original sample. Look for **PASS**, then tap **Now change it**. The edited copy fails with `BAD_SIGNATURE`. No install or upload.
 
 ## Pick your path
 
@@ -93,19 +93,19 @@ Package multi-layer match artifacts (`qor-receipt/v0`, optional `qortrio.sidecar
 
 ![MCP and A2A transcripts become logs. The Rust core supplies strict canonical JSON and Ed25519 checks to bindings with distinct scopes.](docs/assets/qorhub-architecture.svg)
 
-**01 · Replay agent work.** The [adapter](ideas/agent-hub-adapter/) turns recorded MCP and A2A calls into `qorhub.log.v0.6` entries. Builders and reviewers sign each hop. The [replay checker](ideas/agent-hub-checker/) evaluates the entire chain. The [end-to-end harness](ideas/agent-hub-e2e/) exercises seven tamper cases alongside the [34 conformance vectors](ideas/agent-hub-contract/vectors/conformance.v0.json).
+**01 · Replay agent work.** The [adapter](ideas/agent-hub-adapter/) turns recorded MCP and A2A calls into `qorhub.log.v0.6` entries. Builders and reviewers sign each hop. The [replay checker](ideas/agent-hub-checker/) evaluates the entire chain. The [end-to-end harness](ideas/agent-hub-e2e/) exercises seven mutation cases alongside the [34 conformance vectors](ideas/agent-hub-contract/vectors/conformance.v0.json).
 
 **02 · Check locally.** The [Rust kernel](crates/qor-verify-core/) exposes strict JSON and signature checks through [Wasm](crates/qor-verify-wasm/) and [PyO3](crates/qor-verify-py/). The [Forge gatekeeper](python/qorhub/forge/) applies Git policy. The [Learning Graph](python/qorhub/graph/) turns reviewed failures into budgeted preflight rules.
 
 **03 · Connect evidence.** A [QorTrio sidecar](crates/qor-verify-core/src/sidecar.rs) binds six correlations to the canonical receipt digest. The browser shows the signed summary, including uncertainty. [Replay lesson ingestion](python/qorhub/graph/sidecar_lessons.py) groups recurring failures without promoting unsigned observations to active rules.
 
-**04 · Embed verification.** The [receipt verifier](crates/qor-verify-core/src/receipt.rs) checks `qor-receipt/v0` signatures from every player and the referee against at least one caller pin. It does not replay match evidence. The [C99 ABI](crates/qor-verify-c/) builds static and shared libraries with panic containment under `release-ffi`. The [UE5 runtime scaffold](plugins/ue5/QorTimeVerify/) wraps that ABI. The C receipt entry point (`qor_verify_receipt_v0_json`) delegates directly to the Rust core and is verified end-to-end against the real `release-ffi` static library from C++17.
+**04 · Embed verification.** The [receipt verifier](crates/qor-verify-core/src/receipt.rs) checks `qor-receipt/v0` signatures from every player and the referee against at least one caller pin. It does not replay match evidence. The [C99 ABI](crates/qor-verify-c/) builds static and shared libraries with panic containment under `release-ffi`. The [UE5 runtime scaffold](plugins/ue5/QorTimeVerify/) wraps that ABI. The C receipt entry point (`qor_verify_receipt_v0_json`) delegates directly to the Rust core and is checked end-to-end against the real `release-ffi` static library from C++17.
 
 > **Scope matters.** Only full log replay returns an operational `ACCEPT`. The browser checks the cryptographic chain, not rollback or high-water marks. A signed receipt is not a ruling on who played.
 
 ## Repository guide
 
-- Repositories: [ConWan30/qorhub](https://github.com/ConWan30/qorhub) (public Apache-2.0 release; GitHub Pages at [conwan30.github.io/qorhub/](https://conwan30.github.io/qorhub/) and [/check/](https://conwan30.github.io/qorhub/check/)); `ConWan30/qorhub-private` (active engineering and agent-loop repository).
+- Repositories: [ConWan30/qorhub](https://github.com/ConWan30/qorhub) (public Apache-2.0 release; GitHub Pages at [conwan30.github.io/qorhub/](https://conwan30.github.io/qorhub/) and [/check/](https://conwan30.github.io/qorhub/check/)).
 - Commit identity: `ConWan30 <218774523+ConWan30@users.noreply.github.com>` only
 
 <details>
@@ -125,7 +125,7 @@ This repository was split out of `ConWan30/qor-loop` at commit `cba117f`.
 | `ideas/agent-hub-reel/` | Evidence ledger and reel verifier `qorhub_reel` |
 | `ideas/agent-hub-loop/` | Print-only synthetic one-task shadow loop `qorhub_loop` |
 | `ideas/agent-hub-runner/`, `ideas/agent-hub-tools/` | Repository scanner `qorhub_runner` and small tools `qorhub_tools` |
-| `ideas/agent-hub-e2e/` | End-to-end harness: real fixture git repository, one log spine, nine package interfaces, seven tamper cases |
+| `ideas/agent-hub-e2e/` | End-to-end harness: real fixture git repository, one log spine, nine package interfaces, seven mutation cases |
 | `ideas/agent-hub-adapter/` | MCP and A2A recorded-transcript adapter `qorhub_adapter` (offline) |
 | `ideas/agent-hub-pq/` | Post-quantum transition draft `qorhub_pq` (v0.7 draft, vectors) |
 | `ideas/agent-hub-ui/`, `ideas/agent-hub-console/` | Offline browser hash-chain viewer and replay console (open from `file://`) |
@@ -206,7 +206,7 @@ Exports the committed `HEAD` with `git archive` into a fresh temporary directory
 
 ## Contributing
 
-Active engineering tasks and builder Draft PRs run in `ConWan30/qorhub-private` under `AGENTS.md` and `tasks/TASK-TEMPLATE.md`. Issues, bug reports, and Apache-2.0 contributions on the public release target [ConWan30/qorhub](https://github.com/ConWan30/qorhub).
+Issues, bug reports, and Apache-2.0 contributions on the public release target [ConWan30/qorhub](https://github.com/ConWan30/qorhub).
 
 ## License
 

@@ -17,7 +17,7 @@
 3. **Origin Platform Lanes & Cross-Platform Handoffs (`#platformLanesSection`):**
    - Organizes agents strictly from data (`platforms.json` + classic offline `platforms.js` -> `window.QORHUB_PLATFORMS`), never hard-coded per agent in `app.js`.
    - Displays a **Cross-Platform Handoff Flow** strip (`#handoffTimeline`) with origin-colored pills and explicit platform-boundary arrows (`→ <Platform>`), plus one lane card per platform below.
-   - Includes a visibly-labeled **Preview MOCK Handoffs (Unsigned)** toggle (`#lanes=mock`, OFF by default) showing an illustrative `MOCK DEMO ONLY · UNSIGNED · NOT A VERIFIED LOG` flow across all lanes without inventing signatures or claiming `ACCEPT`.
+   - Includes a visibly-labeled **Preview MOCK Handoffs (Unsigned)** toggle (`#lanes=mock`, OFF by default) showing an illustrative `MOCK DEMO ONLY · UNSIGNED · NOT A CHECKED LOG` flow across all lanes without inventing signatures or claiming `ACCEPT`.
 4. **Version-Bound `MOCK` Console & Cryptographic Inspector (`.bottom-dock`):**
    - Side-by-side workspace (`1fr 1.25fr` on desktop/laptop, stacking to `1fr` on tablet/phone) with `12.5 px`–`15 px` controls, evidence tether chips, and a spacious `220 px` scrolling JSON inspector.
 
@@ -40,8 +40,8 @@
 ## 3. Offline Cryptography, Gold Reserve Rule & Wording
 
 - **Zero-server `file://` verification:** Classic end-of-body scripts (`fixtures.js`, `schema_v04.js`, `verifier.js`, `platforms.js`, `app.js`) with no `defer`, no `type="module"`, no `fetch`, no XHR, no WebSocket, no CDN, and no trademarked brand logos.
-- **Fail-closed tamper handling:** `verifier.js` ports `qorhub_replay.check_log_bytes(..., mode="v0.5-canonical", optional_checks="none")`. Tampered logs (`samples/tampered-happy/log.jsonl`) fail at `first_bad_seq 16` (`BAD_SIGNATURE`, exit `20`) even if an advisory `summary.json` claims `ACCEPT`; trailing entries collapse into `UNTRUSTED TAIL`. `MOCK` approve / advance / hold enable **only** when a **loaded** signed log is in a full checked `ACCEPT` state (`first_bad_seq` is none, report verdict `ACCEPT`, viewing the end of the chain). They stay disabled on `REJECT`, `HOLD`, `PARTIAL`, `INCOMPLETE`, mid-chain prefixes, and in `Fixtures (8)` MOCK mode.
-- **Gold `#e4c56d` Reservation & Amber `#fcd34d`:** **`#e4c56d` is RESERVED exclusively for skill-proof surfaces and is absent from CSS, HTML, JS, JSON, fixtures, samples, platform accents, and every PNG/GIF pixel.** `#fcd34d` marks `MOCK` approval and unsigned mock-demo notices only. Chain links use neutral wording (`prev_hash match` / `genesis 0x64`) and never claim who held a controller.
+- **Fail-closed mutation handling:** `verifier.js` ports `qorhub_replay.check_log_bytes(..., mode="v0.5-canonical", optional_checks="none")`. Tampered logs (`samples/tampered-happy/log.jsonl`) fail at `first_bad_seq 16` (`BAD_SIGNATURE`, exit `20`) even if an advisory `summary.json` claims `ACCEPT`; trailing entries collapse into `UNTRUSTED TAIL`. `MOCK` approve / advance / hold enable **only** when a **loaded** signed log is in a full checked `ACCEPT` state (`first_bad_seq` is none, report verdict `ACCEPT`, viewing the end of the chain). They stay disabled on `REJECT`, `HOLD`, `PARTIAL`, `INCOMPLETE`, mid-chain prefixes, and in `Fixtures (8)` MOCK mode.
+- **Gold `#e4c56d` Reservation & Amber `#fcd34d`:** **`#e4c56d` is RESERVED exclusively for scope-limited surfaces and is absent from CSS, HTML, JS, JSON, fixtures, samples, platform accents, and every PNG/GIF pixel.** `#fcd34d` marks `MOCK` approval and unsigned mock-demo notices only. Chain links use neutral wording (`prev_hash match` / `genesis 0x64`) and never claim who held a controller.
 - **Reduced Motion:** `init()` seeds from `window.matchMedia("(prefers-reduced-motion: reduce)")` and listens for OS `change` events (overridden cleanly by `#reduced=1` / `#reduced=0` or `Reduced Motion` toggle).
 
 ---
@@ -54,15 +54,15 @@
 - `04-gate-hold-refused.png` (desktop `1440 px`, `#scenario=gate-hold-advance`)
 - `05-loaded-clean-signed-log.png` (desktop `1440 px`, clean `samples/clean-happy/log.jsonl` + `summary.json` -> `ACCEPT · EXIT 0`)
 - `06-loaded-tampered-fail-closed.png` (desktop `1440 px`, tampered `samples/tampered-happy/log.jsonl` + `clean-happy/summary.json` -> `REJECT · EXIT 20`, approve disabled)
-- `07-platform-lanes-mock-handoffs.png` (desktop `1440 px`, `#scenario=happy&step=17&lanes=mock` — visibly labeled `MOCK DEMO ONLY · UNSIGNED · NOT A VERIFIED LOG`)
+- `07-platform-lanes-mock-handoffs.png` (desktop `1440 px`, `#scenario=happy&step=17&lanes=mock` — visibly labeled `MOCK DEMO ONLY · UNSIGNED · NOT A CHECKED LOG`)
 - `08-phone-390px-view.png` (narrow phone `390 px` width layout check)
 - `happy-playthrough.gif` (retained `T-0097`/`T-0099` `960 px` sequential weld capture; `0` `#e4c56d` pixels)
 
 ## 5. Honest limits
 
 - Local-file / `file://` viewer only; `EXAMPLE-ONLY` synthetic keys by default unless the operator enters an explicit 64-hex trust-root pin.
-- Fail-closed on tamper, signature error, non-canonical formatting, truncation, or pin mismatch; untrusted entries at or after `first_bad_seq` are never displayed as approved.
+- Fail-closed on mutation, signature error, non-canonical formatting, truncation, or pin mismatch; untrusted entries at or after `first_bad_seq` are never displayed as approved.
 - Not the §5.3 Trusted Desk renderer, not wired to live logs, live keys, or `qor-loop` operations, and never claims who held a controller.
-- Gold `#e4c56d` is reserved for skill-proof surfaces and is unused here. This viewer does not label a state in reserved gold.
+- Gold `#e4c56d` is reserved for scope-limited surfaces and is unused here. This viewer does not label a state in reserved gold.
 - **Missing final newline (known shared behavior):** an otherwise complete last line that is missing only the trailing newline is `ACCEPT` in both Python `qorhub_replay.check_log_bytes(..., mode="v0.5-canonical", optional_checks="none")` and `verifier.js`. A truncated / torn last line is `REJECT` and untrusted in both. The Python checker is not changed here; the UI stays in agreement with it.
 - v0.4 / v0.5 `$defs.role` is `^[A-Z][A-Z0-9-]{1,31}$`, so mixed-case ids such as `QorVolution` or `Con` cannot appear as signed `role` values. Signed EXAMPLE logs keep EXAMPLE roles and render them `UNKNOWN`.

@@ -4,7 +4,7 @@ Status: OPEN
 Opened: {{opened}} by QorVolution Bot (rendered by qorhub_advance; idempotency key `{{idempotency_key}}`)
 Priority: normal
 For: AG-SCOUT
-Owner: AG-SCOUT (review only; non-author). Do not review work you wrote. Use your own clone `C:\Users\<user>\qor-loop-scout`. Never use AG-MAIN's clone. QorProof may stand in for AG-SCOUT while MyTurn is off; QorProof does not build.
+Owner: AG-SCOUT (review only; non-author). Do not review work you wrote. Use your own clone `<review-checkout>`. Never use AG-MAIN's clone. QorProof may stand in for AG-SCOUT while MyTurn is off; QorProof does not build.
 Con's words: {{con_words}}. This task assigns a non-author review only, at the exact head below. It grants no merge, mark-ready, install, go-live, deploy, spend, posting, or wiring to live logs.
 
 **How this task is started:** Con may type only `check the loop` into Antigravity. Standing rules in `GEMINI.md` and `agents/ANTIGRAVITY.md` tell you to `git pull`, take the OPEN task whose `For:` line is AG-SCOUT, and follow **this file** exactly. This task file is the source of every rule, check, deliverable, and scope.
@@ -35,7 +35,7 @@ Reproduce before you read the author's manifest. From a clean checkout at the ex
 ## Not allowed
 - Editing the PR, pushing to its branch, marking it ready, merges, installs, deletes, spend, posting, deploys, tunnel changes, cloud agents.
 - Touching frozen paths (`contracts/`, `seal.rs`, `bundle.rs`, `hid.rs`, `receipt.v0`).
-- Wording: skill-proof or fair-proof only.
+- Wording: scope-limited or scope-limited only.
 
 ## Done when
 - The review file, reproducer manifest and log entry are pushed, and the verdict line names exactly `{{head_sha}}`. Then stop.

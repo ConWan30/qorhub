@@ -41,7 +41,8 @@ min_count_for() {
     contracts) echo 11 ;;
     run-vectors) echo 34 ;;
     console) echo 4 ;;
-    check-page) echo 55 ;;
+    check-page) echo 61 ;;
+    app) echo 59 ;;
     *) return 1 ;;
   esac
 }
@@ -144,12 +145,19 @@ run_self_test() {
   ff=$(min_count_for format-freeze) || { echo "SELF-TEST FAIL: min_count_for format-freeze failed" >&2; return 1; }
   [ "$ff" -eq 3 ] || { echo "SELF-TEST FAIL: expected format-freeze floor 3, got $ff" >&2; return 1; }
   cp=$(min_count_for check-page) || { echo "SELF-TEST FAIL: min_count_for check-page failed" >&2; return 1; }
-  [ "$cp" -eq 55 ] || { echo "SELF-TEST FAIL: expected check-page floor 55, got $cp" >&2; return 1; }
+  [ "$cp" -eq 61 ] || { echo "SELF-TEST FAIL: expected check-page floor 61, got $cp" >&2; return 1; }
+  local app_min
+  app_min=$(min_count_for app) || return 1
+  if check_count_floor app 58 "$app_min"; then
+    echo "SELF-TEST FAIL: allowed a missing app test" >&2
+    return 1
+  fi
+  check_count_floor app 59 "$app_min" || return 1
   if evaluate_unittest_output format-freeze 0 $'...\nRan 2 tests in 0.01s\n\nOK'; then
     echo "SELF-TEST FAIL: evaluate_unittest_output allowed dropped format-freeze count 2 < 3" >&2
     return 1
   fi
-  echo "RUN_ALL_TESTS SELF-TEST PASS (min_count_for + check_count_floor + dropped-count rejection verified)"
+  echo "RUN_ALL_TESTS SELF-TEST PASS (min_count_for + check_count_floor + dropped-count rejection checked)"
   return 0
 }
 
@@ -267,6 +275,19 @@ if command -v node >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
   [ "$rc" -ne 0 ] && printf '%s\n' "$out" | tail -25
 else
   record check-page 1 "node or cargo not found"
+fi
+
+# The private app reuses the staged checker. Count passing tests only.
+if [ ! -e web/app ] && [ ! -L web/app ]; then
+  record app 0 "not included in this checkout"
+else
+  out=$(node --test --test-reporter=tap web/app/tests/*.test.mjs 2>&1); rc=$?
+  app_count=$(printf '%s\n' "$out" | sed -nE 's/^# pass ([0-9]+)$/\1/p')
+  min_app=$(min_count_for app) || rc=1
+  if ! check_count_floor app "$app_count" "${min_app:-0}"; then rc=1; fi
+  if printf '%s\n' "$out" | grep -Eq '^# (skipped|todo) [1-9]|Warning:'; then rc=1; fi
+  record app "$rc" "${app_count:-0} passed (min $min_app) $FLOOR_MSG"
+  [ "$rc" -ne 0 ] && printf '%s\n' "$out" | tail -40
 fi
 
 echo

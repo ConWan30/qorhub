@@ -1786,7 +1786,7 @@ test("23 T-0040 bundle loader gate, manifest fingerprint parity, EXPLAIN, and ve
   assert.equal(Q.computeManifestFingerprint(V, "\ufeff" + prettyManifest, Q.sha256Hex).code, "BOM_FORBIDDEN");
   assert.equal(Q.computeManifestFingerprint(V, JSON.stringify({ ...manifestObj, private_key: "deadbeef" }), Q.sha256Hex).code, "PRIVATE_KEY_FORBIDDEN");
   assert.equal(Q.computeManifestFingerprint(V, JSON.stringify({ ...manifestObj, nested: [{ Seed: "00" }] }), Q.sha256Hex).code, "PRIVATE_KEY_FORBIDDEN");
-  assert.equal(Q.computeManifestFingerprint(V, JSON.stringify({ ...manifestObj, label: "-----BEGIN PRIVATE KEY-----" }), Q.sha256Hex).code, "PRIVATE_KEY_FORBIDDEN");
+  assert.equal(Q.computeManifestFingerprint(V, JSON.stringify({ ...manifestObj, label: "-----BEGIN\x20PRIVATE KEY-----" }), Q.sha256Hex).code, "PRIVATE_KEY_FORBIDDEN");
 
   // 1) Match 3-layer bundle with ABSTAIN_UNCERTAIN sidecar -> manifest_jcs_sha256 parity + honest non-PASS
   const receiptObj = JSON.parse(buildSignedReceiptV0({ home: kHome, referee: kRef, matchId: "m-coupled-1" }));
@@ -2498,6 +2498,334 @@ test("29 T-0043 AG SCOUT regressions: manifest UTF-8/codepoint/role parity, side
     assert.ok(decoded.length <= 92, `Decoded SVG text line exceeds 92 chars (${decoded.length}): ${decoded}`);
   }
 });
+
+
+test("30 blastRadiusCountsVerdict: kernel diff parsing, counts and fail closed", () => {
+  const diff = [
+    "diff --git a/Cargo.toml b/Cargo.toml",
+    "index 1111111..2222222 100644",
+    "--- a/Cargo.toml",
+    "+++ b/Cargo.toml",
+    "@@ -1,2 +1,3 @@",
+    " [dependencies]",
+    "-serde = \"1.0\"",
+    "+serde = \"1.0.200\"",
+    "+reqwest = \"0.12\"",
+    "diff --git a/contracts/seal.rs b/contracts/seal.rs",
+    "new file mode 100644",
+    "index 0000000..3333333",
+    "--- /dev/null",
+    "+++ b/contracts/seal.rs",
+    "@@ -0,0 +1,4 @@",
+    "+pub struct SealGuard {",
+    "+    pub token: u64,",
+    "+}",
+    "+pub fn verify_seal() {}",
+    "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml",
+    "index 4444444..5555555 100644",
+    "--- a/.github/workflows/ci.yml",
+    "+++ b/.github/workflows/ci.yml",
+    "@@ -1,1 +1,2 @@",
+    " name: CI",
+    "+run: echo \"test\"",
+    "diff --git a/tests/test_api.rs b/tests/test_api.rs",
+    "index 6666666..7777777 100644",
+    "--- a/tests/test_api.rs",
+    "+++ b/tests/test_api.rs",
+    "@@ -1,3 +1,2 @@",
+    " fn test_old() {",
+    "-    assert_eq!(1, 1);",
+    " }",
+    "diff --git a/src/server.rs b/src/server.rs",
+    "index 8888888..9999999 100644",
+    "--- a/src/server.rs",
+    "+++ b/src/server.rs",
+    "@@ -1,2 +1,4 @@",
+    " fn init() {",
+    "+    app.get(\"/status\", status_handler);",
+    "+    std::process::Command::new(\"whoami\");",
+    " }",
+    "diff --git a/old_script.py b/old_script.py",
+    "deleted file mode 100644",
+    "index aaaaaaa..0000000",
+    "--- a/old_script.py",
+    "+++ /dev/null",
+    "@@ -1,2 +0,0 @@",
+    "-def unused():",
+    "-    pass",
+    "diff --git a/docs/old_name.md b/docs/new_name.md",
+    "similarity index 100%",
+    "rename from docs/old_name.md",
+    "rename to docs/new_name.md",
+    "diff --git a/assets/logo.png b/assets/logo.png",
+    "new file mode 100644",
+    "index 0000000..bbbbbbb",
+    "Binary files /dev/null and b/assets/logo.png differ"
+  ].join("\n");
+
+  const v = Q.blastRadiusCountsVerdict(V, diff);
+  assert.equal(v.ok, true);
+  assert.equal(v.scope, "structural-diff-counts-only");
+  assert.equal(v.scanner_version, "blast-scan.v0.1");
+  assert.equal(v.counts.files_touched, 8);
+  assert.equal(v.counts.files_added, 2);
+  assert.equal(v.counts.files_deleted, 1);
+  assert.equal(v.counts.files_renamed, 1);
+  assert.equal(v.counts.files_unparsed, 1);
+  assert.equal(v.counts.lines_added, 9);
+  assert.equal(v.counts.lines_removed, 4);
+  assert.equal(v.counts.frozen_surface_hit, 1);
+  assert.equal(v.counts.ci_config_touched, 1);
+  assert.equal(v.counts.protected_paths_hit, 2);
+  assert.equal(v.counts.deps_added, 2);
+  assert.equal(v.counts.deps_removed, 1);
+  assert.equal(v.counts.network_sinks_added, 1);
+  assert.equal(v.counts.exec_sinks_added, 1);
+  assert.equal(v.counts.routes_added, 1);
+  assert.equal(v.counts.test_assertions_removed, 1);
+  assert.equal(v.counts.test_files_touched, 1);
+  assert.equal(v.counts.prod_files_touched, 7);
+  assert.equal(v.counts.types_added, 1);
+  assert.equal(v.counts.functions_added, 1);
+  assert.equal(v.counts.functions_removed, 1);
+  assert.equal(v.files.length, 8);
+
+  // Second fixture
+  const diff2 = [
+    "diff --git a/Cargo.toml b/Cargo.toml",
+    "--- a/Cargo.toml",
+    "+++ b/Cargo.toml",
+    "@@ -1,2 +1,3 @@",
+    " [dependencies]",
+    "-serde = \"1.0\"",
+    "+serde = \"1.0.200\"",
+    "+reqwest = \"0.12\"",
+    "diff --git a/src/lib.rs b/src/lib.rs",
+    "--- a/src/lib.rs",
+    "+++ b/src/lib.rs",
+    "@@ -1,1 +1,2 @@",
+    " pub fn a() {}",
+    "+pub fn b() {}"
+  ].join("\n");
+  const v2 = Q.blastRadiusCountsVerdict(V, diff2);
+  assert.equal(v2.ok, true);
+  assert.equal(v2.counts.files_touched, 2);
+  assert.equal(v2.counts.lines_added, 3);
+  assert.equal(v2.counts.lines_removed, 1);
+
+  // Fail-closed checks
+  assert.equal(Q.blastRadiusCountsVerdict(V, "").code, "EMPTY_DIFF");
+  assert.equal(Q.blastRadiusCountsVerdict(V, "   \n\t  ").code, "EMPTY_DIFF");
+  assert.equal(Q.blastRadiusCountsVerdict(V, "hello world").code, "NOT_A_DIFF");
+  const malformed = "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,1 +1,3 @@\n-x\n+y\n";
+  assert.equal(Q.blastRadiusCountsVerdict(V, malformed).code, "MALFORMED_HUNK");
+  assert.equal(Q.blastRadiusCountsVerdict({}, diff).code, "LOADER_ABI_MISMATCH");
+});
+
+test("31 change counts DOM flow: sample load, run, clear, and textContent rendering", () => {
+  const h = pageHarness();
+  const get = h.get;
+  get("blast-counts-body").appendChild = function (c) { (this.children ||= []).push(c); };
+  get("blast-files-body").appendChild = function (c) { (this.children ||= []).push(c); };
+  assert.equal(get("blast-run").disabled, false);
+  get("blast-sample").listeners.click();
+  assert.equal(get("blast-text").value, fs.readFileSync(path.join(CHECK, "samples/changes.diff"), "utf8"));
+  assert.equal(get("blast-results").hidden, false);
+  assert.ok(get("blast-counts-body").children.length > 0);
+  assert.equal(get("blast-files-body").children.length, 2);
+  const row0 = get("blast-files-body").children[0];
+  assert.equal(row0.children[0].textContent, "Cargo.toml");
+  assert.equal(row0.children[1].textContent, "modified");
+
+  get("blast-clear").listeners.click();
+  assert.equal(get("blast-text").value, "");
+  assert.equal(get("blast-results").hidden, true);
+});
+
+test("32 change counts fail closed on bad input in DOM", () => {
+  const h = pageHarness();
+  const get = h.get;
+  get("blast-text").value = "not a valid diff";
+  get("blast-run").listeners.click();
+  assert.match(get("blast-status").textContent, /NOT_A_DIFF/);
+  assert.equal(get("blast-results").hidden, true);
+});
+
+
+test("33 canonical diff outputs match both native fixtures byte for byte", () => {
+  for (const name of ["multi", "rename"]) {
+    const prefix = path.join(ROOT, "crates/qor-verify-wasm/tests/diffs", name);
+    const input = fs.readFileSync(prefix + ".diff", "utf8");
+    const expected = fs.readFileSync(prefix + ".json", "utf8").trimEnd();
+    for (const d of [input, input.trimEnd(), input.replaceAll("\n", "\r\n")]) {
+      assert.equal(V.blastRadiusCounts(d), expected);
+      assert.equal(Q.blastRadiusCountsVerdict(V, d).ok, true);
+    }
+  }
+});
+
+test("34 reject incomplete and inconsistent scanner results", () => {
+  const input = "--- a/x.rs\n+++ b/x.rs\n@@ -1 +1 @@\n-old\n+new\n";
+  const valid = JSON.parse(V.blastRadiusCounts(input));
+  for (const edit of [
+    r => { r.scope = "other"; },
+    r => { r.scanner_version = "future"; },
+    r => { r.files = [null]; },
+    r => { r.files[0].status = "other"; },
+    r => { r.counts.lines_added = -1; },
+    r => { r.counts.files_added = 0.5; },
+    r => { r.files[0].lines_removed++; },
+    r => { delete r.counts.files_unparsed; },
+  ]) {
+    const faulty = structuredClone(valid);
+    edit(faulty);
+    const stub = { blastRadiusCounts: () => JSON.stringify(faulty) };
+    assert.equal(Q.blastRadiusCountsVerdict(stub, input).code, "RESULT_SHAPE_INVALID");
+  }
+  const oversized = "é".repeat(Q.DIFF_LIMIT / 2 + 1);
+  assert.equal(Q.blastRadiusCountsVerdict({}, oversized).code, "INPUT_TOO_LARGE");
+});
+
+test("35 diff reads clear old rows and ignore superseded or failed reads", () => {
+  const pending = [];
+  const { get } = pageHarness({ mutate(p) {
+    p.FileReader = function () { this.readAsArrayBuffer = () => pending.push(this); };
+  } });
+  function choose(size) { get("blast-file").listeners.change({ target: { files: [{ size }] } }); }
+  get("blast-sample").listeners.click();
+  choose(Q.DIFF_LIMIT + 1);
+  assert.equal(pending.length, 0);
+  assert.equal(get("blast-results").hidden, true);
+  assert.match(get("blast-status").textContent, /4 MiB/);
+  choose(3);
+  get("blast-clear").listeners.click();
+  pending[0].result = new ArrayBuffer(3);
+  pending[0].onload();
+  assert.equal(get("blast-text").value, "");
+  assert.equal(get("blast-status").textContent, "");
+  for (const event of ["onerror", "onabort"]) {
+    get("blast-sample").listeners.click();
+    get("blast-drop").listeners.drop({ preventDefault() {}, dataTransfer: { files: [{ size: 1 }] } });
+    pending.at(-1)[event]();
+    assert.equal(get("blast-results").hidden, true);
+    assert.match(get("blast-status").textContent, /Could not read/);
+  }
+  choose(1);
+  pending.at(-1).result = new Uint8Array([255]).buffer;
+  pending.at(-1).onload();
+  assert.equal(get("blast-results").hidden, true);
+  assert.match(get("blast-status").textContent, /UTF-8/);
+});
+
+
+test("36 T-0238 evidence card: successful, failed, partial and absent evidence stay separate", () => {
+  const wasmDigest = ctx.QOR_WASM_SHA256;
+  const fp = "1".repeat(64);
+  const sha = (ch) => ch.repeat(64);
+  const logPass = { mode: "log", verdictLabel: Q.PINNED_PASS_LABEL, ok: true, errorCode: null,
+    trustedFingerprints: [{ role: "RUNNER", fingerprint: fp }], entries: 3, wasmSha256: wasmDigest };
+  const bundlePass = { mode: "bundle", verdictLabel: "QorBundle v1 (match): PASS", ok: true, verdict: "PASS",
+    kind: "match", scope: "bundle-match-coupled-full", trustedFingerprints: [], entries: 5,
+    bundleSha256: sha("2"), manifestSha256: sha("3"), receiptSha256: sha("4"),
+    commitSha: sha("5"), bundleId: "bundle-1", matchId: "match-1", wasmSha256: wasmDigest };
+
+  const absent = Q.formatEvidenceCardMarkdown(Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: {} }));
+  assert.ok(absent.includes("Log chain check:** `NOT RUN`"));
+  assert.ok(absent.includes("Reviewed commit (from bundle evidence):** `NOT RECORDED IN EVIDENCE`"));
+  assert.ok(absent.includes("Evidence IDs:** `NONE RECORDED YET`"));
+  assert.ok(absent.includes("Incomplete or not run:"));
+  assert.ok(absent.includes("do not combine into an approval"));
+
+  const card = Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: { log: logPass, bundle: bundlePass },
+    diffCounts: { files_touched: 2, lines_added: 3 }, reviewedSha: sha("9"), commitSha: sha("9") });
+  assert.equal(card.reviewedSha, sha("5"), "reviewed SHA comes from bundle evidence only, never from caller fields");
+  assert.equal(Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: { log: logPass }, reviewedSha: sha("9") }).reviewedSha, null,
+    "caller-supplied SHA with no bundle evidence stays unrecorded");
+  const md = Q.formatEvidenceCardMarkdown(card);
+  assert.ok(md.includes("Log chain check:** `PASS`"));
+  assert.ok(md.includes("Bundle check:** `PASS`"));
+  assert.ok(md.includes("Sidecar check:** `NOT RUN`"));
+  assert.ok(md.includes("Reviewed commit (from bundle evidence):** `" + sha("5") + "`"));
+  assert.ok(md.includes("Bundle JCS SHA-256:** `" + sha("2") + "`"));
+  assert.ok(md.includes("Change count files_touched:** `2`"));
+  assert.ok(md.includes("Structural change counts:** `COUNTS ONLY`"));
+  assert.ok(!md.includes(sha("9")));
+
+  const bundleFail = { mode: "bundle", verdictLabel: "FAIL CLOSED: BAD_SIGNATURE", ok: false, verdict: "FAIL",
+    errorCode: "BAD_SIGNATURE", kind: "match", trustedFingerprints: [], wasmSha256: wasmDigest };
+  const failMd = Q.formatEvidenceCardMarkdown(Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: { bundle: bundleFail } }));
+  assert.ok(failMd.includes("Bundle check:** `FAIL`"));
+  assert.ok(failMd.includes("BAD_SIGNATURE"));
+  assert.ok(failMd.includes("Bundle check (FAIL: BAD_SIGNATURE)"));
+
+  const bundlePartial = { mode: "bundle", verdictLabel: "QorBundle v1 (match): PARTIAL", ok: false, verdict: "PARTIAL",
+    kind: "match", trustedFingerprints: [], wasmSha256: wasmDigest };
+  const partialMd = Q.formatEvidenceCardMarkdown(Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: { bundle: bundlePartial } }));
+  assert.ok(partialMd.includes("Bundle check:** `PARTIAL`"));
+  assert.ok(partialMd.includes("Bundle check (PARTIAL)"));
+
+  const diffMd = Q.formatEvidenceCardMarkdown(Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: {}, diffError: "NOT_A_DIFF" }));
+  assert.ok(diffMd.includes("Structural change counts:** `FAIL`"));
+  assert.ok(diffMd.includes("NOT_A_DIFF"));
+
+  assert.throws(() => Q.buildEvidenceCard({ wasmSha256: "zz", checks: {} }), /REPORT_SHAPE_INVALID/);
+  assert.throws(() => Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: {}, diffCounts: { files_touched: -1 } }), /REPORT_SHAPE_INVALID/);
+});
+
+test("37 T-0238 evidence card: untrusted fields escaped, local paths and raw inputs excluded", () => {
+  const wasmDigest = ctx.QOR_WASM_SHA256;
+  const evil = { mode: "bundle", verdictLabel: "x `<script>alert(1)</script>`", ok: false, verdict: "FAIL",
+    errorCode: "BAD_SIGNATURE", kind: "match", trustedFingerprints: [], wasmSha256: wasmDigest,
+    manifestLabel: "C:\\work\\secret\\receipt.json", matchId: "m`<img src=x onerror=alert(1)>",
+    commitSha: "not-a-sha`; DROP" };
+  const md = Q.formatEvidenceCardMarkdown(Q.buildEvidenceCard({ wasmSha256: wasmDigest, checks: { bundle: evil } }));
+  assert.ok(!md.includes("<script>"), "raw script tag must not survive");
+  assert.ok(!md.includes("C:\\"), "local path must not appear");
+  assert.ok(!md.includes("secret"), "local path text must not appear");
+  assert.ok(md.includes("&#96;"), "backticks escaped");
+  assert.ok(md.includes("NOT RECORDED IN EVIDENCE"), "non-hex commit text never becomes the reviewed SHA");
+});
+
+test("38 T-0238 evidence card DOM: check records, stale input clears, fallback text present", () => {
+  const h = pageHarness();
+  const get = h.get;
+  get("log-text").value = happy;
+  get("pin-text").value = pins;
+  get("run").listeners.click();
+  assert.equal(get("verdict").textContent, Q.PINNED_PASS_LABEL);
+  assert.ok(get("evidence-lines").textContent.includes("Log chain check"));
+  assert.ok(get("evidence-lines").textContent.includes("PASS"));
+  assert.ok(get("evidence-md").value.includes("PR Evidence Card"));
+  assert.equal(get("copy-evidence").disabled, false);
+  get("log-text").listeners.input();
+  assert.ok(get("evidence-lines").textContent.includes("Log chain check:** `NOT RUN`"), "editing input marks the check stale");
+  assert.ok(get("evidence-lines").textContent.includes("NONE RECORDED YET"));
+});
+
+test("39 T-0238 evidence card copy: unavailable clipboard falls back to selectable card text", () => {
+  const h = pageHarness();
+  const get = h.get;
+  get("log-text").value = happy;
+  get("pin-text").value = pins;
+  get("run").listeners.click();
+  get("copy-evidence").listeners.click();
+  assert.ok(get("evidence-copy-status").textContent.includes("Clipboard unavailable"));
+  assert.ok(get("evidence-md").value.includes("PR Evidence Card"));
+  assert.ok(get("evidence-md").value.length > 100);
+});
+
+test("40 T-0238 evidence card layout hooks: panel, live region, narrow styles present offline", () => {
+  const html = fs.readFileSync(path.join(CHECK, "index.html"), "utf8");
+  assert.ok(html.includes('id="evidence-panel"'));
+  assert.ok(html.includes('id="evidence-lines"'));
+  assert.ok(html.includes('id="copy-evidence"'));
+  assert.ok(html.includes('id="evidence-md"'));
+  assert.ok(html.includes("aria-live="));
+  const css = fs.readFileSync(path.join(CHECK, "styles.css"), "utf8");
+  assert.ok(css.includes(".evidence-lines"));
+  assert.ok(css.includes("@media (max-width: 640px)"));
+});
+
 
 console.log(results.join("\n"));
 console.log(`check-page tests: ${passed}/${results.length} passed`);

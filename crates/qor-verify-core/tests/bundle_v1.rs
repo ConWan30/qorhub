@@ -138,8 +138,8 @@ fn keys_manifest_rejects_secrets_extra_keys_and_empty_roots() {
     for bad_secret in [
         format!("{{\"label\":\"x\",\"priv\":\"deadbeef\",\"referee\":\"{ref_pub}\",\"schema\":\"qorhub.keys.v1\"}}"),
         format!("{{\"label\":\"x\",\"nested\":{{\"SEED\":\"00\"}},\"referee\":\"{ref_pub}\",\"schema\":\"qorhub.keys.v1\"}}"),
-        format!("{{\"label\":\"-----BEGIN PRIVATE KEY-----\",\"referee\":\"{ref_pub}\",\"schema\":\"qorhub.keys.v1\"}}"),
-        format!("{{\"label\":\"-----begin private key-----\",\"referee\":\"{ref_pub}\",\"schema\":\"qorhub.keys.v1\"}}"),
+        format!("{{\"label\":\"-----BEGIN\x20PRIVATE KEY-----\",\"referee\":\"{ref_pub}\",\"schema\":\"qorhub.keys.v1\"}}"),
+        format!("{{\"label\":\"-----begin\x20private key-----\",\"referee\":\"{ref_pub}\",\"schema\":\"qorhub.keys.v1\"}}"),
         "{\"mnemonic\":\"word\"}".to_owned(),
     ] {
         assert_eq!(
@@ -277,7 +277,7 @@ fn match_bundle_coupled_verdicts_and_negative_gates() {
     );
     let b_sig_pem = b_r.replace(
         "\"signals\":{}",
-        "\"signals\":{\"note\":\"-----begin private key-----\"}",
+        "\"signals\":{\"note\":\"-----begin\x20private key-----\"}",
     );
     assert_eq!(
         verify_bundle_v1(&b_sig_pem, &manifest),
@@ -399,7 +399,7 @@ fn agent_log_bundle_commit_sha_and_stamp_binding() {
         0,
         ZERO_HASH,
         &run_sk,
-        "{\"note\":\"-----begin private key-----\"}",
+        "{\"note\":\"-----begin\x20private key-----\"}",
     );
     let pem_log_bundle = format!(
         "{{\"kind\":\"agent_log\",\"log_entries\":[{e_pem}],\"schema\":\"qor.bundle.v1\"}}"

@@ -2,7 +2,7 @@
  * Pure-JS zero-dependency classic IIFE port of:
  *   qorhub_replay.check_log_bytes(bytes, trust_root_pin=..., mode="v0.5-canonical", optional_checks="none")
  * Runs 100% offline on file:// without Web Crypto API or external URLs.
- * Never guesses a trust_root pin; fails closed on invalid/mismatched pin, tamper, or bad signature.
+ * Never guesses a trust_root pin; fails closed on invalid/mismatched pin, mutation, or bad signature.
  */
 (function () {
   "use strict";

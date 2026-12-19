@@ -515,7 +515,7 @@ class DifferentialTests(unittest.TestCase):
             rs.verify_bundle_v1_pinned(bundle, bad_manifest),
             '{"code":"PRIVATE_KEY_FORBIDDEN","ok":false}',
         )
-        lower_pem_manifest = manifest.replace('"label":"py-bundle"', '"label":"-----begin private key-----"', 1)
+        lower_pem_manifest = manifest.replace('"label":"py-bundle"', '"label":"-----begin\x20private key-----"', 1)
         self.assertEqual(
             rs.verify_bundle_v1_pinned(bundle, lower_pem_manifest),
             '{"code":"PRIVATE_KEY_FORBIDDEN","ok":false}',

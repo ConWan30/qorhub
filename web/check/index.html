@@ -23,7 +23,7 @@
     <p class="eyebrow" id="selection">Checking the sample…</p>
     <div id="pilot-verdict" class="verdict idle" role="status">Waiting for the checker…</div>
     <div class="track-btns">
-      <button type="button" disabled id="pr-tampered">Now tamper it</button>
+      <button type="button" disabled id="pr-tampered">Now edit it</button>
       <button type="button" class="secondary" disabled id="pr-valid">Check original log</button>
     </div>
     <p class="hint" id="sample-note">Compare the original log with an edited copy. Both use the same example key. No files are changed.</p>
@@ -312,6 +312,50 @@
       <span id="copy-status" class="hint" role="status" aria-live="polite"></span>
     </div>
     <details><summary>Kernel output (canonical JSON)</summary><pre id="raw"></pre></details>
+  </section>
+
+  <section id="blast-panel" class="card wide" aria-labelledby="blast-h">
+    <h2 id="blast-h">Change counts (unified diff)</h2>
+    <p class="hint">Local structural signals computed in your browser from unified diff text. Zero server upload, zero network calls. These counts are heuristics (dynamic imports, generated code, and unsupported languages can evade them).</p>
+    <div id="blast-drop" class="drop" tabindex="0">Drop a unified diff file here, or <label class="pick">choose a file<input id="blast-file" type="file" accept=".diff,.patch,.txt,text/plain"></label></div>
+    <textarea id="blast-text" rows="8" spellcheck="false" placeholder="...or paste git unified diff here"></textarea>
+    <div class="blast-actions">
+      <button id="blast-run" type="button" disabled>Count changes</button>
+      <button id="blast-sample" type="button" class="secondary">Load sample diff</button>
+      <button id="blast-clear" type="button" class="secondary">Clear</button>
+    </div>
+    <div id="blast-status" class="hint" role="status" aria-live="polite"></div>
+    <div id="blast-results" hidden>
+      <h3>Structural counts</h3>
+      <div class="table-wrap">
+        <table id="blast-counts-table" class="data-table">
+          <thead><tr><th>Metric</th><th>Count</th></tr></thead>
+          <tbody id="blast-counts-body"></tbody>
+        </table>
+      </div>
+      <h3>Touched files</h3>
+      <div class="table-wrap">
+        <table id="blast-files-table" class="data-table">
+          <thead><tr><th>Path</th><th>Status</th><th>+ Lines</th><th>- Lines</th><th>Test?</th><th>Frozen Surface?</th></tr></thead>
+          <tbody id="blast-files-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="evidence-panel" class="card wide evidence-card" aria-labelledby="evidence-h">
+    <h2 id="evidence-h">PR Evidence Card</h2>
+    <p class="hint">One compact card for the checks you ran on this device. Checks stay separate: results and counts do not combine into an approval, and a value no check recorded stays marked missing. Nothing is posted or uploaded. Raw inputs, secrets, and local paths never appear on the card.</p>
+    <div id="evidence-lines" class="evidence-lines" role="status" aria-live="polite">No check run yet. Run a check above, then return here.</div>
+    <div class="copy-bar">
+      <button id="copy-evidence" type="button" class="secondary" hidden disabled>Copy evidence card</button>
+      <span id="evidence-copy-status" class="hint" role="status" aria-live="polite"></span>
+    </div>
+    <details>
+      <summary>Card text (select and copy manually if the clipboard is unavailable)</summary>
+      <label class="pick small" for="evidence-md">Evidence card Markdown</label>
+      <textarea id="evidence-md" rows="10" readonly spellcheck="false" aria-label="Evidence card Markdown"></textarea>
+    </details>
   </section>
 
   <section class="card wide" aria-labelledby="self-h">

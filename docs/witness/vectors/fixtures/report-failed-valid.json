@@ -1,0 +1,5 @@
+{
+  "schema": "qor-witness-report/v0",
+  "status": "FAILED",
+  "reason": "BAD_SIGNATURE"
+}

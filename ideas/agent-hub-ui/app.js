@@ -238,7 +238,7 @@
     } else if (report.verdict === "ACCEPT") {
       modeTag = "LOCAL SIGNED LOG · v0.5-canonical -> ACCEPT";
       note =
-        "Verified " +
+        "Checked " +
         entries.length +
         " signed canonical entry lines in " +
         fileName +
@@ -248,7 +248,7 @@
     } else if (report.verdict === "HOLD") {
       modeTag = "LOCAL SIGNED LOG · HOLD DEADBOLT (EXIT 10)";
       note =
-        "Signatures verified cleanly across " +
+        "Signatures checked cleanly across " +
         entries.length +
         " lines, and replay rules triggered fail-closed HOLD (" +
         ((taskObj && taskObj.codes.join(", ")) || "HOLD") +
@@ -256,7 +256,7 @@
     } else {
       modeTag = "LOCAL SIGNED LOG · " + report.verdict + " (EXIT " + report.exit_code + ")";
       note =
-        "Verified " +
+        "Checked " +
         entries.length +
         " signed lines in " +
         fileName +
@@ -1100,7 +1100,7 @@
           EL.loadedFileMeta.textContent = model.fileName + " · " + model.summaryMismatch;
         } else {
           EL.loadedFileMeta.textContent =
-            model.fileName + " · " + model.entries.length + " lines verified (" + model.report.verdict + ")";
+            model.fileName + " · " + model.entries.length + " lines checked (" + model.report.verdict + ")";
         }
       }
     }
@@ -1114,7 +1114,7 @@
       EL.logHeadShort.textContent = "NONE";
       EL.stageModeTag.textContent = "OFFLINE FILE:// SIGNED LOG LOADER";
       EL.scenarioNoteText.textContent =
-        "Select or drop a local signed log.jsonl (and optional summary.json). Every line is verified locally via v0.5-canonical Ed25519 + JCS against the explicit trust_root pin.";
+        "Select or drop a local signed log.jsonl (and optional summary.json). Every line is checked locally via v0.5-canonical Ed25519 + JCS against the explicit trust_root pin.";
       EL.heroStage.classList.remove("is-hold-locked", "is-reject-locked");
       return;
     }
@@ -1377,7 +1377,7 @@
       EL.mockLaneBanner.textContent = "";
     }
 
-    /* Collect events from either active verified prefix or the explicit MOCK unsigned demo */
+    /* Collect events from either active checked prefix or the explicit MOCK unsigned demo */
     var laneStats = {};
     for (var d = 0; d < defs.length; d += 1) {
       laneStats[defs[d].id] = { count: 0, actorCounts: {}, metaNotes: {} };
@@ -1481,7 +1481,7 @@
       var emptyH = document.createElement("span");
       emptyH.className = "mono";
       emptyH.style.color = "var(--text-muted)";
-      emptyH.textContent = "No verified entries loaded yet.";
+      emptyH.textContent = "No checked entries loaded yet.";
       EL.handoffTimeline.appendChild(emptyH);
     } else {
       EL.handoffSummaryText.textContent =

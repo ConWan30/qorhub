@@ -7,6 +7,7 @@ use qor_verify_core::hash_stamp::{
 };
 use qor_verify_core::sidecar::SIDECAR_SIGNING_DOMAIN;
 use qor_verify_wasm::{
+    blast_radius_counts,
     canonicalize_jcs, run_conformance_vectors, verify_bundle_v1_pinned,
     verify_hash_stamp_v1_pinned, verify_log_chain, verify_log_chain_pinned,
     verify_receipt_v0_pinned, verify_sidecar_v1,
@@ -558,4 +559,147 @@ fn verify_hash_stamp_and_bundle_v1_pinned_wasm() {
         get(&b_priv, "code").as_str(),
         Some("PRIVATE_KEY_FORBIDDEN")
     );
+}
+
+#[test]
+fn blast_radius_counts_comprehensive_fixture() {
+    let diff = r#"diff --git a/Cargo.toml b/Cargo.toml
+index 1111111..2222222 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,2 +1,3 @@
+ [dependencies]
+-serde = "1.0"
++serde = "1.0.200"
++reqwest = "0.12"
+diff --git a/contracts/seal.rs b/contracts/seal.rs
+new file mode 100644
+index 0000000..3333333
+--- /dev/null
++++ b/contracts/seal.rs
+@@ -0,0 +1,4 @@
++pub struct SealGuard {
++    pub token: u64,
++}
++pub fn verify_seal() {}
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 4444444..5555555 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,1 +1,2 @@
+ name: CI
++run: echo "test"
+diff --git a/tests/test_api.rs b/tests/test_api.rs
+index 6666666..7777777 100644
+--- a/tests/test_api.rs
++++ b/tests/test_api.rs
+@@ -1,3 +1,2 @@
+ fn test_old() {
+-    assert_eq!(1, 1);
+ }
+diff --git a/src/server.rs b/src/server.rs
+index 8888888..9999999 100644
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -1,2 +1,4 @@
+ fn init() {
++    app.get("/status", status_handler);
++    std::process::Command::new("whoami");
+ }
+diff --git a/old_script.py b/old_script.py
+deleted file mode 100644
+index aaaaaaa..0000000
+--- a/old_script.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-def unused():
+-    pass
+diff --git a/docs/old_name.md b/docs/new_name.md
+similarity index 100%
+rename from docs/old_name.md
+rename to docs/new_name.md
+diff --git a/assets/logo.png b/assets/logo.png
+new file mode 100644
+index 0000000..bbbbbbb
+Binary files /dev/null and b/assets/logo.png differ
+"#;
+
+    let res1 = blast_radius_counts(diff);
+    let res2 = blast_radius_counts(diff);
+    // Determinism
+    assert_eq!(res1, res2);
+
+    let out = parse_out(&res1);
+    assert_eq!(get(&out, "ok"), &Value::Bool(true));
+    assert_eq!(get(&out, "scope").as_str(), Some("structural-diff-counts-only"));
+    assert_eq!(get(&out, "scanner_version").as_str(), Some("blast-scan.v0.1"));
+
+    let c = get(&out, "counts");
+    assert_eq!(get(c, "files_touched"), &Value::Int(8));
+    assert_eq!(get(c, "files_added"), &Value::Int(2));
+    assert_eq!(get(c, "files_deleted"), &Value::Int(1));
+    assert_eq!(get(c, "files_renamed"), &Value::Int(1));
+    assert_eq!(get(c, "files_unparsed"), &Value::Int(1));
+    assert_eq!(get(c, "frozen_surface_hit"), &Value::Int(1));
+    assert_eq!(get(c, "ci_config_touched"), &Value::Int(1));
+    assert_eq!(get(c, "protected_paths_hit"), &Value::Int(2));
+    assert_eq!(get(c, "deps_added"), &Value::Int(2));
+    assert_eq!(get(c, "deps_removed"), &Value::Int(1));
+    assert_eq!(get(c, "network_sinks_added"), &Value::Int(1));
+    assert_eq!(get(c, "exec_sinks_added"), &Value::Int(1));
+    assert_eq!(get(c, "routes_added"), &Value::Int(1));
+    assert_eq!(get(c, "test_assertions_removed"), &Value::Int(1));
+    assert_eq!(get(c, "test_files_touched"), &Value::Int(1));
+    assert_eq!(get(c, "prod_files_touched"), &Value::Int(7));
+    assert_eq!(get(c, "types_added"), &Value::Int(1));
+    assert_eq!(get(c, "functions_added"), &Value::Int(1));
+    assert_eq!(get(c, "functions_removed"), &Value::Int(1));
+
+    // Headers +++ and --- are NOT counted as lines added or removed
+    assert_eq!(get(c, "lines_added"), &Value::Int(9));
+    assert_eq!(get(c, "lines_removed"), &Value::Int(4));
+
+    let files = get(&out, "files").as_array().expect("files array");
+    assert_eq!(files.len(), 8);
+
+    // Test CRLF normalization
+    let crlf_diff = diff.replace("\n", "\r\n");
+    let crlf_out = blast_radius_counts(&crlf_diff);
+    assert_eq!(crlf_out, res1);
+}
+
+#[test]
+fn blast_radius_fail_closed_error_codes() {
+    // Empty diff
+    let empty_out = parse_out(&blast_radius_counts(""));
+    assert_eq!(get(&empty_out, "ok"), &Value::Bool(false));
+    assert_eq!(get(&empty_out, "code").as_str(), Some("EMPTY_DIFF"));
+
+    let ws_out = parse_out(&blast_radius_counts("   \n\t  \r\n  "));
+    assert_eq!(get(&ws_out, "ok"), &Value::Bool(false));
+    assert_eq!(get(&ws_out, "code").as_str(), Some("EMPTY_DIFF"));
+
+    // Not a diff
+    let not_diff = parse_out(&blast_radius_counts("Hello world\nJust some regular text"));
+    assert_eq!(get(&not_diff, "ok"), &Value::Bool(false));
+    assert_eq!(get(&not_diff, "code").as_str(), Some("NOT_A_DIFF"));
+
+    // Malformed hunk (hunk header promises 3 lines added, but only provides 1)
+    let malformed = r#"diff --git a/foo.txt b/foo.txt
+index 1111111..2222222 100644
+--- a/foo.txt
++++ b/foo.txt
+@@ -1,1 +1,3 @@
+-old line
++new line
+"#;
+    let malformed_out = parse_out(&blast_radius_counts(malformed));
+    assert_eq!(get(&malformed_out, "ok"), &Value::Bool(false));
+    assert_eq!(get(&malformed_out, "code").as_str(), Some("MALFORMED_HUNK"));
+
+    // Input too large (over 4 MiB)
+    let big = "diff --git a/big.txt b/big.txt\n".to_string() + &"+line\n".repeat(800_000);
+    let big_out = parse_out(&blast_radius_counts(&big));
+    assert_eq!(get(&big_out, "ok"), &Value::Bool(false));
+    assert_eq!(get(&big_out, "code").as_str(), Some("INPUT_TOO_LARGE"));
 }

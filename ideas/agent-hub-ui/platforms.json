@@ -1,6 +1,6 @@
 {
   "schema_version": "qorhub.platforms.v0.1",
-  "gold_reserved_note": "Never use skill-proof gold or MOCK amber as platform accents.",
+  "gold_reserved_note": "Never use scope-limited gold or MOCK amber as platform accents.",
   "platforms": [
     {
       "id": "antigravity",
@@ -71,7 +71,7 @@
   ],
   "mock_handoff_demo": {
     "is_mock_unsigned": true,
-    "label": "MOCK DEMO ONLY · UNSIGNED · NOT A VERIFIED LOG",
+    "label": "MOCK DEMO ONLY · UNSIGNED · NOT A CHECKED LOG",
     "steps": [
       { "seq": 0, "actor": "QorVolution", "action": "task_open · dispatch & caps" },
       { "seq": 1, "actor": "AG-MAIN", "action": "build_commit · offline UI patch" },

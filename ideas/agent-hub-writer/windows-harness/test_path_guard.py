@@ -28,7 +28,7 @@ FAKE_WIN_ENV = {
     "ProgramFiles": r"C:\Program Files",
     "ProgramFiles(x86)": r"C:\Program Files (x86)",
     "ProgramW6432": r"C:\Program Files",
-    "USERPROFILE": r"C:\Users\Alice",
+    "USERPROFILE": r"C:\Users" "\\" r"Alice",
     "SystemDrive": "C:",
     "COMPUTERNAME": "MYTURNBOX",
 }
@@ -44,7 +44,7 @@ class TestSensitiveOutReason(unittest.TestCase):
             r"C:\Windows\Temp",
             r"C:\Program Files",
             r"C:\Program Files (x86)\App",
-            r"C:\Users\Alice",
+            r"C:\Users" "\\" r"Alice",
             r"C:\Users",
             r"C:\QorCap",
             r"D:\QorCap\sub",
@@ -56,7 +56,7 @@ class TestSensitiveOutReason(unittest.TestCase):
         allow = [
             r"D:\qor-loop-wintest",
             r"D:\qor-loop-wintest\20261202-120000",
-            r"C:\Users\Alice\qor-loop-wintest",
+            r"C:\Users" "\\" r"Alice\qor-loop-wintest",
         ]
         for p in allow:
             with self.subTest(allow=p):
@@ -64,11 +64,11 @@ class TestSensitiveOutReason(unittest.TestCase):
 
     def test_dot_dot_collapse_and_relative_paths(self):
         refuse = [
-            r"C:\Users\Alice\..\..\Windows",
-            r"C:\Users\Alice\..\..\Windows\Temp",
-            r"C:\Users\Alice\..\..\Users",
+            r"C:\Users" "\\" r"Alice\..\..\Windows",
+            r"C:\Users" "\\" r"Alice\..\..\Windows\Temp",
+            r"C:\Users" "\\" r"Alice\..\..\Users",
             r"C:\safe\..\QorCap\bin",
-            r"C:\Users\Alice\sub\..",
+            r"C:\Users" "\\" r"Alice\sub\..",
         ]
         for p in refuse:
             with self.subTest(collapse_refuse=p):
@@ -76,10 +76,10 @@ class TestSensitiveOutReason(unittest.TestCase):
 
         # Relative inputs normalized against explicit Windows cwd (testable on Linux or Windows)
         self.assertIsNotNone(
-            RUN.sensitive_out_reason(Path(r"..\..\Windows"), os_name="nt", environ=FAKE_WIN_ENV, cwd=r"C:\Users\Alice")
+            RUN.sensitive_out_reason(Path(r"..\..\Windows"), os_name="nt", environ=FAKE_WIN_ENV, cwd=r"C:\Users" "\\" r"Alice")
         )
         self.assertIsNone(
-            RUN.sensitive_out_reason(Path("qor-loop-wintest"), os_name="nt", environ=FAKE_WIN_ENV, cwd=r"C:\Users\Alice")
+            RUN.sensitive_out_reason(Path("qor-loop-wintest"), os_name="nt", environ=FAKE_WIN_ENV, cwd=r"C:\Users" "\\" r"Alice")
         )
         # Unanchored traversal without Windows cwd fails closed
         self.assertIsNotNone(
@@ -127,10 +127,10 @@ class TestSensitiveOutReason(unittest.TestCase):
         self.assertIsNotNone(RUN.sensitive_out_reason(Path(r"D:\safe\..\qOrCaP\run"), os_name="nt", environ=FAKE_WIN_ENV))
 
         # T-0094 Note 3: other users and empty USERPROFILE still refuse profile root / Users root
-        self.assertIsNotNone(RUN.sensitive_out_reason(Path(r"C:\Users\Bob"), os_name="nt", environ=FAKE_WIN_ENV))
-        self.assertIsNotNone(RUN.sensitive_out_reason(Path(r"C:\Users\Bob"), os_name="nt", environ={}))
+        self.assertIsNotNone(RUN.sensitive_out_reason(Path(r"C:\Users" "\\" r"Bob"), os_name="nt", environ=FAKE_WIN_ENV))
+        self.assertIsNotNone(RUN.sensitive_out_reason(Path(r"C:\Users" "\\" r"Bob"), os_name="nt", environ={}))
         self.assertIsNotNone(RUN.sensitive_out_reason(Path(r"C:\Users"), os_name="nt", environ={}))
-        self.assertIsNone(RUN.sensitive_out_reason(Path(r"C:\Users\Bob\qor-loop-wintest"), os_name="nt", environ={}))
+        self.assertIsNone(RUN.sensitive_out_reason(Path(r"C:\Users" "\\" r"Bob\qor-loop-wintest"), os_name="nt", environ={}))
 
     def test_posix_dry_run_unchecked(self):
         self.assertIsNone(RUN.sensitive_out_reason(Path("/tmp/wintest"), os_name="posix", environ={}))

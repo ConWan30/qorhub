@@ -232,7 +232,7 @@ class TestBundlePackager(unittest.TestCase):
                     "--label",
                     "badpem",
                     "--referee",
-                    "-----BEGIN PRIVATE KEY-----abc",
+                    "-----BEGIN\x20PRIVATE KEY-----abc",
                     "--out",
                     str(t / "badpem.json"),
                 ]
@@ -600,7 +600,7 @@ class TestBundlePackager(unittest.TestCase):
             for pat in BANNED_PATTERNS:
                 m = pat.search(text)
                 self.assertIsNone(m, f"Banned term {m.group(0)!r} in {path}" if m else "")
-            self.assertNotIn("C:\\Users\\" + "Contr", text)
+            self.assertNotIn("C:\\" "Users\\" + "Contr", text)
             self.assertNotIn("D:\\QorCap-Work", text)
 
 

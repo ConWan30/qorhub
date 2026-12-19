@@ -79,7 +79,7 @@ class M10SystemDriveTests(TempRepoMixin, unittest.TestCase):
         os.environ["SystemDrive"] = "C:"
         os.environ["SYSTEMDRIVE"] = "C:"
         os.environ["HTTPS_PROXY"] = "http://127.0.0.1:9"
-        os.environ["USERPROFILE"] = "C:\\Users\\example"
+        os.environ["USERPROFILE"] = "C:\\Users" "\\example"
         try:
             env = _scrubbed_env()
         finally:

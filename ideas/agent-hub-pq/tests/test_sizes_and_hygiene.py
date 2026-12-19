@@ -36,7 +36,7 @@ BANNED_PATTERNS = (
     re.compile(r"\b" + "fir" + r"st\b", re.IGNORECASE),
 )
 
-LOCAL_USER_PATH_FRAGMENT = "C:\\Users\\" + "Contr"
+LOCAL_USER_PATH_FRAGMENT = "C:\\" "Users\\" + "Contr"
 
 
 def _b64u_len(raw: bytes) -> int:

@@ -147,5 +147,5 @@ end to end on a temp git snapshot, environment scrubbing and normalize rules.
 * **`network_check`** for the `cli` adapter is UNMEASURED (no child-process socket detection).
 * **Windows junction refusal** is present in code and UNMEASURED (not run on Windows).
 
-Wording: skill-proof / fair-proof only. A reel is a record that a scripted run reproduced at
+Wording: scope-limited / scope-limited only. A reel is a record that a scripted run reproduced at
 one exact head, nothing more.

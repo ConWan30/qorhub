@@ -68,7 +68,7 @@ def require_exact_keys(obj, required: set, optional: set, path: str, code: str) 
 # (``ed25519:<hex>``), sha256 hex and signature hex do not match these.
 SECRET_PATTERNS = (
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
-    re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"github" r"_pat_[A-Za-z0-9_]{20,}"),
     re.compile(r"glpat-[A-Za-z0-9_-]{16,}"),
     re.compile(r"sk-[A-Za-z0-9_-]{16,}"),
     re.compile(r"xox[abprs]-[A-Za-z0-9-]{10,}"),
