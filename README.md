@@ -1,6 +1,8 @@
 # QorHub
 
-QorHub is a free, open-source tool that checks whether a match record, receipt or work log has changed since it was signed. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.
+QorHub is an open, offline **Post-Quantum Cryptographic Agent Security Verification Standard**. One Rust `no_std` kernel (`qor-verify-core`) checks signed agent work logs, receipts and bundles identically in a browser, in Python, in C and on constrained targets — with post-quantum hybrid signatures (IETF RFC 10073 `mldsa65-ed25519-sha512`), DSSE envelopes, hardened canonical JSON, Merkle session seals and graded machine verdicts that state exactly what was checked. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.
+
+The normative text is the [QorHub v2 Standard](docs/architecture/QORHUB_V2_STANDARD.md) (§1.1 strategic positioning, §2.4 graded verdicts and honest limits). Verification runs on your device or in your CI: no account, no upload, no hosted trust surface — the retired `qorhub.apps.grok.bot` service is no longer part of the trust story. Match records and QorTrio telemetry continue as a secondary Phase 3 physical-telemetry showcase on the same kernel.
 
 ## Try it in 60 seconds
 
@@ -8,8 +10,8 @@ QorHub is a free, open-source tool that checks whether a match record, receipt o
 
 ## Pick your path
 
-- **Track A · Developers** — [Issue a work log](docs/pilot/stage02/QUICKSTART.md) and check it with the [CLI or GitHub Action](actions/qorhub-verify/README.md).
-- **Track B · Leagues** — [Check a match sidecar](docs/pilot/stage02/LEAGUE-QUICKSTART.md) against a receipt. A signature cannot decide a winner.
+- **Track A · Developers (primary)** — [Issue a work log](docs/pilot/stage02/QUICKSTART.md) and check it with the [CLI or GitHub Action](actions/qorhub-verify/README.md). This is the v2 wedge: signed agent work, checked offline against caller-pinned keys.
+- **Track B · Leagues (Phase 3 showcase)** — [Check a match sidecar](docs/pilot/stage02/LEAGUE-QUICKSTART.md) against a receipt. A signature cannot decide a winner. Match tooling is maintained as the secondary physical-telemetry showcase, not the primary surface.
 
 ## Everything else
 
@@ -93,7 +95,7 @@ Package multi-layer match artifacts (`qor-receipt/v0`, optional `qortrio.sidecar
 
 ![MCP and A2A transcripts become logs. The Rust core supplies strict canonical JSON and Ed25519 checks to bindings with distinct scopes.](docs/assets/qorhub-architecture.svg)
 
-**01 · Replay agent work.** The [adapter](ideas/agent-hub-adapter/) turns recorded MCP and A2A calls into `qorhub.log.v0.6` entries. Builders and reviewers sign each hop. The [replay checker](ideas/agent-hub-checker/) evaluates the entire chain. The [end-to-end harness](ideas/agent-hub-e2e/) exercises seven mutation cases alongside the [34 conformance vectors](ideas/agent-hub-contract/vectors/conformance.v0.json).
+**01 · Replay agent work.** The [adapter](ideas/agent-hub-adapter/) turns recorded MCP and A2A calls into `qorhub.log.v0.6` entries. Builders and reviewers sign each hop. The [replay checker](ideas/agent-hub-checker/) evaluates the entire chain. The [end-to-end harness](ideas/agent-hub-e2e/) exercises seven edited-copy cases alongside the [34 conformance vectors](ideas/agent-hub-contract/vectors/conformance.v0.json).
 
 **02 · Check locally.** The [Rust kernel](crates/qor-verify-core/) exposes strict JSON and signature checks through [Wasm](crates/qor-verify-wasm/) and [PyO3](crates/qor-verify-py/). The [Forge gatekeeper](python/qorhub/forge/) applies Git policy. The [Learning Graph](python/qorhub/graph/) turns reviewed failures into budgeted preflight rules.
 
@@ -125,7 +127,7 @@ This repository was split out of `ConWan30/qor-loop` at commit `cba117f`.
 | `ideas/agent-hub-reel/` | Evidence ledger and reel verifier `qorhub_reel` |
 | `ideas/agent-hub-loop/` | Print-only synthetic one-task shadow loop `qorhub_loop` |
 | `ideas/agent-hub-runner/`, `ideas/agent-hub-tools/` | Repository scanner `qorhub_runner` and small tools `qorhub_tools` |
-| `ideas/agent-hub-e2e/` | End-to-end harness: real fixture git repository, one log spine, nine package interfaces, seven mutation cases |
+| `ideas/agent-hub-e2e/` | End-to-end harness: real fixture git repository, one log spine, nine package interfaces, seven edited-copy cases |
 | `ideas/agent-hub-adapter/` | MCP and A2A recorded-transcript adapter `qorhub_adapter` (offline) |
 | `ideas/agent-hub-pq/` | Post-quantum transition draft `qorhub_pq` (v0.7 draft, vectors) |
 | `ideas/agent-hub-ui/`, `ideas/agent-hub-console/` | Offline browser hash-chain viewer and replay console (open from `file://`) |

@@ -1,0 +1,29 @@
+[package]
+name = "qor-anchor"
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.88"
+license.workspace = true
+publish = false
+description = "QorAnchor Layer-3 Rail A clients: Rekor v2 hashedrekord, SCRAPI SCITT, RFC 3161 TSA + OpenTimestamps over a mockable transport"
+
+[features]
+default = []
+# Test-only: compiles the `qor_verify_cli --emit-fixture` signer.
+fixture = ["dep:ed25519-dalek", "dep:fips204"]
+
+[dependencies]
+qor-verify-core = { path = "../qor-verify-core" }
+ed25519-dalek = { workspace = true, optional = true }
+fips204 = { workspace = true, optional = true, features = ["ml-dsa-44", "ml-dsa-65"] }
+serde_json = "1"
+sha2.workspace = true
+ureq = { version = "=3.6.0", default-features = false, features = ["native-tls-no-default"] }
+
+[dev-dependencies]
+ed25519-dalek.workspace = true
+fips204 = { workspace = true, features = ["ml-dsa-44", "ml-dsa-65", "ml-dsa-87"] }
+slh-dsa.workspace = true
+qor-mcp-proxy = { path = "../qor-mcp-proxy" }
+sha2.workspace = true
+serde_json = "1"

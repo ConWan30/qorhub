@@ -94,4 +94,4 @@ If using `.github/workflows/` CI checks, always trigger on `pull_request` (never
 ## Scope boundary
 
 - **What this checks:** canonical JSON formatting, sidecar privacy invariants (`zeroized: true`, zero raw biometric samples), Ed25519 signature under the caller-pinned pubkey, and binding to the caller-supplied `qor-receipt/v0` JCS SHA-256 digest.
-- **What this does NOT establish:** it does **not** check the parent `qor-receipt/v0` file itself, does **not** establish who held the controller, does **not** decide a match winner, and does **not** substitute for league commissioner review. An `ABSTAIN_UNCERTAIN` or `PARTIAL` outcome is not an operational `PASS`.
+- **What this does NOT establish:** it does **not** check the parent `qor-receipt/v0` file itself, does **not** establish scope-limited the controller, does **not** decide a match winner, and does **not** substitute for league commissioner review. An `ABSTAIN_UNCERTAIN` or `PARTIAL` outcome is not an operational `PASS`.

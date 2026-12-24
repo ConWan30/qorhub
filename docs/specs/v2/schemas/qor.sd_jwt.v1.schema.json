@@ -1,0 +1,82 @@
+{
+  "$id": "https://qorhub.dev/schemas/qor.sd_jwt.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "then": {
+        "properties": {
+          "code": {
+            "const": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+          }
+        },
+        "required": [
+          "code",
+          "claims",
+          "disclosed",
+          "kb_checked"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": false
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "claims"
+          ]
+        },
+        "required": [
+          "code"
+        ]
+      }
+    }
+  ],
+  "description": "Outcome object returned by the RFC 9901 SD-JWT check (QorHub v2 Standard section 6.2 Tier 1). On success it carries only the processed, selectively disclosed claim set. Selective disclosure only: this outcome makes no cross-presentation unlinkability claim, and undisclosed claims are never reconstructed. The success code is module-scoped and is not a qor.verdict.v2 grade.",
+  "properties": {
+    "claims": {
+      "description": "Processed claim set with _sd and _sd_alg removed and disclosed claims inserted. Present only when ok is true.",
+      "type": "object"
+    },
+    "code": {
+      "description": "SDJWT_DISCLOSED_CLAIMS_CHECKED on success; an exact SDJWT_* rejection code on failure.",
+      "type": "string"
+    },
+    "disclosed": {
+      "description": "Number of disclosures matched and inserted.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "kb_checked": {
+      "description": "True when a key-binding JWT was present and checked against caller expectations.",
+      "type": "boolean"
+    },
+    "ok": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ok"
+  ],
+  "title": "qor.sd_jwt.v1 outcome",
+  "type": "object"
+}

@@ -421,6 +421,15 @@ button.secondary:enabled:hover, .mode-tab:enabled:hover {
 .verdict.idle { color: var(--muted); font-weight: 500; }
 
 .explain { color: var(--muted); overflow-wrap: anywhere; margin: 10px 0; }
+.honest-limits {
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+  margin: 10px 0;
+  padding: 8px 12px;
+  background: rgba(27, 26, 61, 0.35);
+  overflow-wrap: anywhere;
+  font-size: 0.95em;
+}
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

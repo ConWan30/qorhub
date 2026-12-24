@@ -1,4 +1,4 @@
-use qor_verify_core::{canonicalize, parse_strict, validate_key_id, VerifyError};
+use qor_verify_core::{canonicalize, parse_strict, validate_key_id, Value, VerifyError};
 
 fn err(input: &[u8]) -> VerifyError { parse_strict(input).unwrap_err() }
 
@@ -39,7 +39,7 @@ fn malformed_json_surrogates_and_key_ids_are_exact() {
 #[test]
 fn canonicalization_uses_utf16_key_order() {
     let value = parse_strict(br#"{"\uffff":1,"\ud800\udc00":2,"a":3,"b":4,"":0}"#).unwrap();
-    let expected = "{\"\":0,\"a\":3,\"b\":4,\"\u{10000}\":2,\"\u{ffff}\":1}";
+    let expected = "{\"\":0,\"a\":3,\"b\":4,\"𐀀\":2,\"￿\":1}";
     assert_eq!(String::from_utf8(canonicalize(&value)).unwrap(), expected);
 }
 
@@ -64,10 +64,116 @@ fn cr_inside_string_is_exact_cr_forbidden() {
 
 #[test]
 fn string_byte_boundaries_are_linear_and_exact() {
-    let body = "a".repeat(65_536);
-    let input = format!("{{\"s\":\"{}\"}}", body);
-    assert!(parse_strict(input.as_bytes()).is_ok());
-    let body = "a".repeat(65_537);
-    let input = format!("{{\"s\":\"{}\"}}", body);
-    assert_eq!(err(input.as_bytes()), VerifyError::JsonParseError);
+    #[cfg(not(miri))]
+    {
+        let body = "a".repeat(65_536);
+        let input = format!("{{\"s\":\"{}\"}}", body);
+        assert!(parse_strict(input.as_bytes()).is_ok());
+        let body = "a".repeat(65_537);
+        let input = format!("{{\"s\":\"{}\"}}", body);
+        assert_eq!(err(input.as_bytes()), VerifyError::JsonParseError);
+    }
+    #[cfg(miri)]
+    {
+        // Under Miri, exercise the ASCII chunk fast-path, escape path,
+        // multi-byte UTF-8 path, and control-char rejection without
+        // interpreting 131 KB of string bytes. The exact 65,536/65,537
+        // boundary runs natively and under ASAN.
+        let body = "a".repeat(512);
+        let input = format!("{{\"s\":\"{body}\"}}");
+        assert!(parse_strict(input.as_bytes()).is_ok());
+        let mixed = "{\"s\":\"abc\\n\\t\u{00e9}\u{10000}\\u0061\\ud800\\udc00xyz\"}";
+        assert!(parse_strict(mixed.as_bytes()).is_ok());
+        assert_eq!(err(b"{\"s\":\"bad\x01ctrl\"}"), VerifyError::JsonParseError);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// T-0295: BTreeSet duplicate-key tracking + explicit object member cap
+// ---------------------------------------------------------------------------
+
+fn object_with_members(count: usize) -> String {
+    let members: Vec<String> = (0..count).map(|i| format!("\"k{i}\":{i}")).collect();
+    format!("{{{}}}", members.join(","))
+}
+
+#[test]
+fn object_member_cap_boundary_is_exact_t0295() {
+    use qor_verify_core::jcs::MAX_OBJECT_MEMBERS;
+    assert_eq!(MAX_OBJECT_MEMBERS, 1024);
+    let at_cap = parse_strict(object_with_members(MAX_OBJECT_MEMBERS).as_bytes())
+        .expect("object with exactly MAX_OBJECT_MEMBERS members is accepted");
+    match at_cap {
+        Value::Object(rows) => assert_eq!(rows.len(), MAX_OBJECT_MEMBERS),
+        other => panic!("expected object, got {other:?}"),
+    }
+    assert_eq!(
+        err(object_with_members(MAX_OBJECT_MEMBERS + 1).as_bytes()),
+        VerifyError::ObjectMemberOverflow
+    );
+    // Nested objects are capped per object, not cumulatively.
+    #[cfg(not(miri))]
+    let (nested_count, nested_members) = (4usize, MAX_OBJECT_MEMBERS);
+    #[cfg(miri)]
+    let (nested_count, nested_members) = (2usize, 16usize);
+    let nested = format!(
+        "{{{}}}",
+        (0..nested_count)
+            .map(|i| format!("\"o{i}\":{}", object_with_members(nested_members)))
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    assert!(parse_strict(nested.as_bytes()).is_ok());
+}
+
+#[test]
+fn duplicate_key_precedence_and_nesting_stay_exact_t0295() {
+    #[cfg(not(miri))]
+    use qor_verify_core::jcs::MAX_OBJECT_MEMBERS;
+    #[cfg(not(miri))]
+    let (dup_base, esc_base, arr_len) = (MAX_OBJECT_MEMBERS, MAX_OBJECT_MEMBERS - 1, MAX_OBJECT_MEMBERS + 1);
+    #[cfg(miri)]
+    let (dup_base, esc_base, arr_len) = (32usize, 16usize, 32usize);
+    // A duplicate that is also the (cap + 1)th member still reports
+    // DuplicateKey: duplicate detection precedes the member cap.
+    let mut over = object_with_members(dup_base);
+    over.pop();
+    over.push_str(",\"k0\":7}");
+    assert_eq!(err(over.as_bytes()), VerifyError::DuplicateKey);
+    // Escaped duplicate after many distinct members.
+    let mut many = object_with_members(esc_base);
+    many.pop();
+    many.push_str(",\"\\u006b5\":1}");
+    assert_eq!(err(many.as_bytes()), VerifyError::DuplicateKey);
+    // Sibling objects have independent key sets.
+    assert!(parse_strict(br#"{"a":{"x":1},"b":{"x":2},"c":[{"x":3},{"x":4}]}"#).is_ok());
+    // Arrays are not subject to the object member cap.
+    let array = format!("[{}]", vec!["1"; arr_len].join(","));
+    assert!(parse_strict(array.as_bytes()).is_ok());
+}
+
+#[test]
+fn many_member_duplicate_scan_completes_t0295() {
+    #[cfg(not(miri))]
+    use qor_verify_core::jcs::MAX_OBJECT_MEMBERS;
+    #[cfg(not(miri))]
+    let count = MAX_OBJECT_MEMBERS;
+    #[cfg(miri)]
+    let count = 32usize;
+    // Large adversarial objects (all distinct, and a late duplicate)
+    // must be decided deterministically; no wall-clock assertion so the
+    // test stays Miri-safe and flake-free.
+    let distinct = object_with_members(count);
+    assert!(parse_strict(distinct.as_bytes()).is_ok());
+    let mut late_dup = object_with_members(count);
+    late_dup.pop();
+    late_dup.push_str(&format!(",\"k{}\":0}}", count - 1));
+    assert_eq!(err(late_dup.as_bytes()), VerifyError::DuplicateKey);
+    #[cfg(not(miri))]
+    {
+        let mut too_many = object_with_members(MAX_OBJECT_MEMBERS);
+        too_many.pop();
+        too_many.push_str(",\"fresh\":0,\"fresh2\":0}");
+        assert_eq!(err(too_many.as_bytes()), VerifyError::ObjectMemberOverflow);
+    }
 }

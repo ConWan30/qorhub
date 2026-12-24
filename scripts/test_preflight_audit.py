@@ -12,6 +12,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import preflight_audit as audit
 
 
@@ -290,6 +294,80 @@ class TestLineEndingAndWordingScans(unittest.TestCase):
         self.assertEqual(1, len(result["violations"]))
         self.assertEqual("scripts/other.py", result["violations"][0]["path"])
         self.assertEqual("prove", result["violations"][0]["matched_term"])
+
+
+class TestV2WordingRules(unittest.TestCase):
+    def test_hard_bans_fire_in_every_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write_text(root, "docs/architecture/claim.md", "we shut out cheat software\n")
+            write_text(root, "README.md", "an anti-cheat claim\n")
+            result = audit.audit_wording(
+                root, ["docs/architecture/claim.md", "README.md"])
+        self.assertEqual("fail", result["status"])
+        self.assertEqual(
+            [("README.md", "anti-cheat"), ("docs/architecture/claim.md", "shut out cheat")],
+            sorted((row["path"], row["matched_term"]) for row in result["violations"]),
+        )
+
+    def test_technical_terms_allowed_only_in_v2_scopes(self):
+        text = "attestation verified prove VERIFIED_ANCHORED_PQ\n"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write_text(root, "docs/architecture/spec.md", text)
+            write_text(root, "docs/specs/v2/spec.md", text)
+            write_text(root, "crates/demo/spec.md", text)
+            write_text(root, "doc.md", text)
+            result = audit.audit_wording(
+                root,
+                ["docs/architecture/spec.md", "docs/specs/v2/spec.md",
+                 "crates/demo/spec.md", "doc.md"],
+            )
+        rows = [row for row in result["violations"] if row["path"] == "doc.md"]
+        self.assertEqual(3, len(rows))
+        self.assertEqual(
+            ["doc.md"],
+            sorted({row["path"] for row in result["violations"]}),
+        )
+
+    def test_verdict_enum_tokens_never_flagged(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write_text(
+                root, "doc.md",
+                "VERIFIED_ANCHORED_PQ VERIFIED_LOCAL_HARDWARE_ONLY "
+                "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED\n")
+            result = audit.audit_wording(root, ["doc.md"])
+        self.assertEqual("pass", result["status"])
+        self.assertEqual([], result["violations"])
+
+    def test_v2_static_bans_exact_kinds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write_text(root, "web/index.html", '<a href="check/?k=qorkey:1">x</a>\n')
+            write_text(root, "contracts/Anchor.sol", "address a = ecrecover(h, v, r, s);\n")
+            write_text(root, "Cargo.lock", 'name = "ark-bn254"\nname = "bls12_381"\n')
+            write_text(root, "crates/demo/src/lib.rs", "#[cfg(feature = \"tlsn_insecure\")]\n")
+            result = audit.audit_wording(
+                root,
+                ["web/index.html", "contracts/Anchor.sol", "Cargo.lock",
+                 "crates/demo/src/lib.rs"],
+            )
+        self.assertEqual("fail", result["status"])
+        self.assertEqual(
+            ["v2_ecrecover", "v2_pairing_curve", "v2_pairing_curve",
+             "v2_query_key_pin", "v2_tlsn_insecure_unguarded"],
+            sorted(row["kind"] for row in result["violations"]),
+        )
+
+    def test_tlsn_insecure_with_compile_error_guard_passes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write_text(
+                root, "crates/demo/src/lib.rs",
+                '#[cfg(feature = "tlsn_insecure")]\ncompile_error!("no");\n')
+            result = audit.audit_wording(root, ["crates/demo/src/lib.rs"])
+        self.assertEqual("pass", result["status"])
 
 
 class TestFrozenSurfacePredicates(unittest.TestCase):
@@ -768,6 +846,95 @@ class TestCheckerDigest(RepoTestCase):
         self.assertEqual(2, rc)
         self.assertEqual("error", report["checks"]["checker_digest"]["status"])
 
+
+
+
+class TestT0295GuaranteeStemsAndPrimitives(unittest.TestCase):
+    def wording(self, files):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for rel, text in files.items():
+                write_text(root, rel, text)
+            return audit.audit_wording(root, list(files))
+
+    def test_guarantee_stems_are_hard_bans_with_exact_terms(self):
+        result = self.wording({
+            "doc.md": "a guarantee here\n",
+            "web/page.html": "<p>Offline guarantees</p>\n",
+            "docs/architecture/spec.md": "kernel guaranteeing identical bytes\n",
+            "README.md": "fully Guaranteed result\n",
+        })
+        self.assertEqual("fail", result["status"])
+        self.assertEqual(
+            [
+                ("README.md", "guaranteed", "guaranteed"),
+                ("doc.md", "guarantee", "guarantee"),
+                ("docs/architecture/spec.md", "guaranteeing", "guaranteeing"),
+                ("web/page.html", "guarantees", "guarantees"),
+            ],
+            sorted(
+                (row["path"], row["matched_term"], row["match"].lower())
+                for row in result["violations"]
+            ),
+        )
+        self.assertTrue(all(row["kind"] == "banned_wording" for row in result["violations"]))
+
+    def test_guarantee_stem_boundaries_and_coordinates(self):
+        result = self.wording({
+            "doc.md": "guarantees\nx guarantees y\nunguaranteed guaranteedly\n",
+        })
+        rows = [(row["line"], row["column"], row["matched_term"]) for row in result["violations"]]
+        # `unguaranteed`/`guaranteedly` are not standalone stem words.
+        self.assertEqual([(1, 1, "guarantees"), (2, 3, "guarantees")], rows)
+
+    def test_primitives_flagged_in_code_outside_legacy_paths(self):
+        result = self.wording({
+            "crates/demo/src/lib.rs": "let c = \"bn254\"; // BLS12-381\n",
+            "crates/demo/src/sig.rs": "ecrecover(h, v, r, s);\n",
+            "crates/demo/web.js": "fetch('/check/?k=abc');\n",
+            "Cargo.toml": "curve = \"bls12_381\"\n",
+        })
+        self.assertEqual("fail", result["status"])
+        self.assertEqual(
+            [
+                ("Cargo.toml", "v2_pairing_curve", 10),
+                ("crates/demo/src/lib.rs", "v2_pairing_curve", 10),
+                ("crates/demo/src/lib.rs", "v2_pairing_curve", 21),
+                ("crates/demo/src/sig.rs", "v2_ecrecover", 1),
+                ("crates/demo/web.js", "v2_query_key_pin", 15),
+            ],
+            sorted(
+                (row["path"], row["kind"], row["column"]) for row in result["violations"]
+            ),
+        )
+
+    def test_primitive_mentions_in_prose_and_negative_vectors_pass(self):
+        result = self.wording({
+            "AGENTS.md": "Never introduce BN254/BLS12-381, ecrecover, or ?k= pins.\n",
+            "docs/specs/v2/QOR_JCS_V2.md": "`?k=` query pins are forbidden.\n",
+            "docs/specs/v2/vectors/stark.json": '{"proof_system": "groth16-bn254"}\n',
+            "notes.txt": "ecrecover\n",
+        })
+        self.assertEqual("pass", result["status"])
+        self.assertEqual([], result["violations"])
+
+    def test_legacy_scoped_primitive_bans_still_fire_in_prose(self):
+        result = self.wording({
+            "web/readme.md": "pin via ?k=abc\n",
+            "contracts/README.md": "uses ecrecover\n",
+        })
+        self.assertEqual("fail", result["status"])
+        self.assertEqual(
+            [("contracts/README.md", "v2_ecrecover"), ("web/readme.md", "v2_query_key_pin")],
+            sorted((row["path"], row["kind"]) for row in result["violations"]),
+        )
+
+    def test_unguarded_tlsn_insecure_still_flagged_exactly(self):
+        result = self.wording({"crates/x/src/lib.rs": "#[cfg(tlsn_insecure)]\nfn f() {}\n"})
+        self.assertEqual(
+            ["v2_tlsn_insecure_unguarded"],
+            [row["kind"] for row in result["violations"]],
+        )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,55 @@
+[package]
+name = "qor-verify-core-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+rust-version = "1.88"
+license = "Apache-2.0"
+
+# Separate workspace: this package intentionally stays out of the root
+# workspace so Cargo.lock is untouched.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+qor-anchor = { path = "../../qor-anchor" }
+qor-verify-core = { path = ".." }
+
+[[bin]]
+name = "fuzz_jcs_v2"
+path = "fuzz_targets/fuzz_jcs_v2.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_dsse_v2"
+path = "fuzz_targets/fuzz_dsse_v2.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_session_v2"
+path = "fuzz_targets/fuzz_session_v2.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_kel_v2"
+path = "fuzz_targets/fuzz_kel_v2.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_cbor_cose_v2"
+path = "fuzz_targets/fuzz_cbor_cose_v2.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_c2sp_v2"
+path = "fuzz_targets/fuzz_c2sp_v2.rs"
+test = false
+doc = false

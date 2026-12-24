@@ -1,0 +1,5367 @@
+{
+ "schema": "qorhub.lounge-a2a.v1",
+ "count": 67,
+ "vectors": [
+  {
+   "kind": "negotiation",
+   "name": "required_supported",
+   "expect": "PASS",
+   "extensions": [
+    {
+     "uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+     "required": true
+    }
+   ],
+   "caller_supported": [
+    "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1"
+   ],
+   "header": [
+    "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1"
+   ]
+  },
+  {
+   "kind": "negotiation",
+   "name": "required_unsupported_caller",
+   "expect": "ExtensionSupportRequiredError",
+   "extensions": [
+    {
+     "uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+     "required": true
+    }
+   ],
+   "caller_supported": [],
+   "header": []
+  },
+  {
+   "kind": "negotiation",
+   "name": "required_absent_from_header",
+   "expect": "ExtensionSupportRequiredError",
+   "extensions": [
+    {
+     "uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+     "required": true
+    }
+   ],
+   "caller_supported": [
+    "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1"
+   ],
+   "header": []
+  },
+  {
+   "kind": "negotiation",
+   "name": "optional_unsupported_ok",
+   "expect": "PASS",
+   "extensions": [
+    {
+     "uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+     "required": false
+    }
+   ],
+   "caller_supported": [],
+   "header": []
+  },
+  {
+   "kind": "negotiation",
+   "name": "required_plus_optional_peer_ext",
+   "expect": "PASS",
+   "extensions": [
+    {
+     "uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+     "required": true
+    },
+    {
+     "uri": "https://example.dev/ext/oid4vp-auth",
+     "required": false
+    }
+   ],
+   "caller_supported": [
+    "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1"
+   ],
+   "header": [
+    "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1"
+   ]
+  },
+  {
+   "kind": "negotiation",
+   "name": "no_extensions_advertised",
+   "expect": "PASS",
+   "extensions": [],
+   "caller_supported": [],
+   "header": []
+  },
+  {
+   "kind": "sod_commit",
+   "name": "valid_three_role_commit",
+   "expect": "PASS",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "valid_four_role_commit",
+   "expect": "PASS",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    },
+    {
+     "version": "1.0",
+     "role": "MERGE_AUTHORITY",
+     "controller_did": "did:io:merge01",
+     "key_id": "key-merge_authority-1",
+     "root_controller": {
+      "kind": "SPIFFE_SVID",
+      "id": "spiffe://qorhub/merge"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "0VQ_7JNUXcS20OYcOPxXCp_RtEYi95nrmgJO1EEURcLRVD_sk1RdxLbQ5hw4_FcKn9G0RiL3meuaAk7UQRRFwtFUP-yTVF3EttDmHDj8Vwqf0bRGIveZ65oCTtRBFEXC0VQ_7JNUXcS20OYcOPxXCp_RtEYi95nrmgJO1EEURcLRVD_sk1RdxLbQ5hw4_FcKn9G0RiL3meuaAk7UQRRFwtFUP-yTVF3EttDmHDj8Vwqf0bRGIveZ65oCTtRBFEXC0VQ_7JNUXcS20OYcOPxXCp_RtEYi95nrmgJO1EEURcLRVD_sk1RdxLbQ5hw4_FcKn9G0RiL3meuaAk7UQRRFwtFUP-yTVF3EttDmHDj8Vwqf0bRGIveZ65oCTtRBFEXC0VQ_7JNUXcS20OYcOPxXCp_RtEYi95nrmgJO1EEURcLRVD_sk1RdxLbQ5hw4_FcKn9G0RiL3meuaAk7UQRRFwtFUP-yTVF3EttDmHDj8Vwqf0bRGIveZ65oCTtRBFEXC0VQ_7JNUXcS20OYcOPxXCp_RtEYi95nrmgJO1EEURcLRVD_sk1RdxLbQ5hw4_FcKn9G0RiL3meuaAk7UQRRFwtFUP-yTVF3EttDmHDj8Vwqf0bRGIveZ65oCTtRBFEXC0VQ_7JNUXcS20OYcOPxXCp_RtEYi95nrmgJO1EEURcI"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "missing_reviewer",
+   "expect": "REJECT_MISSING_ROLE",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "missing_witness",
+   "expect": "REJECT_MISSING_ROLE",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "builder_only_self_approve",
+   "expect": "REJECT_MISSING_ROLE",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "reviewer_bound_to_other_artifact",
+   "expect": "REJECT_ARTIFACT_MISMATCH",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "35bfb58ec5fd4a3193830972ef1b7537832f87dac1cd71b44a3632f388966118",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "cAvw-oWpJTZCYsdnuKt3n7jHYT5HqdBSn1cqsl3QYC5wC_D6haklNkJix2e4q3efuMdhPkep0FKfVyqyXdBgLnAL8PqFqSU2QmLHZ7ird5-4x2E-R6nQUp9XKrJd0GAucAvw-oWpJTZCYsdnuKt3n7jHYT5HqdBSn1cqsl3QYC5wC_D6haklNkJix2e4q3efuMdhPkep0FKfVyqyXdBgLnAL8PqFqSU2QmLHZ7ird5-4x2E-R6nQUp9XKrJd0GAucAvw-oWpJTZCYsdnuKt3n7jHYT5HqdBSn1cqsl3QYC5wC_D6haklNkJix2e4q3efuMdhPkep0FKfVyqyXdBgLnAL8PqFqSU2QmLHZ7ird5-4x2E-R6nQUp9XKrJd0GAucAvw-oWpJTZCYsdnuKt3n7jHYT5HqdBSn1cqsl3QYC5wC_D6haklNkJix2e4q3efuMdhPkep0FKfVyqyXdBgLnAL8PqFqSU2QmLHZ7ird5-4x2E-R6nQUp9XKrJd0GAucAvw-oWpJTZCYsdnuKt3n7jHYT5HqdBSn1cqsl3QYC5wC_D6haklNkJix2e4q3efuMdhPkep0FKfVyqyXdBgLnAL8PqFqSU2QmLHZ7ird5-4x2E-R6nQUp9XKrJd0GAucAvw-oWpJTZCYsdnuKt3n7jHYT5HqdBSn1cqsl3QYC4"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "gate_artifact_differs_from_records",
+   "expect": "REJECT_ARTIFACT_MISMATCH",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "35bfb58ec5fd4a3193830972ef1b7537832f87dac1cd71b44a3632f388966118"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "sybil_reviewer_uses_builder_root",
+   "expect": "REJECT_UNREGISTERED_ROOT",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-sybil",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "sybil_shared_host_root_in_policy",
+   "expect": "REJECT_POLICY_ROOT_OVERLAP",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       },
+       {
+        "kind": "TEE_PLATFORM",
+        "id": "tee-shared-host-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       },
+       {
+        "kind": "TEE_PLATFORM",
+        "id": "tee-shared-host-01"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "TEE_PLATFORM",
+      "id": "tee-shared-host-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-sybil",
+     "root_controller": {
+      "kind": "TEE_PLATFORM",
+      "id": "tee-shared-host-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "duplicate_builder_records",
+   "expect": "REJECT_DUPLICATE_ROLE",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-2",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "reviewer_did_mismatch",
+   "expect": "REJECT_SEAT_IDENTITY_MISMATCH",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-witness-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:impostor",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "sod_commit",
+   "name": "witness_root_unregistered",
+   "expect": "REJECT_UNREGISTERED_ROOT",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    },
+    {
+     "version": "1.0",
+     "role": "WITNESS",
+     "controller_did": "did:io:witness01",
+     "key_id": "key-witness-1",
+     "root_controller": {
+      "kind": "TPM_EK",
+      "id": "tpm-ek-unknown"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU"
+    },
+    {
+     "version": "1.0",
+     "role": "REVIEWER",
+     "controller_did": "did:io:reviewer02",
+     "key_id": "key-reviewer-1",
+     "root_controller": {
+      "kind": "KERI_KEL",
+      "id": "kel-reviewer-02"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "policy",
+   "name": "valid_policy",
+   "expect": "PASS",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "policy",
+   "name": "overlapping_controller_roots",
+   "expect": "REJECT_POLICY_ROOT_OVERLAP",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "policy",
+   "name": "duplicate_seat",
+   "expect": "REJECT_POLICY_DUPLICATE_SEAT",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     },
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "policy",
+   "name": "wrong_extension_uri",
+   "expect": "REJECT_LOUNGE_INVALID",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://example.dev/other/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "policy",
+   "name": "seat_without_roots",
+   "expect": "REJECT_LOUNGE_INVALID",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": []
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "policy",
+   "name": "unknown_top_level_field",
+   "expect": "REJECT_LOUNGE_INVALID",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    },
+    "surprise": true
+   }
+  },
+  {
+   "kind": "high_risk",
+   "name": "ci_workflow_without_approval_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     ".github/workflows/ci.yml"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "key_registry_without_approval_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "rotate",
+    "paths": [
+     "keys/registry/prod.json"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "spend_above_autonomous_limit_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "x402_pay",
+    "paths": [],
+    "x402_spend_atomic": "2000000"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "ordinary_path_passes_gate",
+   "expect": "TASK_STATE_COMPLETED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     "src/lib.rs"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "spend_within_limit_passes_gate",
+   "expect": "TASK_STATE_COMPLETED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "x402_pay",
+    "paths": [],
+    "x402_spend_atomic": "500000"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "human_pq_approval_exact_bytes",
+   "expect": "TASK_STATE_COMPLETED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     ".github/workflows/ci.yml"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": {
+    "action_digest": "de30b8f25fac63cab812f329ca89c224e69021fb37f30ad8016b74951895e586",
+    "approver_did": "did:io:operator-human",
+    "suite": "ml-dsa-65",
+    "signature_b64u": "sy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqth"
+   }
+  },
+  {
+   "kind": "high_risk",
+   "name": "approval_over_different_bytes",
+   "expect": "REJECT_ACTION_DIGEST_MISMATCH",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     ".github/workflows/ci.yml"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": {
+    "action_digest": "9856f412e6239a61365e42367c146a2eb48c949f3c1ed50877d7bf8bfd37d2cf",
+    "approver_did": "did:io:operator-human",
+    "suite": "ml-dsa-65",
+    "signature_b64u": "sy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC957MuuUeYzwOur-IOq2FoUBZ3Zrfum2Aq80MzDxRooL3nsy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqth"
+   }
+  },
+  {
+   "kind": "high_risk",
+   "name": "approval_wrong_signature_length",
+   "expect": "REJECT_APPROVAL_SIGNATURE_LENGTH",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     ".github/workflows/ci.yml"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": {
+    "action_digest": "de30b8f25fac63cab812f329ca89c224e69021fb37f30ad8016b74951895e586",
+    "approver_did": "did:io:operator-human",
+    "suite": "ml-dsa-65",
+    "signature_b64u": "sy65R5jPA66v4g6rYWhQFndmt-6bYCrzQzMPFGigveezLrlHmM8Drq_iDqthaFAWd2a37ptgKvNDMw8UaKC95w"
+   }
+  },
+  {
+   "kind": "taint_join",
+   "name": "join_raises_to_untrusted",
+   "expect": {
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "allowed_readers": [
+     "agent-b"
+    ],
+    "hop_depth": 3
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "taint_merkle_root": "0d1284a180432b51042d325bf216481b98018d20037250321d6c07418e581a90",
+    "reader_acl_digest": "92fef33a168804108df61956195e2968baa1c699e37c9ab6cd9cf6ef5c234a9f",
+    "allowed_readers": [
+     "agent-b",
+     "agent-c"
+    ],
+    "hop_depth": 2,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "sBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQrsBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQrsBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQrsBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQr"
+   }
+  },
+  {
+   "kind": "taint_join",
+   "name": "join_never_lowers_tier",
+   "expect": {
+    "max_tier": "QUARANTINED_CONFLICT",
+    "allowed_readers": [],
+    "hop_depth": 5
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "QUARANTINED_CONFLICT",
+    "taint_merkle_root": "46f5f1eb898cb5d2e0d790da19019341d48d06c3898ef49fb8c789e23ab0db8d",
+    "reader_acl_digest": "9d10927bd31b53cbdb39cb96e4b4a827afadbb20533ff1c5796e04facfba6c3a",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 4,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "mtWIiL48eoqk2LMRjhEt64vRloXGjE1FKNC3ThQFJL-a1YiIvjx6iqTYsxGOES3ri9GWhcaMTUUo0LdOFAUkv5rViIi-PHqKpNizEY4RLeuL0ZaFxoxNRSjQt04UBSS_mtWIiL48eoqk2LMRjhEt64vRloXGjE1FKNC3ThQFJL-a1YiIvjx6iqTYsxGOES3ri9GWhcaMTUUo0LdOFAUkv5rViIi-PHqKpNizEY4RLeuL0ZaFxoxNRSjQt04UBSS_mtWIiL48eoqk2LMRjhEt64vRloXGjE1FKNC3ThQFJL-a1YiIvjx6iqTYsxGOES3ri9GWhcaMTUUo0LdOFAUkv5rViIi-PHqKpNizEY4RLeuL0ZaFxoxNRSjQt04UBSS_mtWIiL48eoqk2LMRjhEt64vRloXGjE1FKNC3ThQFJL-a1YiIvjx6iqTYsxGOES3ri9GWhcaMTUUo0LdOFAUkv5rViIi-PHqKpNizEY4RLeuL0ZaFxoxNRSjQt04UBSS_"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "TRUSTED_OPERATOR",
+    "taint_merkle_root": "d557e8a644bdc3d609f5813209ef5d07ad1f163673a0644fbe30b87ad059934f",
+    "reader_acl_digest": "5fb3264d4b4fe075221390c70632614cba57861c2c4750da8355f7569dc12240",
+    "allowed_readers": [
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "8Gx69O4__7cP5KO582bjBRXZ2-PP45duJ7LQDe1jYozwbHr07j__tw_ko7nzZuMFFdnb48_jl24nstAN7WNijPBsevTuP_-3D-SjufNm4wUV2dvjz-OXbiey0A3tY2KM8Gx69O4__7cP5KO582bjBRXZ2-PP45duJ7LQDe1jYozwbHr07j__tw_ko7nzZuMFFdnb48_jl24nstAN7WNijPBsevTuP_-3D-SjufNm4wUV2dvjz-OXbiey0A3tY2KM8Gx69O4__7cP5KO582bjBRXZ2-PP45duJ7LQDe1jYozwbHr07j__tw_ko7nzZuMFFdnb48_jl24nstAN7WNijPBsevTuP_-3D-SjufNm4wUV2dvjz-OXbiey0A3tY2KM8Gx69O4__7cP5KO582bjBRXZ2-PP45duJ7LQDe1jYozwbHr07j__tw_ko7nzZuMFFdnb48_jl24nstAN7WNijPBsevTuP_-3D-SjufNm4wUV2dvjz-OXbiey0A3tY2KM"
+   }
+  },
+  {
+   "kind": "taint_join",
+   "name": "join_equal_tiers_reader_intersection",
+   "expect": {
+    "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+    "allowed_readers": [
+     "agent-a",
+     "agent-c"
+    ],
+    "hop_depth": 6
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+    "taint_merkle_root": "e21c0da85ccf8ae23ea8791101ce6419885d578b873b2616b54fde96659e78e9",
+    "reader_acl_digest": "84f927ae0731da61e47fb59a5bcfdfc85a9505c5204c2b388ab86c51e8a105fa",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b",
+     "agent-c"
+    ],
+    "hop_depth": 3,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "bc8YbxyKzPAxZZ7nVPXtNbTN-iz0a3O7Sm_SF_gknyFtzxhvHIrM8DFlnudU9e01tM36LPRrc7tKb9IX-CSfIW3PGG8ciszwMWWe51T17TW0zfos9Gtzu0pv0hf4JJ8hbc8YbxyKzPAxZZ7nVPXtNbTN-iz0a3O7Sm_SF_gknyFtzxhvHIrM8DFlnudU9e01tM36LPRrc7tKb9IX-CSfIW3PGG8ciszwMWWe51T17TW0zfos9Gtzu0pv0hf4JJ8hbc8YbxyKzPAxZZ7nVPXtNbTN-iz0a3O7Sm_SF_gknyFtzxhvHIrM8DFlnudU9e01tM36LPRrc7tKb9IX-CSfIW3PGG8ciszwMWWe51T17TW0zfos9Gtzu0pv0hf4JJ8hbc8YbxyKzPAxZZ7nVPXtNbTN-iz0a3O7Sm_SF_gknyFtzxhvHIrM8DFlnudU9e01tM36LPRrc7tKb9IX-CSfIW3PGG8ciszwMWWe51T17TW0zfos9Gtzu0pv0hf4JJ8h"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+    "taint_merkle_root": "3e63e2cb9ed082233f562f03c0e1e6965a7d80c72a291792f60322e8cbffd0d2",
+    "reader_acl_digest": "56a609933650ca7a404bb79f546b1c5b94a26eb1fd0b278ff98805d98807fcba",
+    "allowed_readers": [
+     "agent-a",
+     "agent-c",
+     "agent-d"
+    ],
+    "hop_depth": 5,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "igffpnsYceeS3h9km8yUjpg0sIoYBzP8_No3gUkB1nyKB9-mexhx55LeH2SbzJSOmDSwihgHM_z82jeBSQHWfIoH36Z7GHHnkt4fZJvMlI6YNLCKGAcz_PzaN4FJAdZ8igffpnsYceeS3h9km8yUjpg0sIoYBzP8_No3gUkB1nyKB9-mexhx55LeH2SbzJSOmDSwihgHM_z82jeBSQHWfIoH36Z7GHHnkt4fZJvMlI6YNLCKGAcz_PzaN4FJAdZ8igffpnsYceeS3h9km8yUjpg0sIoYBzP8_No3gUkB1nyKB9-mexhx55LeH2SbzJSOmDSwihgHM_z82jeBSQHWfIoH36Z7GHHnkt4fZJvMlI6YNLCKGAcz_PzaN4FJAdZ8igffpnsYceeS3h9km8yUjpg0sIoYBzP8_No3gUkB1nyKB9-mexhx55LeH2SbzJSOmDSwihgHM_z82jeBSQHWfIoH36Z7GHHnkt4fZJvMlI6YNLCKGAcz_PzaN4FJAdZ8"
+   }
+  },
+  {
+   "kind": "taint_join",
+   "name": "join_trusted_with_user_direct",
+   "expect": {
+    "max_tier": "USER_DIRECT",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 1
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "TRUSTED_OPERATOR",
+    "taint_merkle_root": "baab7082f687c70362395e146685f061ff57ce17b752476ce9c79b83e99c31d9",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 0,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "xq-pWWWUJOwLOuONEVWKLqhcJNWIo2b9LYaTNbnsGabGr6lZZZQk7As6440RVYouqFwk1YijZv0thpM1uewZpsavqVlllCTsCzrjjRFVii6oXCTViKNm_S2GkzW57Bmmxq-pWWWUJOwLOuONEVWKLqhcJNWIo2b9LYaTNbnsGabGr6lZZZQk7As6440RVYouqFwk1YijZv0thpM1uewZpsavqVlllCTsCzrjjRFVii6oXCTViKNm_S2GkzW57Bmmxq-pWWWUJOwLOuONEVWKLqhcJNWIo2b9LYaTNbnsGabGr6lZZZQk7As6440RVYouqFwk1YijZv0thpM1uewZpsavqVlllCTsCzrjjRFVii6oXCTViKNm_S2GkzW57Bmmxq-pWWWUJOwLOuONEVWKLqhcJNWIo2b9LYaTNbnsGabGr6lZZZQk7As6440RVYouqFwk1YijZv0thpM1uewZpsavqVlllCTsCzrjjRFVii6oXCTViKNm_S2GkzW57Bmm"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "fa4d9aedade1f1d8efcf2fa36a8eb321a1552df297d2300fc44a6bbac60a7002",
+    "reader_acl_digest": "9d10927bd31b53cbdb39cb96e4b4a827afadbb20533ff1c5796e04facfba6c3a",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 0,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "cBwcyNL-95IEzQp9qXnjoe2krpJVXcc1cq0D3QEf3Y1wHBzI0v73kgTNCn2peeOh7aSuklVdxzVyrQPdAR_djXAcHMjS_veSBM0Kfal546HtpK6SVV3HNXKtA90BH92NcBwcyNL-95IEzQp9qXnjoe2krpJVXcc1cq0D3QEf3Y1wHBzI0v73kgTNCn2peeOh7aSuklVdxzVyrQPdAR_djXAcHMjS_veSBM0Kfal546HtpK6SVV3HNXKtA90BH92NcBwcyNL-95IEzQp9qXnjoe2krpJVXcc1cq0D3QEf3Y1wHBzI0v73kgTNCn2peeOh7aSuklVdxzVyrQPdAR_djXAcHMjS_veSBM0Kfal546HtpK6SVV3HNXKtA90BH92NcBwcyNL-95IEzQp9qXnjoe2krpJVXcc1cq0D3QEf3Y1wHBzI0v73kgTNCn2peeOh7aSuklVdxzVyrQPdAR_djXAcHMjS_veSBM0Kfal546HtpK6SVV3HNXKtA90BH92N"
+   }
+  },
+  {
+   "kind": "taint_join",
+   "name": "join_empty_reader_intersection",
+   "expect": {
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "allowed_readers": [],
+    "hop_depth": 2
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "9d10927bd31b53cbdb39cb96e4b4a827afadbb20533ff1c5796e04facfba6c3a",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "taint_merkle_root": "f0710e7db7a123aba5fe06b576a18c3418bb03484d2ecdecd7531d91fb6b71d6",
+    "reader_acl_digest": "552283df48598f70477bfabe390542b3aa75519aaf759e82e82ce3b39fda63e6",
+    "allowed_readers": [
+     "agent-z"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "Z7XnmM26ztD3M4zxDPqnHMcNEVOyBkS2tMQz7gtWXDxnteeYzbrO0PczjPEM-qccxw0RU7IGRLa0xDPuC1ZcPGe155jNus7Q9zOM8Qz6pxzHDRFTsgZEtrTEM-4LVlw8Z7XnmM26ztD3M4zxDPqnHMcNEVOyBkS2tMQz7gtWXDxnteeYzbrO0PczjPEM-qccxw0RU7IGRLa0xDPuC1ZcPGe155jNus7Q9zOM8Qz6pxzHDRFTsgZEtrTEM-4LVlw8Z7XnmM26ztD3M4zxDPqnHMcNEVOyBkS2tMQz7gtWXDxnteeYzbrO0PczjPEM-qccxw0RU7IGRLa0xDPuC1ZcPGe155jNus7Q9zOM8Qz6pxzHDRFTsgZEtrTEM-4LVlw8Z7XnmM26ztD3M4zxDPqnHMcNEVOyBkS2tMQz7gtWXDxnteeYzbrO0PczjPEM-qccxw0RU7IGRLa0xDPuC1ZcPGe155jNus7Q9zOM8Qz6pxzHDRFTsgZEtrTEM-4LVlw8"
+   }
+  },
+  {
+   "kind": "taint_ingest",
+   "name": "pinned_witness_joins",
+   "expect": {
+    "disposition": "JOINED",
+    "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+    "allowed_readers": [
+     "agent-b"
+    ],
+    "hop_depth": 3
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+    "taint_merkle_root": "f42dc564cec5d7e0f57c0c47d3b3dbe2a85e5916341b32df5ef050cdb75d10c9",
+    "reader_acl_digest": "92fef33a168804108df61956195e2968baa1c699e37c9ab6cd9cf6ef5c234a9f",
+    "allowed_readers": [
+     "agent-b",
+     "agent-c"
+    ],
+    "hop_depth": 2,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "FEFhNU6FoD3pNoL19YY5noa2uUEAQGZN4VRcCW_MhV8UQWE1ToWgPek2gvX1hjmehra5QQBAZk3hVFwJb8yFXxRBYTVOhaA96TaC9fWGOZ6GtrlBAEBmTeFUXAlvzIVfFEFhNU6FoD3pNoL19YY5noa2uUEAQGZN4VRcCW_MhV8UQWE1ToWgPek2gvX1hjmehra5QQBAZk3hVFwJb8yFXxRBYTVOhaA96TaC9fWGOZ6GtrlBAEBmTeFUXAlvzIVfFEFhNU6FoD3pNoL19YY5noa2uUEAQGZN4VRcCW_MhV8UQWE1ToWgPek2gvX1hjmehra5QQBAZk3hVFwJb8yFXxRBYTVOhaA96TaC9fWGOZ6GtrlBAEBmTeFUXAlvzIVfFEFhNU6FoD3pNoL19YY5noa2uUEAQGZN4VRcCW_MhV8UQWE1ToWgPek2gvX1hjmehra5QQBAZk3hVFwJb8yFXxRBYTVOhaA96TaC9fWGOZ6GtrlBAEBmTeFUXAlvzIVf"
+   },
+   "pinned_witness_key_ids": [
+    "witness-key-1"
+   ]
+  },
+  {
+   "kind": "taint_ingest",
+   "name": "missing_vector_quarantines_tier3",
+   "expect": {
+    "disposition": "QUARANTINED",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "allowed_readers": [],
+    "hop_depth": 1
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "incoming": null,
+   "pinned_witness_key_ids": [
+    "witness-key-1"
+   ]
+  },
+  {
+   "kind": "taint_ingest",
+   "name": "laundering_via_uninstrumented_agent",
+   "expect": {
+    "disposition": "QUARANTINED",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "allowed_readers": [],
+    "hop_depth": 1
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "TRUSTED_OPERATOR",
+    "taint_merkle_root": "70bb530b3a5dc3c59104c4cf7644ecdbed2710ba1c71de9931cb5f375e7636c5",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 3,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "third-party-unpinned",
+    "witness_sig_dsse": "BHQCspXmhdoI8Cp0f7sgFti__SqChkJ8pe5L3yqSyMMEdAKyleaF2gjwKnR_uyAW2L_9KoKGQnyl7kvfKpLIwwR0ArKV5oXaCPAqdH-7IBbYv_0qgoZCfKXuS98qksjDBHQCspXmhdoI8Cp0f7sgFti__SqChkJ8pe5L3yqSyMMEdAKyleaF2gjwKnR_uyAW2L_9KoKGQnyl7kvfKpLIwwR0ArKV5oXaCPAqdH-7IBbYv_0qgoZCfKXuS98qksjDBHQCspXmhdoI8Cp0f7sgFti__SqChkJ8pe5L3yqSyMMEdAKyleaF2gjwKnR_uyAW2L_9KoKGQnyl7kvfKpLIwwR0ArKV5oXaCPAqdH-7IBbYv_0qgoZCfKXuS98qksjDBHQCspXmhdoI8Cp0f7sgFti__SqChkJ8pe5L3yqSyMMEdAKyleaF2gjwKnR_uyAW2L_9KoKGQnyl7kvfKpLIwwR0ArKV5oXaCPAqdH-7IBbYv_0qgoZCfKXuS98qksjD"
+   },
+   "pinned_witness_key_ids": [
+    "witness-key-1"
+   ]
+  },
+  {
+   "kind": "taint_ingest",
+   "name": "unsigned_or_malformed_vector_quarantines",
+   "expect": {
+    "disposition": "QUARANTINED",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "allowed_readers": [],
+    "hop_depth": 1
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "c68be017faaac6434682d9693fa47fa611398603798c44de7b86e790e0e3d575",
+    "reader_acl_digest": "9d10927bd31b53cbdb39cb96e4b4a827afadbb20533ff1c5796e04facfba6c3a",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 2,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "not+base64url!"
+   },
+   "pinned_witness_key_ids": [
+    "witness-key-1"
+   ]
+  },
+  {
+   "kind": "taint_ingest",
+   "name": "quarantine_never_lowers_existing_tier",
+   "expect": {
+    "disposition": "QUARANTINED",
+    "max_tier": "QUARANTINED_CONFLICT",
+    "allowed_readers": [],
+    "hop_depth": 2
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "QUARANTINED_CONFLICT",
+    "taint_merkle_root": "b8225c14c92cb58f3cc2082533d7704e55138408a661ddb9e683d5f47e9bea9d",
+    "reader_acl_digest": "9d10927bd31b53cbdb39cb96e4b4a827afadbb20533ff1c5796e04facfba6c3a",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 2,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "af3MH6EnQZDN_mIpUVHYmFVjktGgqiAqRx8rQByBEYFp_cwfoSdBkM3-YilRUdiYVWOS0aCqICpHHytAHIERgWn9zB-hJ0GQzf5iKVFR2JhVY5LRoKogKkcfK0AcgRGBaf3MH6EnQZDN_mIpUVHYmFVjktGgqiAqRx8rQByBEYFp_cwfoSdBkM3-YilRUdiYVWOS0aCqICpHHytAHIERgWn9zB-hJ0GQzf5iKVFR2JhVY5LRoKogKkcfK0AcgRGBaf3MH6EnQZDN_mIpUVHYmFVjktGgqiAqRx8rQByBEYFp_cwfoSdBkM3-YilRUdiYVWOS0aCqICpHHytAHIERgWn9zB-hJ0GQzf5iKVFR2JhVY5LRoKogKkcfK0AcgRGBaf3MH6EnQZDN_mIpUVHYmFVjktGgqiAqRx8rQByBEYFp_cwfoSdBkM3-YilRUdiYVWOS0aCqICpHHytAHIERgWn9zB-hJ0GQzf5iKVFR2JhVY5LRoKogKkcfK0AcgRGB"
+   },
+   "incoming": null,
+   "pinned_witness_key_ids": [
+    "witness-key-1"
+   ]
+  },
+  {
+   "kind": "taint_ingest",
+   "name": "pinned_untrusted_stays_untrusted",
+   "expect": {
+    "disposition": "JOINED",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 3
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "taint_merkle_root": "0d1284a180432b51042d325bf216481b98018d20037250321d6c07418e581a90",
+    "reader_acl_digest": "9d10927bd31b53cbdb39cb96e4b4a827afadbb20533ff1c5796e04facfba6c3a",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 2,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "sBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQrsBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQrsBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQrsBEyHgOOvVu6QoQ3e3nEUbpay9KVlDHf6Gk4DpD11CuwETIeA469W7pChDd7ecRRulrL0pWUMd_oaTgOkPXUK7ARMh4Djr1bukKEN3t5xFG6WsvSlZQx3-hpOA6Q9dQr"
+   },
+   "pinned_witness_key_ids": [
+    "witness-key-1",
+    "witness-key-2"
+   ]
+  },
+  {
+   "kind": "hop_depth",
+   "name": "hop_advances",
+   "expect": "PASS",
+   "previous_hop_depth": 2,
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5d2338e3bee9b6ec791c22f329751e535cc386129cbc56e836b913ee148dd82c",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 3,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "56mF57jxMdhKc1OuBexYdbreAry5vXKPjH9urCSRc5LnqYXnuPEx2EpzU64F7Fh1ut4CvLm9co-Mf26sJJFzkuephee48THYSnNTrgXsWHW63gK8ub1yj4x_bqwkkXOS56mF57jxMdhKc1OuBexYdbreAry5vXKPjH9urCSRc5LnqYXnuPEx2EpzU64F7Fh1ut4CvLm9co-Mf26sJJFzkuephee48THYSnNTrgXsWHW63gK8ub1yj4x_bqwkkXOS56mF57jxMdhKc1OuBexYdbreAry5vXKPjH9urCSRc5LnqYXnuPEx2EpzU64F7Fh1ut4CvLm9co-Mf26sJJFzkuephee48THYSnNTrgXsWHW63gK8ub1yj4x_bqwkkXOS56mF57jxMdhKc1OuBexYdbreAry5vXKPjH9urCSRc5LnqYXnuPEx2EpzU64F7Fh1ut4CvLm9co-Mf26sJJFzkuephee48THYSnNTrgXsWHW63gK8ub1yj4x_bqwkkXOS"
+   }
+  },
+  {
+   "kind": "hop_depth",
+   "name": "hop_regression_rejected",
+   "expect": "REJECT_HOP_DEPTH_REGRESSION",
+   "previous_hop_depth": 3,
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "c68be017faaac6434682d9693fa47fa611398603798c44de7b86e790e0e3d575",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 2,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "cmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEjcmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEjcmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEjcmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEj"
+   }
+  },
+  {
+   "kind": "hop_depth",
+   "name": "hop_replay_same_depth_rejected",
+   "expect": "REJECT_HOP_DEPTH_REGRESSION",
+   "previous_hop_depth": 2,
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "c68be017faaac6434682d9693fa47fa611398603798c44de7b86e790e0e3d575",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 2,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "cmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEjcmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEjcmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEjcmDspy52h24t-L0u-RZjGEmz6EGCJF5ar-ey4_1ZsSNyYOynLnaHbi34vS75FmMYSbPoQYIkXlqv57Lj_VmxI3Jg7KcudoduLfi9LvkWYxhJs-hBgiReWq_nsuP9WbEj"
+   }
+  },
+  {
+   "kind": "schema",
+   "name": "lounge_spec_example_shape",
+   "expect": "PASS",
+   "target": "lounge",
+   "object": {
+    "version": "1.0",
+    "role": "REVIEWER",
+    "controller_did": "did:io:reviewer02",
+    "key_id": "key-reviewer-1",
+    "root_controller": {
+     "kind": "KERI_KEL",
+     "id": "kel-reviewer-02"
+    },
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+    "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+    "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+    "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+    "swarm_taint": {
+     "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+     "hop_depth": 2,
+     "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+     "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+    },
+    "anchor_refs": [
+     {
+      "rail": "c2sp-rekor-v2",
+      "origin": "rekor.sigstore.dev",
+      "leaf_index": "18492011"
+     },
+     {
+      "rail": "iotex-pqai",
+      "chain_id": 4689,
+      "block": "59104210",
+      "epoch": "142"
+     }
+    ],
+    "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+   }
+  },
+  {
+   "kind": "schema",
+   "name": "lounge_unknown_role",
+   "expect": "REJECT_LOUNGE_INVALID",
+   "target": "lounge",
+   "object": {
+    "version": "1.0",
+    "role": "OBSERVER",
+    "controller_did": "did:io:reviewer02",
+    "key_id": "key-reviewer-1",
+    "root_controller": {
+     "kind": "KERI_KEL",
+     "id": "kel-reviewer-02"
+    },
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+    "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+    "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+    "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+    "swarm_taint": {
+     "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+     "hop_depth": 2,
+     "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+     "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+    },
+    "anchor_refs": [
+     {
+      "rail": "c2sp-rekor-v2",
+      "origin": "rekor.sigstore.dev",
+      "leaf_index": "18492011"
+     },
+     {
+      "rail": "iotex-pqai",
+      "chain_id": 4689,
+      "block": "59104210",
+      "epoch": "142"
+     }
+    ],
+    "governance_sig_dsse": "_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7H8a0gUWexj8XcyfO15mwJPUemPYNyYVtKjDRc6ZOEfsfxrSBRZ7GPxdzJ87XmbAk9R6Y9g3JhW0qMNFzpk4R-x_GtIFFnsY_F3MnzteZsCT1Hpj2DcmFbSow0XOmThH7E"
+   }
+  },
+  {
+   "kind": "schema",
+   "name": "lounge_bad_artifact_digest",
+   "expect": "REJECT_LOUNGE_INVALID",
+   "target": "lounge",
+   "object": {
+    "version": "1.0",
+    "role": "BUILDER",
+    "controller_did": "did:io:builder01",
+    "key_id": "key-builder-1",
+    "root_controller": {
+     "kind": "ioID",
+     "id": "ioid-builder-01"
+    },
+    "artifact_sha256": "XYZ",
+    "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+    "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+    "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+    "swarm_taint": {
+     "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+     "hop_depth": 2,
+     "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+     "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+    },
+    "anchor_refs": [
+     {
+      "rail": "c2sp-rekor-v2",
+      "origin": "rekor.sigstore.dev",
+      "leaf_index": "18492011"
+     },
+     {
+      "rail": "iotex-pqai",
+      "chain_id": 4689,
+      "block": "59104210",
+      "epoch": "142"
+     }
+    ],
+    "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+   }
+  },
+  {
+   "kind": "schema",
+   "name": "lounge_unknown_field",
+   "expect": "REJECT_LOUNGE_INVALID",
+   "target": "lounge",
+   "object": {
+    "version": "1.0",
+    "role": "WITNESS",
+    "controller_did": "did:io:witness01",
+    "key_id": "key-witness-1",
+    "root_controller": {
+     "kind": "TPM_EK",
+     "id": "tpm-ek-witness-01"
+    },
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+    "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+    "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+    "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+    "swarm_taint": {
+     "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+     "hop_depth": 2,
+     "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+     "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+    },
+    "anchor_refs": [
+     {
+      "rail": "c2sp-rekor-v2",
+      "origin": "rekor.sigstore.dev",
+      "leaf_index": "18492011"
+     },
+     {
+      "rail": "iotex-pqai",
+      "chain_id": 4689,
+      "block": "59104210",
+      "epoch": "142"
+     }
+    ],
+    "governance_sig_dsse": "JWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlUlZ67g7TdOCK1KlVuTDd7aK0styAj3EULrm5bptpaaVSVnruDtN04IrUqVW5MN3torSy3ICPcRQuublum2lppVJWeu4O03TgitSpVbkw3e2itLLcgI9xFC65uW6baWmlU",
+    "surprise": 1
+   }
+  },
+  {
+   "kind": "schema",
+   "name": "swarm_taint_valid",
+   "expect": "PASS",
+   "target": "swarm_taint",
+   "object": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   }
+  },
+  {
+   "kind": "schema",
+   "name": "swarm_taint_unknown_tier",
+   "expect": "REJECT_SWARM_TAINT",
+   "target": "swarm_taint",
+   "object": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "MOSTLY_TRUSTED",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   }
+  },
+  {
+   "kind": "sod_commit",
+   "name": "policy_required_roles_builder_only",
+   "expect": "REJECT_POLICY_MISSING_REQUIRED_ROLE",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "records": [
+    {
+     "version": "1.0",
+     "role": "BUILDER",
+     "controller_did": "did:io:builder01",
+     "key_id": "key-builder-1",
+     "root_controller": {
+      "kind": "ioID",
+      "id": "ioid-builder-01"
+     },
+     "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a",
+     "builder_session_root": "379746ca23f8ad81636d379a775f0ea914025cab208b381f237b5344ffecd18a",
+     "witness_receipt_digest": "4ae8ae48346d30026572e970b72ff781a007ab0df83f41f889129b15c350fbae",
+     "mandate_sha256": "d959b638663f9a7de663a1be37e39bc5d820e3dbb3a31b0af1bad43e0c39fc69",
+     "swarm_taint": {
+      "max_tier": "ZKTLS_AUTHENTICATED_WEB",
+      "hop_depth": 2,
+      "taint_merkle_root": "9eac4dd8e70387748eb8cfd9596549843804ed9321ad84de733d5d2324c779ec",
+      "reader_acl_digest": "9c885f3c174bd6d7808872e97d33b0a95c5a2a744497061e8de491555b28bbb0"
+     },
+     "anchor_refs": [
+      {
+       "rail": "c2sp-rekor-v2",
+       "origin": "rekor.sigstore.dev",
+       "leaf_index": "18492011"
+      },
+      {
+       "rail": "iotex-pqai",
+       "chain_id": 4689,
+       "block": "59104210",
+       "epoch": "142"
+      }
+     ],
+     "governance_sig_dsse": "dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LV2Tv3kpOx_1JtZmWz-K0nGalHPO4eKl8lfEc096UHYtXZO_eSk7H_Um1mZbP4rScZqUc87h4qXyV8RzT3pQdi1dk795KTsf9SbWZls_itJxmpRzzuHipfJXxHNPelB2LU"
+    }
+   ],
+   "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+  },
+  {
+   "kind": "policy",
+   "name": "required_roles_missing_reviewer",
+   "expect": "REJECT_POLICY_MISSING_REQUIRED_ROLE",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "policy",
+   "name": "required_roles_with_merge_authority",
+   "expect": "PASS",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER",
+     "MERGE_AUTHORITY"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "policy",
+   "name": "seats_missing_reviewer_seat",
+   "expect": "REJECT_POLICY_MISSING_REQUIRED_SEAT",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   }
+  },
+  {
+   "kind": "taint_join",
+   "name": "independent_branch_join_never_lowers_depth",
+   "expect": {
+    "max_tier": "USER_DIRECT",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 9
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "2aa3567394ee11533d49b293f5bf9626ae138fdf5b58a240ce9ceed5319a24ef",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 8,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "nE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzLnE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzLnE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzLnE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzL"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "9d10927bd31b53cbdb39cb96e4b4a827afadbb20533ff1c5796e04facfba6c3a",
+    "allowed_readers": [
+     "agent-a"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   }
+  },
+  {
+   "kind": "taint_ingest",
+   "name": "same_chain_hop_regression_quarantines",
+   "expect": {
+    "disposition": "QUARANTINED",
+    "max_tier": "UNTRUSTED_EXTERNAL",
+    "allowed_readers": [],
+    "hop_depth": 8
+   },
+   "local": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "2aa3567394ee11533d49b293f5bf9626ae138fdf5b58a240ce9ceed5319a24ef",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 8,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "nE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzLnE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzLnE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzLnE5ZQv8jEoLjlxETeE6oEC6jOaSzAuFbRGoBG9147MucTllC_yMSguOXERN4TqgQLqM5pLMC4VtEagEb3Xjsy5xOWUL_IxKC45cRE3hOqBAuozmkswLhW0RqARvdeOzL"
+   },
+   "incoming": {
+    "schema": "qor.swarm_taint.v1",
+    "max_tier": "USER_DIRECT",
+    "taint_merkle_root": "5cc5712033c97dd81ad8df1d12c748bed6fe9e8262df9bd8b6cc5a53ea5c6ec8",
+    "reader_acl_digest": "a347e48adc4a96f8e2808e08e99f5ff48cf1237473e116358a4f5c16d7ae881f",
+    "allowed_readers": [
+     "agent-a",
+     "agent-b"
+    ],
+    "hop_depth": 1,
+    "upstream_witness_receipt_sha256": null,
+    "witness_did": "did:io:witness01",
+    "witness_key_id": "witness-key-1",
+    "witness_sig_dsse": "XNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEcXNG80TchfPwOF43DgtTUKP0JG7qSIaptbzlp9mxQcRxc0bzRNyF8_A4XjcOC1NQo_QkbupIhqm1vOWn2bFBxHFzRvNE3IXz8DheNw4LU1Cj9CRu6kiGqbW85afZsUHEc"
+   },
+   "pinned_witness_key_ids": [
+    "witness-key-1"
+   ]
+  },
+  {
+   "kind": "high_risk",
+   "name": "root_key_registry_without_approval_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "rotate",
+    "paths": [
+     "key-registry.json"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "nested_key_registry_without_approval_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "rotate",
+    "paths": [
+     "config/keys/key-registry.json"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "key_registry_lookalike_passes_gate",
+   "expect": "TASK_STATE_COMPLETED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     "key-registry.json.bak"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "ci_workflow_newline_segment_without_approval_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     ".github/workflows/a\nb.yml"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "key_registry_newline_segment_without_approval_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "rotate",
+    "paths": [
+     "keys/registry/a\nb"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "bare_globstar_newline_path_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     "**"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     "a\nb"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "leading_globstar_newline_segment_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "rotate",
+    "paths": [
+     "config\nx/key-registry.json"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "middle_globstar_newline_segment_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     "keys/**/prod.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "rotate",
+    "paths": [
+     "keys/a\nb/prod.json"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  },
+  {
+   "kind": "high_risk",
+   "name": "ci_workflow_carriage_return_segment_pauses",
+   "expect": "TASK_STATE_AUTH_REQUIRED",
+   "policy": {
+    "schema": "qor.sod_policy.v1",
+    "version": "1.0",
+    "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1",
+    "seats": [
+     {
+      "role": "BUILDER",
+      "controller_did": "did:io:builder01",
+      "key_ids": [
+       "key-builder-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "ioID",
+        "id": "ioid-builder-01"
+       }
+      ]
+     },
+     {
+      "role": "WITNESS",
+      "controller_did": "did:io:witness01",
+      "key_ids": [
+       "key-witness-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "TPM_EK",
+        "id": "tpm-ek-witness-01"
+       }
+      ]
+     },
+     {
+      "role": "REVIEWER",
+      "controller_did": "did:io:reviewer02",
+      "key_ids": [
+       "key-reviewer-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "KERI_KEL",
+        "id": "kel-reviewer-02"
+       }
+      ]
+     },
+     {
+      "role": "MERGE_AUTHORITY",
+      "controller_did": "did:io:merge01",
+      "key_ids": [
+       "key-merge-1"
+      ],
+      "root_controllers": [
+       {
+        "kind": "SPIFFE_SVID",
+        "id": "spiffe://qorhub/merge"
+       }
+      ]
+     }
+    ],
+    "required_roles": [
+     "BUILDER",
+     "WITNESS",
+     "REVIEWER"
+    ],
+    "high_risk_path_globs": [
+     ".github/workflows/**",
+     "keys/registry/**",
+     "**/key-registry.json"
+    ],
+    "x402_autonomous_spend_limit": {
+     "network": "eip155:4689",
+     "asset": "0xUSDC_IOTEX_ADDR",
+     "max_per_call_atomic": "1000000",
+     "max_session_atomic": "5000000"
+    }
+   },
+   "action": {
+    "kind": "merge",
+    "paths": [
+     ".github/workflows/a\rb.yml"
+    ],
+    "artifact_sha256": "c409c73b3e83647728d1ddf552965ff1276b1fa55ab97dfbf80cd817d593498a"
+   },
+   "approval": null
+  }
+ ]
+}

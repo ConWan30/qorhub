@@ -1,0 +1,152 @@
+name: phase4-parity
+# T-0290 / T-0294 Gate 1: common differential corpus (166 cases) on real targets.
+# All seven backends execute every case and fail closed on any divergence.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/phase4_parity/**"
+      - "tests/phase4_parity/**"
+      - "crates/qor-verify-core/tests/**"
+      - "crates/qor-verify-core/examples/sd_jwt_signed_replay.rs"
+      - "crates/qor-verify-wasm/**"
+      - "crates/qor-verify-py/**"
+      - "crates/qor-verify-c/**"
+      - "crates/qor-verify-rv64im/**"
+      - "docs/specs/v2/vectors/**"
+      - ".github/workflows/phase4-parity.yml"
+permissions:
+  contents: read
+jobs:
+  parity:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: rust-x86_64
+            runner: ubuntu-latest
+          - backend: rust-aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: Kernel adapter
+        env:
+          PHASE4_PARITY_BACKEND: ${{ matrix.backend }}
+          PHASE4_PARITY_EXECUTION: native ${{ matrix.runner }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          export PHASE4_PARITY_OUT="$GITHUB_WORKSPACE/results/$PHASE4_PARITY_BACKEND.jsonl"
+          export PHASE4_PARITY_TOOLCHAIN="$(rustc --version)"
+          cargo test --locked --release -p qor-verify-core --test phase4_parity
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: parity-${{ matrix.backend }}
+          path: results/
+          if-no-files-found: error
+  parity-host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown,riscv64imac-unknown-none-elf
+      - name: Install QEMU RISC-V system emulator
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-riscv
+          qemu-system-riscv64 --version
+      - name: Generate deterministic signed-replay SD-JWT fixtures
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/results" "$GITHUB_WORKSPACE/tmp"
+          cargo run --locked --release -p qor-verify-core \
+            --example sd_jwt_signed_replay -- \
+            --out "$GITHUB_WORKSPACE/tmp/sdjwt_signed_replay.json"
+      - name: Python backend + comparator controls
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests/phase4_parity -v
+          python3 scripts/phase4_parity/python_adapter.py \
+            --signed-sdjwt "$GITHUB_WORKSPACE/tmp/sdjwt_signed_replay.json" \
+            --out "$GITHUB_WORKSPACE/results/python.jsonl"
+      - name: Executed Wasm32 adapter (Node WebAssembly.Instance)
+        run: |
+          set -euo pipefail
+          cargo build --locked --release --target wasm32-unknown-unknown -p qor-verify-wasm
+          export PHASE4_PARITY_TOOLCHAIN="$(rustc --version); node $(node --version)"
+          node scripts/phase4_parity/wasm_adapter.mjs \
+            --wasm target/wasm32-unknown-unknown/release/qor_verify_wasm.wasm \
+            --signed-sdjwt "$GITHUB_WORKSPACE/tmp/sdjwt_signed_replay.json" \
+            --out "$GITHUB_WORKSPACE/results/wasm32.jsonl"
+      - name: PyO3 adapter
+        run: |
+          set -euo pipefail
+          cargo build --locked --release -p qor-verify-py
+          export PHASE4_PARITY_OUT="$GITHUB_WORKSPACE/results/pyo3.jsonl"
+          export PHASE4_PARITY_SDJWT="$GITHUB_WORKSPACE/tmp/sdjwt_signed_replay.json"
+          python3 crates/qor-verify-py/tests/phase4_parity.py
+      - name: C99 adapter
+        run: |
+          set -euo pipefail
+          export PHASE4_PARITY_OUT="$GITHUB_WORKSPACE/results/c99.jsonl"
+          export PHASE4_PARITY_SDJWT="$GITHUB_WORKSPACE/tmp/sdjwt_signed_replay.json"
+          export PHASE4_PARITY_TOOLCHAIN="$(rustc --version)"
+          cargo test --locked --release -p qor_core --test phase4_parity
+      - name: Executed RV64IM adapter (QEMU riscv64 virt + 40 KiB size gate)
+        run: |
+          set -euo pipefail
+          python3 scripts/check_rv64im_size.py
+          export PHASE4_PARITY_SDJWT="$GITHUB_WORKSPACE/tmp/sdjwt_signed_replay.json"
+          export PHASE4_PARITY_TOOLCHAIN="$(rustc --version); $(qemu-system-riscv64 --version | head -n1)"
+          RUSTFLAGS="-C target-feature=-c,-a -C link-arg=-T$GITHUB_WORKSPACE/crates/qor-verify-rv64im/rv64im_virt.ld" \
+            cargo build --locked --release \
+            --target riscv64imac-unknown-none-elf \
+            -p qor-verify-rv64im \
+            --features parity-runner \
+            --example rv64im_parity_qemu
+          qemu-system-riscv64 -machine virt -nographic -bios none -m 256M \
+            -kernel target/riscv64imac-unknown-none-elf/release/examples/rv64im_parity_qemu \
+            > "$GITHUB_WORKSPACE/results/rv64im.jsonl"
+          wc -l "$GITHUB_WORKSPACE/results/rv64im.jsonl"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: parity-host
+          path: results/
+          if-no-files-found: error
+  parity-compare:
+    needs: [parity, parity-host]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: parity-*
+          path: results
+          merge-multiple: true
+      - name: Compare all backends (fail closed)
+        run: |
+          set -euo pipefail
+          ls -la "$GITHUB_WORKSPACE/results"
+          shopt -s nullglob
+          files=("$GITHUB_WORKSPACE"/results/*.jsonl)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "PARITY FAIL: no result files downloaded"
+            exit 1
+          fi
+          python3 scripts/phase4_parity/compare.py \
+            --manifest tests/phase4_parity/corpus_manifest.json \
+            --require rust-x86_64,rust-aarch64,wasm32,pyo3,python,c99,rv64im \
+            "${files[@]}"

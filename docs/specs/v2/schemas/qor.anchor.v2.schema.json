@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schemas/qor.anchor.v2.schema.json",
+  "title": "qor.anchor.v2",
+  "description": "Layer-3 dual-rail anchor (QorHub v2 Standard Sections 4.1-4.2): a witnessed session root sealed by Rail A (C2SP tlog-checkpoint with tlog-cosignature v1.1.0 witnesses, RFC 9995 COSE Hash Envelope, RFC 9942 COSE Receipt, RFC 3161/OpenTimestamps) and/or Rail B (IoTeX IIP-66 epoch finality). At least one rail is required; policy decides which rails count.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "session_root_sha256", "anchored_epoch"],
+  "anyOf": [{"required": ["rail_a"]}, {"required": ["rail_b"]}],
+  "properties": {
+    "schema": {"const": "qor.anchor.v2"},
+    "session_root_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "anchored_epoch": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
+    "rail_a": {"$ref": "#/$defs/railA"},
+    "rail_b": {"$ref": "#/$defs/railB"}
+  },
+  "$defs": {
+    "hex64": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "base10": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
+    "railA": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["checkpoint_texts"],
+      "properties": {
+        "checkpoint_texts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "hash_envelope": {"$ref": "#/$defs/coseHashEnvelope"},
+        "scitt_receipt": {"$ref": "#/$defs/coseReceipt"},
+        "rfc3161": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tsa_token_b64", "gen_time_unix_s"],
+          "properties": {
+            "tsa_token_b64": {"type": "string", "minLength": 1},
+            "gen_time_unix_s": {"$ref": "#/$defs/base10"},
+            "tsa_url": {"type": "string", "minLength": 1}
+          }
+        },
+        "ots": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["proof_b64"],
+          "properties": {
+            "proof_b64": {"type": "string", "minLength": 1},
+            "bitcoin_block_height": {"type": "integer", "minimum": 0}
+          }
+        }
+      }
+    },
+    "coseHashEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protected", "payload_hash_sha256", "payload"],
+      "properties": {
+        "protected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["1", "4", "15", "258", "259"],
+          "properties": {
+            "1": {"const": -49},
+            "4": {"$ref": "#/$defs/hex64"},
+            "15": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["1", "2"],
+              "properties": {
+                "1": {"type": "string", "minLength": 1},
+                "2": {"type": "string", "minLength": 1}
+              }
+            },
+            "258": {"const": -16},
+            "259": {"const": "application/vnd.qorhub.session.v2+json"},
+            "260": {"type": "string", "minLength": 1}
+          }
+        },
+        "unprotected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "394": {"type": "array", "items": {"$ref": "#/$defs/coseReceipt"}}
+          }
+        },
+        "payload_hash_sha256": {"$ref": "#/$defs/hex64"},
+        "payload": {"type": "null"}
+      }
+    },
+    "coseReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protected", "unprotected", "payload"],
+      "properties": {
+        "protected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["395"],
+          "properties": {
+            "395": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "1": {"type": "integer"},
+                "2": {"type": "integer"},
+                "3": {"type": "integer"}
+              }
+            }
+          }
+        },
+        "unprotected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["396"],
+          "properties": {
+            "396": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["-1"],
+              "properties": {
+                "-1": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "prefixItems": [
+                    {"type": "integer", "minimum": 0},
+                    {"type": "integer", "minimum": 0},
+                    {"type": "array", "items": {"$ref": "#/$defs/hex64"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "payload": {"type": "null"}
+      }
+    },
+    "railB": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chain_id", "epoch", "block_height", "session_root_sha256",
+        "finality_checkpoint_sha256", "mba_address"
+      ],
+      "properties": {
+        "chain_id": {"type": "integer", "enum": [4691, 4690, 4689]},
+        "epoch": {"$ref": "#/$defs/base10"},
+        "block_height": {"$ref": "#/$defs/base10"},
+        "session_root_sha256": {"$ref": "#/$defs/hex64"},
+        "finality_checkpoint_sha256": {"$ref": "#/$defs/hex64"},
+        "mba_address": {"type": "string", "pattern": "^0x[0-9a-f]{40}$"},
+        "pq_scheme": {
+          "type": "string",
+          "enum": ["slh-dsa-sha2-192s", "ml-dsa-65", "ml-dsa-87"]
+        }
+      }
+    }
+  }
+}

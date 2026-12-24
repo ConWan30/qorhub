@@ -1,0 +1,39 @@
+name: "QorHub V2 Verify Action"
+description: "Offline PR gate: verify a submission bundle (qor.anchor.v2 + signed qor.dsse.v2 session envelope + optional IIP-66 rail-B receipt) against a pinned qor.anchor_policy.v2 and qor.gate_trust.v1 via qor_verify_cli (cryptographic path only) and emit a SLSA Verification Summary (VSA) with a graded qor.verdict.v2."
+inputs:
+  bundle:
+    description: "Path to the submission bundle JSON: {anchor: qor.anchor.v2, session_envelope: qor.dsse.v2, rail_b_receipt: signed IIP-66 proof when required}."
+    required: true
+  policy:
+    description: "Path to the pinned qor.anchor_policy.v2 JSON document."
+    required: true
+  trust:
+    description: "Path to the pinned qor.gate_trust.v1 JSON (session signers + rail-B delegate set). Never derived from the evidence artifact."
+    required: true
+  vsa-output:
+    description: "Path the emitted SLSA VSA JSON is written to."
+    required: false
+    default: "qor-vsa.json"
+  cli-binary:
+    description: "Path to the compiled qor_verify_cli binary (build with: cargo build --release -p qor-anchor --bin qor_verify_cli)."
+    required: true
+outputs:
+  verdict:
+    description: "The graded qor.verdict.v2 code (e.g. VERIFIED_ANCHORED_PQ, FAIL_ANCHOR_QUORUM_UNMET)."
+    value: ${{ steps.qor-v2-verify.outputs.verdict }}
+  vsa-path:
+    description: "Path to the emitted SLSA Verification Summary (VSA) JSON."
+    value: ${{ steps.qor-v2-verify.outputs.vsa-path }}
+runs:
+  using: "composite"
+  steps:
+    - name: Offline anchor verification + SLSA VSA emission
+      id: qor-v2-verify
+      shell: bash
+      env:
+        QOR_BUNDLE: ${{ inputs.bundle }}
+        QOR_POLICY: ${{ inputs.policy }}
+        QOR_TRUST: ${{ inputs.trust }}
+        QOR_VSA_OUTPUT: ${{ inputs.vsa-output }}
+        QOR_CLI_BINARY: ${{ inputs.cli-binary }}
+      run: python3 "${{ github.action_path }}/verify_pr.py"

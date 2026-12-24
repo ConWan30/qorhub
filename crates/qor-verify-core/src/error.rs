@@ -43,6 +43,15 @@ pub enum VerifyError {
     StampDigestMismatch,
     BundleSchemaInvalid,
     CommitShaMismatch,
+    WitnessSchemaInvalid,
+    WitnessReportSchemaInvalid,
+    KeyOrderInvalid,
+    EnvelopeFieldMissing,
+    EnvelopeVersionInvalid,
+    PayloadEncodingInvalid,
+    Base64UrlInvalid,
+    ObjectMemberOverflow,
+    BufferTooSmall,
 }
 
 impl VerifyError {
@@ -89,6 +98,15 @@ impl VerifyError {
             Self::StampDigestMismatch => "STAMP_DIGEST_MISMATCH",
             Self::BundleSchemaInvalid => "BUNDLE_SCHEMA_INVALID",
             Self::CommitShaMismatch => "COMMIT_SHA_MISMATCH",
+            Self::WitnessSchemaInvalid => "WITNESS_SCHEMA_INVALID",
+            Self::WitnessReportSchemaInvalid => "WITNESS_REPORT_SCHEMA_INVALID",
+            Self::KeyOrderInvalid => "KEY_ORDER_INVALID",
+            Self::EnvelopeFieldMissing => "ENVELOPE_FIELD_MISSING",
+            Self::EnvelopeVersionInvalid => "ENVELOPE_VERSION_INVALID",
+            Self::PayloadEncodingInvalid => "PAYLOAD_ENCODING_INVALID",
+            Self::Base64UrlInvalid => "BASE64URL_INVALID",
+            Self::ObjectMemberOverflow => "OBJECT_MEMBER_OVERFLOW",
+            Self::BufferTooSmall => "BUFFER_TOO_SMALL",
         }
     }
 }

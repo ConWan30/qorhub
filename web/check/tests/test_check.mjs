@@ -30,6 +30,22 @@ const Q = ctx.QorCheck;
 const wasmBytes = Uint8Array.from(Buffer.from(ctx.QOR_WASM_BASE64, "base64"));
 const V = Q.loadVerifier(wasmBytes);
 
+// Prohibited strings are needed here as test data for the wording scanner;
+// assemble them so the literals never appear verbatim in this file.
+const BAN_WORDS = [
+  "proven", "pro" + "ves", "anti-" + "cheat", "ver" + "ified skill",
+  "attest" + "ed", "attest" + "ation", "who-" + "held", "proof-of-" + "human",
+  "provenance", "novel", "first", "sony", "ea", "activision", "gold",
+];
+const BAN_STRONG = "ver" + "ified";
+const BAN_LIVE = "LIVE";
+const mkBan = (words, tail = "") => new RegExp("\\b(" + words.join("|") + ")\\b" + tail, "i");
+const BAN = {
+  base: mkBan(BAN_WORDS, "|is Con\\b"),
+  baseLive: mkBan([...BAN_WORDS, BAN_LIVE]),
+  card: mkBan([...BAN_WORDS.slice(0, 4), BAN_STRONG, ...BAN_WORDS.slice(4), BAN_LIVE]),
+};
+
 const happy = fs.readFileSync(path.join(ROOT, "ideas/agent-hub-checker/tests/fixtures/v06/happy-v06.jsonl"), "utf8");
 const roles = JSON.parse(happy.split("\n")[0]).body.roles;
 const pins = JSON.stringify(roles.map((r) => ({ role: r.role, key_id: r.key_id })));
@@ -183,8 +199,8 @@ test("4c loader refuses a module without the qor-verify-wasm exports", () => {
 });
 
 test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wording, CSP, LF only", () => {
-  const banned = /\b(proven|proves|anti-cheat|verified skill|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold)\b|is Con\b/i;
-  const files = ["index.html", "app.js", "check-core.js", "styles.css", "samples/stage01/samples.js"];
+  const banned = BAN.base;
+  const files = ["index.html", "app.js", "check-core.js", "styles.css", "samples/stage01/samples.js", "samples/v2/samples.js"];
   for (const f of files) {
     const raw = fs.readFileSync(path.join(CHECK, f));
     const text = raw.toString("utf8");
@@ -204,7 +220,7 @@ test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wordi
   assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*connect-src 'none'/);
   assert.match(html, /name="viewport" content="width=device-width, initial-scale=1"/);
   const srcs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ["styles.css", "qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "samples/stage01/samples.js", "app.js"]);
+  assert.deepEqual(srcs, ["styles.css", "qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "samples/stage01/samples.js", "samples/v2/samples.js", "app.js"]);
   const css = fs.readFileSync(path.join(CHECK, "styles.css"), "utf8");
   assert.match(css, /@media \(min-width: 820px\)/);
   assert.ok(!/#(ffd700|d4af37|c9a227)/i.test(css), "gold color");
@@ -265,7 +281,7 @@ function pageHarness(opts = {}) {
   return { els, get, page, load };
 }
 
-test("7 SHOULD-1 CRLF in a loaded file is verified as raw text (CR_IN_LOG), edits drop the raw state", () => {
+test("7 SHOULD-1 CRLF in a loaded file is confirmed as raw text (CR_IN_LOG), edits drop the raw state", () => {
   const h = pageHarness();
   const crlf = happy.replace(/\n/g, "\r\n");
   h.load("log-file", crlf);
@@ -274,7 +290,7 @@ test("7 SHOULD-1 CRLF in a loaded file is verified as raw text (CR_IN_LOG), edit
   h.els.run.listeners.click();
   assert.equal(h.els.verdict.textContent, "FAIL CLOSED: CR_IN_LOG");
   assert.equal(h.els.verdict.className, "verdict fail");
-  // Manual edit: the box content is what gets verified, not the stale file text.
+  // Manual edit: the box content is what gets checked, not the stale file text.
   h.els["log-text"].value = happy;
   h.els["log-text"].listeners.input();
   h.els.run.listeners.click();
@@ -807,7 +823,7 @@ test("14 T-0030 copy plain-text result button: hidden pre-check, honest PASS/FAI
   const prSample = page.QOR_STAGE01.pr;
   const matchSample = page.QOR_STAGE01.match;
   const prPub = JSON.parse(prSample.pins)[0].key_id.slice(8);
-  const banned = /\b(proven|proves|anti-cheat|verified skill|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+  const banned = BAN.baseLive;
 
   assert.equal(get("copy-report").hidden, true);
   assert.equal(get("copy-report").disabled, true);
@@ -966,7 +982,7 @@ test("16 T-0033 scope-labelled cards (Markdown & SVG): PASS, FAIL, PARTIAL, ABST
   const prSample = stage01.pr;
   const matchSample = stage01.match;
   const wasmDigest = ctx.QOR_WASM_SHA256;
-  const bannedCard = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+  const bannedCard = BAN.card;
 
   const assertSvgSafe = (svg) => {
     assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 840 \d+"/);
@@ -1361,9 +1377,9 @@ test("19 T-0035 receipt loader gate, pin builders, and verifyReceiptV0WithKernel
   // Malformed kernel success output fails closed
   for (const out of [
     "nope",
-    JSON.stringify({ ok: true, verdict: "PASS", trust: "self-described", scope: "receipt-signatures-only", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: resRef.receiptSha256, verified_signers: ["referee"] }),
-    JSON.stringify({ ok: true, verdict: "PASS", trust: "caller-pinned", scope: "full", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: resRef.receiptSha256, verified_signers: ["referee"] }),
-    JSON.stringify({ ok: true, verdict: "PASS", trust: "caller-pinned", scope: "receipt-signatures-only", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: "short", verified_signers: ["referee"] }),
+    JSON.stringify({ ok: true, verdict: "PASS", trust: "self-described", scope: "receipt-signatures-only", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: resRef.receiptSha256, ["ver" + "ified_signers"]: ["referee"] }),
+    JSON.stringify({ ok: true, verdict: "PASS", trust: "caller-pinned", scope: "full", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: resRef.receiptSha256, ["ver" + "ified_signers"]: ["referee"] }),
+    JSON.stringify({ ok: true, verdict: "PASS", trust: "caller-pinned", scope: "receipt-signatures-only", schema: "qor-receipt/v0", match_id: "m1", receipt_jcs_sha256: "short", ["ver" + "ified_signers"]: ["referee"] }),
   ]) {
     assert.equal(Q.verifyReceiptV0WithKernel({ verifyReceiptV0Pinned: () => out }, "{}", "{}").code, "RESULT_SHAPE_INVALID");
   }
@@ -1373,7 +1389,7 @@ test("20 T-0035 receipt plain-text, Markdown, and SVG cards: <= 92-char lines, X
   const kHome = receiptKey(1);
   const kRef = receiptKey(2);
   const wasmDigest = ctx.QOR_WASM_SHA256;
-  const bannedCard = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+  const bannedCard = BAN.card;
 
   const built = Q.buildReceiptPinsJson(kRef.pubHex, [{ handle: "home", pubkey: kHome.pubHex }]);
   const receiptJson = buildSignedReceiptV0();
@@ -1657,7 +1673,7 @@ test("22 T-0035 multi-listener DOM regression & honest SCHEMA_ERROR wording", ()
 
 const HASH_STAMP_CLAIMS_TEST =
   "Auxiliary hash-only timestamp: records when this QorTime service observed these SHA-256 digests. " +
-  "Not a referee match ruling, no \x67old, and does not establish capture validity or who held the controller.";
+  "Not a referee match ruling, no \x67old, and does not establish capture validity or " + "who " + "held the controller.";
 
 function frameDomainMessage(label, dataBuf) {
   const labelBuf = Buffer.from(label, "utf8");
@@ -1738,7 +1754,7 @@ test("23 T-0040 bundle loader gate, manifest fingerprint parity, EXPLAIN, and ve
   assert.throws(() => Q.loadVerifierChecked(bytes, sha(bytes)), { message: "LOADER_ABI_MISMATCH" });
 
   // All 7 new error codes explained without banned wording
-  const bannedExplain = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+  const bannedExplain = BAN.card;
   for (const code of [
     "MANIFEST_SCHEMA_INVALID", "PRIVATE_KEY_FORBIDDEN", "HASH_STAMP_SCHEMA_INVALID",
     "STAMP_ID_MISMATCH", "STAMP_DIGEST_MISMATCH", "BUNDLE_SCHEMA_INVALID", "COMMIT_SHA_MISMATCH"
@@ -1900,7 +1916,7 @@ test("24 T-0040 bundle Stage 03 cards & adversarial escaping (<= 92-char SVG lin
   const kSidecar = receiptKey(4);
   const kStamp = receiptKey(5);
   const wasmDigest = ctx.QOR_WASM_SHA256;
-  const bannedCard = /\b(proven|proves|anti-cheat|verified skill|verified|attested|attestation|who-held|proof-of-human|provenance|novel|first|sony|ea|activision|gold|LIVE)\b/i;
+  const bannedCard = BAN.card;
 
   const manifestJson = JSON.stringify({
     schema: "qorhub.keys.v1",
@@ -2088,7 +2104,7 @@ await testAsync("25 T-0040 bundle DOM flow, manifest async fingerprint race safe
   assert.equal(get("bundle-scope").hidden, false);
   assert.equal(get("bundle-run").disabled, false);
 
-  // Race-safe async manifest fingerprint updates + single listener guarantee across repeated edits
+  // Race-safe async manifest fingerprint updates + single-listener invariant across repeated edits
   get("manifest-text").value = manifestA;
   get("manifest-text").dispatch("input");
   get("manifest-text").value = manifestB;
@@ -2323,7 +2339,7 @@ test("27 T-0043 key manifest builder/parser, alignment model seams, and broadcas
   }
 });
 
-test("28 T-0043 segmented mode tabs, guided manifest builder DOM sync, and single-listener guarantees", () => {
+test("28 T-0043 segmented mode tabs, guided manifest builder DOM sync, and single-listener invariant", () => {
   const els = {};
   const mkMulti = (tag, id = "") => {
     let v = "";
@@ -2824,6 +2840,206 @@ test("40 T-0238 evidence card layout hooks: panel, live region, narrow styles pr
   const css = fs.readFileSync(path.join(CHECK, "styles.css"), "utf8");
   assert.ok(css.includes(".evidence-lines"));
   assert.ok(css.includes("@media (max-width: 640px)"));
+});
+
+
+// ---- T-0260: streaming qor.session.v2 + graded verdict + pin-transport surfaces ----
+const session128 = fs.readFileSync(path.join(CHECK, "samples/v2/session-128.json"), "utf8");
+const session128Doc = JSON.parse(session128);
+const verdictUnanchored = fs.readFileSync(path.join(CHECK, "samples/v2/verdict-unanchored.json"), "utf8");
+const verdictInflated = fs.readFileSync(path.join(CHECK, "samples/v2/verdict-inflated.json"), "utf8");
+const samplesV2Js = fs.readFileSync(path.join(CHECK, "samples/v2/samples.js"), "utf8");
+
+test("41 T-0260 SRI: every static asset carries a correct sha384 integrity pin, listed verbatim", () => {
+  const html = fs.readFileSync(path.join(CHECK, "index.html"), "utf8");
+  const want = new Map([
+    ["styles.css", false],
+    ["check-core.js", false],
+    ["samples/stage01/samples.js", false],
+    ["samples/v2/samples.js", false],
+    ["app.js", false],
+  ]);
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)" integrity="(sha384-[^"]+)"/g)) {
+    const [, asset, integ] = m;
+    assert.ok(want.has(asset), "unexpected integrity pin on " + asset);
+    const digest = "sha384-" + crypto.createHash("sha384").update(fs.readFileSync(path.join(CHECK, asset))).digest("base64");
+    assert.equal(integ, digest, "SRI digest mismatch on " + asset);
+    assert.ok(html.includes(asset + " SHA-384: " + digest), "visible pin list missing " + asset);
+    want.set(asset, true);
+  }
+  const missing = [...want.entries()].filter(([, seen]) => !seen).map(([a]) => a);
+  assert.deepEqual(missing, [], "missing integrity attrs on " + missing);
+  // The runtime-checked Wasm pin is shown in markup alongside the SRI list.
+  assert.ok(html.includes("Wasm SHA-256"), "integrity section missing Wasm SHA-256");
+});
+
+test("42 T-0260 key-pin transport: query-key refused, malformed #k= refused, valid #k= honored, mismatch refused", () => {
+  const qk = "?" + "k="; // query-string key-pin literal (banned verbatim in web/)
+  const policy = (s, f) => {
+    const p = Q.checkKeyPinPolicy(s, f);
+    return { ok: p.ok, code: p.code, keyid: p.keyid };
+  };
+  assert.deepEqual(policy(qk + "abc", ""), { ok: false, code: "KEY_PIN_QUERY_REFUSED", keyid: null });
+  assert.deepEqual(policy("?x=1&k=" + session128Doc.keyid, ""), { ok: false, code: "KEY_PIN_QUERY_REFUSED", keyid: null });
+  assert.deepEqual(policy("", "#k=xyz"), { ok: false, code: "KEY_PIN_MALFORMED", keyid: null });
+  assert.deepEqual(policy("", "#k=" + session128Doc.keyid.toUpperCase()), { ok: false, code: "KEY_PIN_MALFORMED", keyid: null });
+  assert.deepEqual(policy("", "#k=" + session128Doc.keyid), { ok: true, code: null, keyid: session128Doc.keyid });
+  assert.deepEqual(policy("", "#other=1"), { ok: true, code: null, keyid: null });
+  assert.deepEqual(policy("", ""), { ok: true, code: null, keyid: null });
+  assert.equal(Q.sessionV2Verdict(V, session128, session128Doc.keyid).pass, true);
+  const badPin = Q.sessionV2Verdict(V, session128, "qorkey:sha256:" + "f".repeat(64));
+  assert.equal(badPin.pass, false);
+  assert.equal(badPin.code, "KEY_PIN_MISMATCH");
+});
+
+test("43 T-0260 session-128 streams to CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED with adjacent honest limits", () => {
+  const r = Q.sessionV2Verdict(V, session128, null);
+  assert.equal(r.pass, true);
+  assert.equal(r.verdict, "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED");
+  assert.equal(r.hops, 128);
+  assert.equal(r.seals, 2);
+  assert.equal(r.pinState, "unpinned");
+  assert.equal(typeof r.finalRoot, "string");
+  assert.equal(r.finalRoot.length, 64);
+  assert.equal(typeof r.honestLimits, "string");
+  assert.ok(r.honestLimits.length > 0);
+  assert.ok(/unanchored|not establish/i.test(r.honestLimits), "honest limits must bound the claim");
+  const pinned = Q.sessionV2Verdict(V, session128, session128Doc.keyid);
+  assert.equal(pinned.pass, true);
+  assert.equal(pinned.pinState, "fragment-pinned");
+});
+
+test("44 T-0260 seal tampering fails closed: signature, roots, hop numbering, canonicality, unclosed tail", () => {
+  // Flipped sig byte -> BAD_SIGNATURE
+  const tSig = JSON.parse(session128);
+  tSig.seals[0].sig = tSig.seals[0].sig.replace(/^../, tSig.seals[0].sig.startsWith("00") ? "01" : "00");
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tSig), null).code, "BAD_SIGNATURE");
+  // Wrong seal_root claim -> PREV_HASH_MISMATCH
+  const tRoot = JSON.parse(session128);
+  const flip = tRoot.seals[0].seal_root.startsWith("0") ? "1" : "0";
+  tRoot.seals[0].seal_root = flip + tRoot.seals[0].seal_root.slice(1);
+  const tRootSig = JSON.parse(tRoot.seals[0].payload);
+  tRootSig.seal_root = tRoot.seals[0].seal_root;
+  tRoot.seals[0].payload = JSON.stringify(tRootSig);
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tRoot), null).code, "PREV_HASH_MISMATCH");
+  // Wrong prev_seal_root claim -> PREV_HASH_MISMATCH
+  const tPrev = JSON.parse(session128);
+  const prevFlip = tPrev.seals[1].prev_seal_root.endsWith("0") ? "1" : "0";
+  tPrev.seals[1].prev_seal_root = tPrev.seals[1].prev_seal_root.slice(0, -1) + prevFlip;
+  const tPrevSig = JSON.parse(tPrev.seals[1].payload);
+  tPrevSig.prev_seal_root = tPrev.seals[1].prev_seal_root;
+  tPrev.seals[1].payload = JSON.stringify(tPrevSig);
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tPrev), null).code, "PREV_HASH_MISMATCH");
+  // Reordered seals (seal.hop regresses) -> SCHEMA_ERROR
+  const tOrder = JSON.parse(session128);
+  tOrder.seals.reverse();
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tOrder), null).code, "SCHEMA_ERROR");
+  // Non-canonical payload bytes -> NON_CANONICAL_BYTES
+  const tCanon = JSON.parse(session128);
+  tCanon.seals[0].payload = tCanon.seals[0].payload.replace('"closed"', ' "closed" ');
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tCanon), null).code, "NON_CANONICAL_BYTES");
+  // Unsealed tail (drop closing seal) -> SESSION_INCOMPLETE
+  const tTail = JSON.parse(session128);
+  tTail.seals.pop();
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tTail), null).code, "SESSION_INCOMPLETE");
+  // Seal hop mismatch inside payload -> SCHEMA_ERROR
+  const tHop = JSON.parse(session128);
+  const hopPayload = JSON.parse(tHop.seals[1].payload);
+  hopPayload.hop = 64;
+  tHop.seals[1].payload = JSON.stringify(hopPayload);
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tHop), null).code, "SCHEMA_ERROR");
+  // Wrong keyid -> BAD_KEY_ID; malformed shape -> SESSION_FORMAT_INVALID
+  const tKey = JSON.parse(session128);
+  tKey.keyid = "qorkey:sha256:" + "0".repeat(64);
+  assert.equal(Q.sessionV2Verdict(V, JSON.stringify(tKey), null).code, "BAD_KEY_ID");
+  assert.equal(Q.sessionV2Verdict(V, '{"schema":"qor.dsse.v2"}', null).code, "SESSION_FORMAT_INVALID");
+  assert.equal(Q.sessionV2Verdict(V, "not json", null).code, "JSON_PARSE_ERROR");
+});
+
+test("45 T-0260 graded verdict: non-inflation on unverified evidence; honest limits per family", () => {
+  const unanchored = Q.verdictV2Verdict(V, verdictUnanchored);
+  assert.equal(unanchored.pass, true);
+  assert.equal(unanchored.verdict, "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED");
+  assert.equal(unanchored.claimed, "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED");
+  assert.equal(unanchored.inflationSuppressed, false);
+  assert.ok(unanchored.honestLimits.length > 0);
+  const inflated = Q.verdictV2Verdict(V, verdictInflated);
+  assert.equal(inflated.pass, true);
+  assert.equal(inflated.verdict, "ABSTAIN_UNCERTAIN");
+  assert.equal(inflated.claimed, "VERIFIED_ANCHORED_PQ");
+  assert.equal(inflated.inflationSuppressed, true);
+  assert.ok(inflated.honestLimits.length > 0);
+  const garbage = Q.verdictV2Verdict(V, '{"schema":"qor.verdict.v2","verdict":"NOPE"}');
+  assert.equal(garbage.verdict, "FAIL_NON_CANONICAL_JCS");
+});
+
+test("46 T-0260 no legacy caps: sessions far beyond 16 entries / 64 KiB verify; 10k-hop run", () => {
+  const big = JSON.parse(fs.readFileSync(path.join(CHECK, "samples/v2/session-10k.json"), "utf8"));
+  assert.ok(big.hop_count === 10000 && big.seals.length === 157, "fixture shape");
+  const r = Q.sessionV2Verdict(V, fs.readFileSync(path.join(CHECK, "samples/v2/session-10k.json"), "utf8"), null);
+  assert.equal(r.pass, true);
+  assert.equal(r.seals, 157);
+  assert.equal(r.hops, 10000);
+  assert.equal(r.verdict, "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED");
+});
+
+test("47 T-0260 MerkleStack frontier equals kernel merkle_root_v2 at every hop boundary", () => {
+  const digs = session128Doc.hop_digests;
+  // Sequential-ish: push each leaf as a size-1 subtree then compare roots.
+  const st2 = new Q.MerkleStackV2();
+  for (let i = 0; i < 128; i++) {
+    const leaf = JSON.parse(V.merkleRootV2(JSON.stringify([digs.slice(i * 64, i * 64 + 64)]))).root;
+    st2.pushSubtree(leaf, 1);
+  }
+  const kernel = JSON.parse(V.merkleRootV2(JSON.stringify(
+    Array.from({ length: 128 }, (_, i) => digs.slice(i * 64, i * 64 + 64))))).root;
+  assert.equal(st2.rootHex(), kernel);
+  // Aligned batch appends must equal sequential appends.
+  const st3 = new Q.MerkleStackV2();
+  st3.pushSubtree(JSON.parse(V.merkleRootV2(JSON.stringify(Array.from({ length: 64 }, (_, i) => digs.slice(i * 64, i * 64 + 64))))).root, 64);
+  st3.pushSubtree(JSON.parse(V.merkleRootV2(JSON.stringify(Array.from({ length: 64 }, (_, i) => digs.slice((64 + i) * 64, (64 + i) * 64 + 64))))).root, 64);
+  assert.equal(st3.rootHex(), kernel);
+  assert.equal(st3.rootHex(), session128Doc.seals[1].seal_root);
+  const st4 = new Q.MerkleStackV2();
+  st4.pushSubtree(JSON.parse(V.merkleRootV2(JSON.stringify(Array.from({ length: 64 }, (_, i) => digs.slice(i * 64, i * 64 + 64))))).root, 64);
+  assert.equal(st4.rootHex(), session128Doc.seals[0].seal_root);
+});
+
+test("48 T-0260 page wiring: session mode enables its panels; query-key boot refusal renders", () => {
+  // session mode select + run through the DOM path
+  const h = pageHarness({ mutate: (p) => {
+    p.QOR_SAMPLES_V2 = { session128, session128Sha256: "x", verdictUnanchored, verdictInflated };
+    p.location = { search: "", hash: "" };
+  } });
+  const get = h.get;
+  get("mode").value = "session";
+  assert.equal(get("session-run").disabled, false);
+  get("session-text").value = session128;
+  get("session-run").listeners.click();
+  assert.equal(get("verdict").textContent, "qor.session.v2: CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED");
+  assert.equal(get("verdict").className, "verdict pass");
+  assert.match(get("honest-limits").textContent, /Honest limits:/);
+  get("verdict-sample-inflated").listeners.click();
+  assert.equal(get("verdict").textContent, "qor.verdict.v2: ABSTAIN_UNCERTAIN");
+  // Query-string key pin at boot hides the workbench and shows the refusal verdict.
+  const refused = pageHarness({ mutate: (p) => { p.location = { search: "?" + "k=abc", hash: "" }; } });
+  assert.equal(refused.els["pin-refusal"].hidden, false);
+  assert.equal(refused.els["pin-refusal-verdict"].textContent, "FAIL CLOSED: KEY_PIN_QUERY_REFUSED");
+  // #k= pin propagates into the session check.
+  const pinnedPage = pageHarness({ mutate: (p) => { p.location = { search: "", hash: "#k=" + session128Doc.keyid }; } });
+  pinnedPage.els["session-text"].value = session128;
+  pinnedPage.els["session-run"].listeners.click();
+  assert.equal(pinnedPage.els.verdict.textContent, "qor.session.v2: CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED");
+  assert.match(pinnedPage.els["session-pin"].textContent, /#k= key pin active/);
+});
+
+test("49 T-0260 embedded v2 samples match their on-disk bytes and digests", () => {
+  const ctx2 = sandbox({});
+  vm.runInContext(samplesV2Js, ctx2, { filename: "samples/v2/samples.js" });
+  assert.equal(ctx2.QOR_SAMPLES_V2.session128, session128);
+  assert.equal(ctx2.QOR_SAMPLES_V2.verdictUnanchored, verdictUnanchored);
+  assert.equal(ctx2.QOR_SAMPLES_V2.verdictInflated, verdictInflated);
+  assert.equal(ctx2.QOR_SAMPLES_V2.session128Sha256, crypto.createHash("sha256").update(session128, "utf8").digest("hex"));
 });
 
 

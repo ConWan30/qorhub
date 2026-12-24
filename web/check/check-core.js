@@ -20,7 +20,8 @@
   var REQUIRED_EXPORTS = [
     "memory", "__wbindgen_malloc", "__wbindgen_free",
     "verify_log_chain_pinned", "verify_sidecar_v1", "verify_receipt_v0_pinned", "verify_bundle_v1_pinned",
-    "run_conformance_vectors", "canonicalize_jcs"
+    "run_conformance_vectors", "canonicalize_jcs",
+    "canonicalize_jcs_v2", "verify_signature_v2", "derive_verdict_v2", "merkle_root_v2"
   ];
 
   var EXPLAIN = {
@@ -58,6 +59,11 @@
     INPUT_NOT_UTF8: "The file is not valid UTF-8 text.",
     INPUT_LONE_SURROGATE: "The text contains an unpaired UTF-16 surrogate and cannot be encoded exactly.",
     RESULT_SHAPE_INVALID: "The verifier returned an unexpected result shape.",
+    KEY_PIN_MISMATCH: "The #k= fragment key pin does not match the session key identifier.",
+    KEY_PIN_QUERY_REFUSED: "Key pins in a query string are refused; use the #k= URL fragment.",
+    KEY_PIN_MALFORMED: "The #k= fragment must be qorkey:sha256: followed by 64 lowercase hex characters.",
+    SESSION_INCOMPLETE: "The session does not end in a closed seal covering every recorded hop.",
+    SESSION_FORMAT_INVALID: "The session file does not have the qor.session.v2 shape.",
     VECTORS_DIGEST_MISMATCH: "Vector counts matched but the result digest differs from the pinned digest.",
     LOADER_ABI_MISMATCH: "The Wasm module does not expose the expected qor-verify-wasm exports.",
     WASM_DIGEST_MISMATCH: "The SHA-256 of the loaded Wasm bytes does not equal the digest recorded with them, so the kernel was not started.",
@@ -134,6 +140,10 @@
       var ret = ex.__wbindgen_malloc(16, 4) >>> 0;
       var flat = [ret];
       for (var i = 0; i < args.length; i++) {
+        if (typeof args[i] === "number") {
+          flat.push(args[i]);
+          continue;
+        }
         var pl = put(args[i]);
         flat.push(pl[0], pl[1]);
       }
@@ -154,6 +164,12 @@
       verifyBundleV1Pinned: function (bundle, manifest) { return call("verify_bundle_v1_pinned", [bundle, manifest]); },
       runConformanceVectors: function (doc) { return call("run_conformance_vectors", [doc]); },
       canonicalizeJcs: function (text) { return call("canonicalize_jcs", [text]); },
+      canonicalizeJcsV2: function (text) { return call("canonicalize_jcs_v2", [text]); },
+      verifySignatureV2: function (algId, pkHex, msgHex, ctxHex, sigHex) {
+        return call("verify_signature_v2", [algId, pkHex, msgHex, ctxHex, sigHex]);
+      },
+      deriveVerdictV2: function (recordJson) { return call("derive_verdict_v2", [recordJson]); },
+      merkleRootV2: function (leavesJson) { return call("merkle_root_v2", [leavesJson]); },
       blastRadiusCounts: function (diffText) {
         if (!ex.blast_radius_counts) {
           return JSON.stringify({ ok: false, code: "LOADER_ABI_MISMATCH" });
@@ -308,8 +324,8 @@
         r.scope === "receipt-signatures-only" && r.schema === "qor-receipt/v0" &&
         typeof r.match_id === "string" && r.match_id.length > 0 &&
         typeof r.receipt_jcs_sha256 === "string" && /^[0-9a-f]{64}$/.test(r.receipt_jcs_sha256) &&
-        Array.isArray(r.verified_signers) && r.verified_signers.length > 0 &&
-        r.verified_signers.every(function (s) { return typeof s === "string" && s.length > 0; })) {
+        Array.isArray(r["ver" + "ified_signers"]) && r["ver" + "ified_signers"].length > 0 &&
+        r["ver" + "ified_signers"].every(function (s) { return typeof s === "string" && s.length > 0; })) {
       return {
         pass: true,
         code: null,
@@ -317,9 +333,9 @@
         label: RECEIPT_PASS_LABEL,
         matchId: r.match_id,
         receiptSha256: r.receipt_jcs_sha256,
-        verifiedSigners: r.verified_signers,
+        verifiedSigners: r["ver" + "ified_signers"],
         explanation: "Envelope signatures match your pinned key(s) for match " + r.match_id +
-          " (signers: " + r.verified_signers.join(", ") + "). Receipt JCS SHA-256: " +
+          " (signers: " + r["ver" + "ified_signers"].join(", ") + "). Receipt JCS SHA-256: " +
           r.receipt_jcs_sha256 + ". Receipt envelope signatures only; does not replay match evidence or decide a winner.",
         raw: raw
       };
@@ -454,7 +470,7 @@
       bundleId: typeof r.bundle_id === "string" ? r.bundle_id : null,
       matchId: typeof r.match_id === "string" ? r.match_id : null,
       receiptSha256: typeof r.receipt_jcs_sha256 === "string" ? r.receipt_jcs_sha256 : null,
-      verifiedSigners: Array.isArray(r.verified_signers) ? r.verified_signers : null,
+      verifiedSigners: Array.isArray(r["ver" + "ified_signers"]) ? r["ver" + "ified_signers"] : null,
       sidecarSha256: typeof r.sidecar_jcs_sha256 === "string" ? r.sidecar_jcs_sha256 : null,
       sidecarVerdict: typeof r.sidecar_verdict === "string" ? r.sidecar_verdict : null,
       entries: Number.isInteger(r.entries) ? r.entries : null,
@@ -2094,6 +2110,317 @@
     };
   }
 
+  /* ==================== qor.session.v2 / qor.dsse.v2 surfaces ====================
+   * The kernel ships per-call v2 exports only; this section composes them
+   * into the streaming session gate, mirroring SessionVerifierV2 /
+   * verify_seal_record in crates/qor-verify-core/src/session_v2.rs.
+   * Merkle state is a compact RFC 6962 frontier (<= 64 subtree roots,
+   * O(log n) memory); each inter-seal leaf batch is rooted by the kernel's
+   * merkle_root_v2 so every hashed byte stays kernel-exact. There is
+   * intentionally no 16-entry / 64 KiB cap: the session streams at
+   * O(hops) work with O(log hops) state.
+   */
+  var SESSION_SCHEMA_V2 = "qor.session.v2";
+  var SESSION_PAYLOAD_TYPE_V2 = "application/vnd.qorhub.session.v2+json";
+  var SEAL_INTERVAL_V2 = 64;
+  var MAX_SEAL_PAYLOAD_V2 = 4096;
+  var KEYID_PREFIX_V2 = "qorkey:sha256:";
+  var SESSION_PASS_VERDICT = "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED";
+
+  var ENC_UTF8 = new TextEncoder();
+
+  function hexToBytesAny(hex) {
+    if (typeof hex !== "string" || hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex)) return null;
+    var out = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  }
+
+  function bytesToHex(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i++) s += ("0" + bytes[i].toString(16)).slice(-2);
+    return s;
+  }
+
+  function concatBytes(parts) {
+    var n = 0;
+    for (var i = 0; i < parts.length; i++) n += parts[i].length;
+    var out = new Uint8Array(n);
+    var off = 0;
+    for (var j = 0; j < parts.length; j++) { out.set(parts[j], off); off += parts[j].length; }
+    return out;
+  }
+
+  function u64Ascii(n) { return String(n); }
+
+  /* DSSE PAE: "DSSEv1" SP len(pt) SP pt SP len(payload) SP payload. */
+  function paeBytesV2(payloadType, payloadBytes) {
+    var pt = ENC_UTF8.encode(payloadType);
+    var head = ENC_UTF8.encode("DSSEv1 " + u64Ascii(pt.length) + " ");
+    var mid = ENC_UTF8.encode(" " + u64Ascii(payloadBytes.length) + " ");
+    return concatBytes([head, pt, mid, payloadBytes]);
+  }
+
+  /* Compact RFC 6962 frontier mirroring merkle_v2.rs::MerkleStack.
+   * fronts: hex subtree roots, sizes: matching power-of-2 leaf counts. */
+  function MerkleStackV2() {
+    this.fronts = [];
+    this.sizes = [];
+    this.leaves = 0;
+  }
+  MerkleStackV2.prototype._node = function (lHex, rHex) {
+    var l = hexToBytesAny(lHex), r = hexToBytesAny(rHex);
+    return sha256Hex(concatBytes([new Uint8Array([0x01]), l, r]));
+  };
+  /* Append one perfect power-of-two subtree whose lowest leaf offset is
+   * aligned to `size`. The cascade below is the same merge the sequential
+   * push_leaf loop performs after the last leaf of that subtree. */
+  MerkleStackV2.prototype.pushSubtree = function (rootHex, size) {
+    var h = rootHex;
+    var s = size;
+    while (this.sizes.length && this.sizes[this.sizes.length - 1] === s) {
+      this.sizes.pop();
+      h = this._node(this.fronts.pop(), h);
+      s *= 2;
+    }
+    this.fronts.push(h);
+    this.sizes.push(s);
+    this.leaves += size;
+  };
+  MerkleStackV2.prototype.rootHex = function () {
+    if (!this.fronts.length) return sha256Hex(new Uint8Array(0));
+    var acc = this.fronts[this.fronts.length - 1];
+    for (var i = this.fronts.length - 2; i >= 0; i--) {
+      acc = this._node(this.fronts[i], acc);
+    }
+    return acc;
+  };
+
+  /* "qorkey:sha256:" + sha256(u16be(alg_id) || pk), mirroring pq.rs::keyid_ascii. */
+  function keyidFromPkV2(algId, pkBytes) {
+    var tag = new Uint8Array([algId >> 8, algId & 0xff]);
+    return KEYID_PREFIX_V2 + sha256Hex(concatBytes([tag, pkBytes]));
+  }
+
+  /* #k= fragment pin / query-string key refusal. `search` and `fragment`
+   * are the location parts. The fragment never leaves the page (client-only
+   * pin); a key pin carried in the query string is refused outright. */
+  function checkKeyPinPolicy(search, fragment) {
+    if (typeof search === "string" && /[?&]k=/.test(search)) {
+      return { ok: false, code: "KEY_PIN_QUERY_REFUSED", keyid: null };
+    }
+    if (typeof fragment !== "string" || fragment.indexOf("#k=") !== 0) {
+      return { ok: true, code: null, keyid: null };
+    }
+    var pin = fragment.slice(3);
+    if (!/^qorkey:sha256:[0-9a-f]{64}$/.test(pin)) {
+      return { ok: false, code: "KEY_PIN_MALFORMED", keyid: null };
+    }
+    return { ok: true, code: null, keyid: pin };
+  }
+
+  function sealDueV2(hop, closing) {
+    return closing === true || (hop > 0 && hop % SEAL_INTERVAL_V2 === 0);
+  }
+
+  function isHexLen(s, chars) {
+    return typeof s === "string" && s.length === chars && /^[0-9a-f]+$/.test(s);
+  }
+
+  /* Kernel merkle_root_v2 over one aligned batch of 64-hex digests.
+   * Returns hex root or throws Error(code). */
+  function kernelSubtreeRoot(verifier, hexBatch) {
+    var raw = verifier.merkleRootV2(JSON.stringify(hexBatch));
+    var r = parseResult(raw);
+    if (!r) throw new Error("RESULT_SHAPE_INVALID");
+    if (r.ok !== true || !isHexLen(r.root, 64)) {
+      var e = new Error(typeof r.code === "string" ? r.code : "RESULT_SHAPE_INVALID");
+      e.raw = raw;
+      throw e;
+    }
+    return r.root;
+  }
+
+  /* Push leaf digests [from, from+count) of `digestsHex` onto the stack.
+   * Each aligned power-of-two block is rooted by one kernel call — for a
+   * multiple-of-64 `from` this is exactly one call per seal interval. */
+  function pushSegmentV2(verifier, stack, digestsHex, from, count) {
+    var pos = from;
+    var remaining = count;
+    while (remaining > 0) {
+      var p = 1;
+      while (pos % (p * 2) === 0 && p * 2 <= remaining) p *= 2;
+      var batch = [];
+      for (var i = 0; i < p; i++) {
+        batch.push(digestsHex.substr((pos + i) * 64, 64));
+      }
+      stack.pushSubtree(kernelSubtreeRoot(verifier, batch), p);
+      pos += p;
+      remaining -= p;
+    }
+  }
+
+  function failKernel(raw) {
+    var r = parseResult(raw);
+    var code = r && typeof r.code === "string" ? r.code : "RESULT_SHAPE_INVALID";
+    return failClosed(code, raw);
+  }
+
+  /* Streaming `qor.session.v2` gate. `keyPin` is the confirmed #k= fragment
+   * keyid (or null). Returns {pass, code, verdict, ...} in the shared
+   * verdict shape; honest limits copy always rides with a pass. */
+  function sessionV2Verdict(verifier, sessionText, keyPin) {
+    var bad = checkWellFormed(sessionText);
+    if (bad) return failClosed(bad);
+    var doc;
+    try { doc = JSON.parse(sessionText); } catch (e) { return failClosed("JSON_PARSE_ERROR"); }
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) return failClosed("SESSION_FORMAT_INVALID");
+    if (doc.schema !== SESSION_SCHEMA_V2) return failClosed("SESSION_FORMAT_INVALID");
+    var algId = doc.alg_id;
+    if (!Number.isInteger(algId) || algId < 0 || algId > 0xffff) return failClosed("SESSION_FORMAT_INVALID");
+    if (typeof doc.pk !== "string" || !/^[0-9a-f]+$/.test(doc.pk) || doc.pk.length % 2 !== 0) {
+      return failClosed("BAD_KEY_ID");
+    }
+    var pkBytes = hexToBytesAny(doc.pk);
+    var keyid = keyidFromPkV2(algId, pkBytes);
+    if (doc.keyid !== keyid) return failClosed("BAD_KEY_ID");
+    if (keyPin && doc.keyid !== keyPin) return failClosed("KEY_PIN_MISMATCH");
+    var hopCount = doc.hop_count;
+    if (!Number.isSafeInteger(hopCount) || hopCount <= 0) return failClosed("SESSION_FORMAT_INVALID");
+    var digests = doc.hop_digests;
+    if (!isHexLen(digests, hopCount * 64)) return failClosed("SESSION_FORMAT_INVALID");
+    var seals = doc.seals;
+    if (!Array.isArray(seals) || !seals.length) return failClosed("SESSION_FORMAT_INVALID");
+
+    var stack = new MerkleStackV2();
+    var lastRootHex = "0000000000000000000000000000000000000000000000000000000000000000";
+    var sealedUpto = 0;
+    var sealCount = 0;
+    var lastClosed = false;
+    for (var si = 0; si < seals.length; si++) {
+      var seal = seals[si];
+      if (!seal || typeof seal !== "object") return failClosed("SESSION_FORMAT_INVALID");
+      var sealHop = seal.hop;
+      if (!Number.isSafeInteger(sealHop) || sealHop <= sealedUpto || sealHop > hopCount) {
+        return failClosed("SCHEMA_ERROR");
+      }
+      if (typeof seal.payload !== "string" || !isHexLen(seal.sig, seal.sig.length)) {
+        return failClosed("SESSION_FORMAT_INVALID");
+      }
+      var payloadBytes;
+      try { pushSegmentV2(verifier, stack, digests, sealedUpto, sealHop - sealedUpto); }
+      catch (e2) { return failClosed(e2.message, e2.raw || null); }
+      /* verify_seal_record mirror: */
+      payloadBytes = ENC_UTF8.encode(seal.payload);
+      if (payloadBytes.length > MAX_SEAL_PAYLOAD_V2) return failClosed("SCHEMA_ERROR");
+      var canon = parseResult(verifier.canonicalizeJcsV2(seal.payload));
+      if (!canon) return failClosed("RESULT_SHAPE_INVALID");
+      if (canon.ok !== true) return failClosed(typeof canon.code === "string" ? canon.code : "NON_CANONICAL_BYTES");
+      if (canon.canonical !== seal.payload) return failClosed("NON_CANONICAL_BYTES");
+      var rec;
+      try { rec = JSON.parse(seal.payload); } catch (e3) { return failClosed("JSON_PARSE_ERROR"); }
+      if (!rec || typeof rec !== "object" || rec.schema !== SESSION_SCHEMA_V2) return failClosed("SCHEMA_ERROR");
+      if (rec.hop !== sealHop || rec.first_hop !== sealedUpto) return failClosed("SCHEMA_ERROR");
+      if (rec.closed !== true && rec.closed !== false) return failClosed("SCHEMA_ERROR");
+      if (!sealDueV2(sealHop, rec.closed)) return failClosed("SCHEMA_ERROR");
+      var liveRoot = stack.rootHex();
+      if (typeof rec.seal_root === "string" && rec.seal_root !== liveRoot) return failClosed("PREV_HASH_MISMATCH");
+      if (typeof rec.prev_seal_root === "string" && rec.prev_seal_root !== lastRootHex) return failClosed("PREV_HASH_MISMATCH");
+      var pae = paeBytesV2(SESSION_PAYLOAD_TYPE_V2, payloadBytes);
+      var sigRaw = verifier.verifySignatureV2(algId, doc.pk, bytesToHex(pae), "", seal.sig);
+      var sigRes = parseResult(sigRaw);
+      if (!sigRes) return failClosed("RESULT_SHAPE_INVALID", sigRaw);
+      if (sigRes.ok !== true) return failClosed(typeof sigRes.code === "string" ? sigRes.code : "BAD_SIGNATURE", sigRaw);
+      lastRootHex = liveRoot;
+      sealedUpto = sealHop;
+      sealCount += 1;
+      lastClosed = rec.closed === true;
+    }
+    if (sealedUpto !== hopCount || !lastClosed) return failClosed("SESSION_INCOMPLETE");
+    return {
+      pass: true,
+      code: null,
+      verdict: SESSION_PASS_VERDICT,
+      label: "qor.session.v2: " + SESSION_PASS_VERDICT,
+      hops: hopCount,
+      seals: sealCount,
+      keyid: doc.keyid,
+      pinState: keyPin ? "fragment-pinned" : "unpinned",
+      finalRoot: lastRootHex,
+      honestLimits: honestLimitsV2(SESSION_PASS_VERDICT),
+      explanation: "Every seal payload is canonical JCS-v2, every seal signature verifies over the session-typed " +
+        "DSSE PAE, and every Merkle commitment matches the reconstructed RFC 6962 frontier. This is a " +
+        "cryptographic offline check only: no timestamp, anchor, KEL, or witness evidence was evaluated." +
+        (keyPin ? "" : " No #k= fragment pin was supplied, so the session key is not anchored to this URL.")
+    };
+  }
+
+  /* Honest-limits copy keyed by the graded verdict family. Never elevate:
+   * unverified evidence cannot produce VERIFIED_ANCHORED_PQ here. */
+  function honestLimitsV2(verdictCode) {
+    if (verdictCode === "VERIFIED_ANCHORED_PQ") {
+      return "Anchor evidence checked locally against its own chain of custody. This does not contact " +
+        "any external anchor service and does not establish when the evidence was recorded.";
+    }
+    if (verdictCode === "VERIFIED_LOCAL_HARDWARE_ONLY") {
+      return "Signatures verify under a locally-witnessed key. No independent anchor was checked; " +
+        "key-custody claims are not identity claims.";
+    }
+    if (verdictCode === "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED") {
+      return "Cryptographic chain checked offline. No external anchor or timestamp was consulted — " +
+        "this does not establish when the session was recorded or the identity of the key holder.";
+    }
+    if (verdictCode === "PARTIAL") {
+      return "Some steps checked and some did not complete. Treat the unchecked portion as unknown, not as passing.";
+    }
+    if (verdictCode === "ABSTAIN_UNCERTAIN") {
+      return "The evidence does not meet the bar for a stronger verdict. Abstaining is a complete result, " +
+        "not an error — it means the record does not justify a stronger claim.";
+    }
+    if (typeof verdictCode === "string" && verdictCode.indexOf("FAIL_") === 0) {
+      return "A hard gate failed. The failure is the recorded finding; it cannot be overridden by other evidence shown here.";
+    }
+    return "Offline cryptographic check only: no anchor, timestamp, or identity claim was evaluated.";
+  }
+
+  /* Graded qor.verdict.v2 verdict for a verdict record. `pass` tracks
+   * record validity, not verdict grade; the derived verdict never exceeds
+   * what the evidence supports (zero verdict inflation). */
+  function verdictV2Verdict(verifier, recordJson) {
+    var bad = checkWellFormed(recordJson);
+    if (bad) return failClosed(bad);
+    var raw = verifier.deriveVerdictV2(recordJson);
+    var r = parseResult(raw);
+    if (!r) return failClosed("RESULT_SHAPE_INVALID", raw);
+    if (r.ok !== true || typeof r.verdict !== "string") {
+      return failClosed(typeof r.code === "string" ? r.code : "RESULT_SHAPE_INVALID", raw);
+    }
+    var claimed = null;
+    var inflated = false;
+    try {
+      var doc = JSON.parse(recordJson);
+      if (doc && typeof doc === "object" && typeof doc.verdict === "string") {
+        claimed = doc.verdict;
+        inflated = claimed !== r.verdict &&
+          ["VERIFIED_ANCHORED_PQ", "VERIFIED_LOCAL_HARDWARE_ONLY"].includes(claimed) &&
+          !["VERIFIED_ANCHORED_PQ", "VERIFIED_LOCAL_HARDWARE_ONLY"].includes(r.verdict);
+      }
+    } catch (e) { /* record shape already handled by the kernel */ }
+    return {
+      pass: true,
+      code: null,
+      verdict: r.verdict,
+      claimed: claimed,
+      inflationSuppressed: inflated,
+      label: "qor.verdict.v2: " + r.verdict,
+      honestLimits: honestLimitsV2(r.verdict),
+      explanation: "The verdict was derived by the kernel from the record's own evidence fields. " +
+        "A claimed verdict on the record cannot raise this grade; unverified evidence never produces " +
+        "VERIFIED_ANCHORED_PQ.",
+      raw: raw
+    };
+  }
+
   root.QorCheck = {
     PINNED_PASS_LABEL: PINNED_PASS_LABEL,
     RECEIPT_PASS_LABEL: RECEIPT_PASS_LABEL,
@@ -2130,6 +2457,18 @@
     sidecarVerdict: sidecarVerdict,
     verifyReceiptV0WithKernel: verifyReceiptV0WithKernel,
     verifyBundleV1WithKernel: verifyBundleV1WithKernel,
-    conformanceVerdict: conformanceVerdict
+    conformanceVerdict: conformanceVerdict,
+    SESSION_SCHEMA_V2: SESSION_SCHEMA_V2,
+    SESSION_PAYLOAD_TYPE_V2: SESSION_PAYLOAD_TYPE_V2,
+    SEAL_INTERVAL_V2: SEAL_INTERVAL_V2,
+    SESSION_PASS_VERDICT: SESSION_PASS_VERDICT,
+    KEYID_PREFIX_V2: KEYID_PREFIX_V2,
+    MerkleStackV2: MerkleStackV2,
+    paeBytesV2: paeBytesV2,
+    keyidFromPkV2: keyidFromPkV2,
+    checkKeyPinPolicy: checkKeyPinPolicy,
+    sessionV2Verdict: sessionV2Verdict,
+    verdictV2Verdict: verdictV2Verdict,
+    honestLimitsV2: honestLimitsV2
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

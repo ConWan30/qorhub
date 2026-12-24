@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qor.witness.v1.schema.json",
+  "title": "qor.witness.v1",
+  "description": "Witness-signed execution receipt (QorHub v2 Standard S3.1-S3.3): workspace Merkle roots before/after, streamed stdout/stderr hashes, mandate binding, hardware-epoch monotonic position, and the signed outcome. A MANDATE_VIOLATION_ABORTED receipt is minted instead of executing an out-of-policy request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "tree:pre", "tree:post", "tree:products", "argv", "exit_code",
+    "stdout_sha256", "stderr_sha256", "mandate_sha256", "host_epoch",
+    "epoch_hop_seq", "monotonic_source", "sandbox_profile", "outcome"
+  ],
+  "properties": {
+    "schema": {"const": "qor.witness.v1"},
+    "tree:pre": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "tree:post": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "tree:products": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "argv": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "exit_code": {"type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991},
+    "stdout_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "stderr_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "mandate_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "host_epoch": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
+    "epoch_hop_seq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "monotonic_source": {
+      "type": "string",
+      "enum": ["tpm2_nv_epoch", "software_journal_anchor_required", "tee_eat"]
+    },
+    "sandbox_profile": {"type": "string", "minLength": 1},
+    "outcome": {
+      "type": "string",
+      "enum": ["EXECUTED", "MANDATE_VIOLATION_ABORTED", "TAINTED_AUTONOMOUS_ACTION"]
+    }
+  }
+}

@@ -60,6 +60,66 @@ fn verify_bundle_v1_pinned(bundle_json: &str, manifest_json: &str) -> String {
     qor_verify_wasm::verify_bundle_v1_pinned(bundle_json, manifest_json)
 }
 
+// ---- QorHub v2 kernel projections (delegate to qor_verify_wasm) ---------
+
+#[pyfunction]
+fn canonicalize_jcs_v2(py: Python<'_>, input: &str) -> PyResult<Py<PyAny>> {
+    json_to_py(py, &qor_verify_wasm::canonicalize_jcs_v2(input))
+}
+
+#[pyfunction]
+fn verify_signature_v2(
+    py: Python<'_>,
+    alg_id: u16,
+    pk_hex: &str,
+    msg_hex: &str,
+    ctx_hex: &str,
+    sig_hex: &str,
+) -> PyResult<Py<PyAny>> {
+    json_to_py(
+        py,
+        &qor_verify_wasm::verify_signature_v2(alg_id, pk_hex, msg_hex, ctx_hex, sig_hex),
+    )
+}
+
+#[pyfunction]
+fn derive_verdict_v2(py: Python<'_>, record_json: &str) -> PyResult<Py<PyAny>> {
+    json_to_py(py, &qor_verify_wasm::derive_verdict_v2(record_json))
+}
+
+#[pyfunction]
+fn merkle_root_v2(py: Python<'_>, leaves_json: &str) -> PyResult<Py<PyAny>> {
+    json_to_py(py, &qor_verify_wasm::merkle_root_v2(leaves_json))
+}
+
+#[pyfunction]
+fn evaluate_vector_v2(
+    py: Python<'_>,
+    name: &str,
+    corpus_json: &str,
+) -> PyResult<Py<PyAny>> {
+    json_to_py(py, &qor_verify_wasm::evaluate_vector_v2(name, corpus_json))
+}
+
+#[pyfunction]
+fn run_conformance_vectors_v2(py: Python<'_>, corpus_json: &str) -> PyResult<Py<PyAny>> {
+    json_to_py(py, &qor_verify_wasm::run_conformance_vectors_v2(corpus_json))
+}
+
+#[pyfunction]
+fn verify_sd_jwt_v2(
+    py: Python<'_>,
+    presentation: &str,
+    issuer_alg_id: u16,
+    issuer_pk_hex: &str,
+    kb_json: &str,
+) -> PyResult<Py<PyAny>> {
+    json_to_py(
+        py,
+        &qor_verify_wasm::verify_sd_jwt_v2(presentation, issuer_alg_id, issuer_pk_hex, kb_json),
+    )
+}
+
 #[pymodule]
 fn qorhub_verify_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(canonicalize_jcs, m)?)?;
@@ -70,5 +130,12 @@ fn qorhub_verify_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(verify_receipt_v0_pinned, m)?)?;
     m.add_function(wrap_pyfunction!(verify_hash_stamp_v1_pinned, m)?)?;
     m.add_function(wrap_pyfunction!(verify_bundle_v1_pinned, m)?)?;
+    m.add_function(wrap_pyfunction!(canonicalize_jcs_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(verify_signature_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(derive_verdict_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(merkle_root_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(evaluate_vector_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(run_conformance_vectors_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(verify_sd_jwt_v2, m)?)?;
     Ok(())
 }

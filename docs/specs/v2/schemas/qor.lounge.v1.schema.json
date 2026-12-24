@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schemas/qor.lounge.v1.schema.json",
+  "title": "qor.lounge.v1",
+  "description": "Layer-4 QorLounge governance object (QorHub v2 Standard Sections 5.1-5.2), carried under extension URI https://qorhub.dev/a2a/extensions/qorlounge-governance/v1 in A2A Message.metadata / Artifact.metadata. One object per governance seat (BUILDER, WITNESS, REVIEWER, MERGE_AUTHORITY); a governed transition into TASK_STATE_COMPLETED requires at least BUILDER, WITNESS, and REVIEWER records bound to the identical artifact_sha256 under non-overlapping root controller identities registered in qor.sod_policy.v1. governance_sig_dsse is a base64url qor.dsse.v2 envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "role",
+    "controller_did",
+    "artifact_sha256",
+    "governance_sig_dsse"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "BUILDER",
+        "WITNESS",
+        "REVIEWER",
+        "MERGE_AUTHORITY"
+      ]
+    },
+    "controller_did": {
+      "type": "string",
+      "minLength": 1
+    },
+    "key_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "root_controller": {
+      "$ref": "#/$defs/rootController"
+    },
+    "artifact_sha256": {
+      "$ref": "#/$defs/hex64"
+    },
+    "builder_session_root": {
+      "$ref": "#/$defs/hex64"
+    },
+    "witness_receipt_digest": {
+      "$ref": "#/$defs/hex64"
+    },
+    "mandate_sha256": {
+      "$ref": "#/$defs/hex64"
+    },
+    "swarm_taint": {
+      "$ref": "#/$defs/swarmTaint"
+    },
+    "anchor_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/anchorRef"
+      }
+    },
+    "governance_sig_dsse": {
+      "$ref": "#/$defs/base64url"
+    }
+  },
+  "$defs": {
+    "hex64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "base64url": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "rootController": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ioID",
+            "TPM_EK",
+            "TEE_PLATFORM",
+            "SPIFFE_SVID",
+            "KERI_KEL"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "swarmTaint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_tier",
+        "hop_depth",
+        "taint_merkle_root",
+        "reader_acl_digest"
+      ],
+      "properties": {
+        "max_tier": {
+          "type": "string",
+          "enum": [
+            "TRUSTED_OPERATOR",
+            "USER_DIRECT",
+            "ZKTLS_AUTHENTICATED_WEB",
+            "UNTRUSTED_EXTERNAL",
+            "QUARANTINED_CONFLICT"
+          ]
+        },
+        "hop_depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "taint_merkle_root": {
+          "$ref": "#/$defs/hex64"
+        },
+        "reader_acl_digest": {
+          "$ref": "#/$defs/hex64"
+        },
+        "allowed_readers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "upstream_witness_receipt_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hex64"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "anchorRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rail"
+      ],
+      "properties": {
+        "rail": {
+          "type": "string",
+          "enum": [
+            "c2sp-rekor-v2",
+            "iotex-pqai",
+            "rfc3161",
+            "scitt"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1
+        },
+        "leaf_index": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "chain_id": {
+          "type": "integer",
+          "enum": [
+            4689,
+            4690,
+            4691
+          ]
+        },
+        "block": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "epoch": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        }
+      }
+    }
+  }
+}

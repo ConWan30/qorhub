@@ -1,7 +1,7 @@
 mod files;
 
 use crate::{
-    Error, Result, bridge::{self, Token, Transport},
+    Error, Result, bridge::{self, Token, Transport}, row_u64, sql_i64,
     card::*,
     envelope::{
         verify_check_receipt, verify_envelope, verify_worktree_files, Envelope,
@@ -146,11 +146,11 @@ fn load_envelope_row(
         .query_row(
             "SELECT task, fence_token, envelope_sha256, envelope, passed, check_digest, head_sha, check_receipt, worktree_path
              FROM envelopes WHERE task=? AND fence_token=?",
-            params![task, fence_token],
+            params![task, sql_i64(fence_token)?],
             |r| {
                 Ok(RawEnvelopeRow {
                     task: r.get(0)?,
-                    fence_token: r.get(1)?,
+                    fence_token: row_u64(r, 1)?,
                     envelope_sha256: r.get(2)?,
                     envelope_bytes: r.get(3)?,
                     passed: r.get(4)?,
@@ -192,7 +192,7 @@ fn append(tx: &Transaction<'_>, room: &Room, event: &Signed)
         ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, last_error=NULL, repeats=0",
             params![task,canonical(&after)?])?;
     tx.execute("INSERT INTO cards(task,seq,envelope) VALUES(?,?,?)",
-            params![task,after.seq,canonical(event)?])?;
+            params![task,sql_i64(after.seq)?,canonical(event)?])?;
     if let Some(post) = event.card.post(after.previous.clone()) {
         tx.execute("INSERT INTO outbox(card_id,request_id,seat) VALUES(?,?,?)",
                 params![tx.last_insert_rowid(),post.id,post.seat])?;
@@ -293,7 +293,7 @@ impl Lounge {
         tx.execute(
             "INSERT INTO envelopes(task,fence_token,envelope_sha256,envelope,passed,check_digest,head_sha,check_receipt,worktree_path)
              VALUES(?,?,?,?,0,'','',NULL,?)",
-            params![env.task_id, env.fence_token, sha, bytes, wt_str],
+            params![env.task_id, sql_i64(env.fence_token)?, sha, bytes, wt_str],
         )?;
         tx.commit()?;
         Ok(sha)
@@ -339,7 +339,7 @@ impl Lounge {
                 receipt.head_sha,
                 receipt_bytes,
                 receipt.task_id,
-                receipt.fence_token,
+                sql_i64(receipt.fence_token)?,
                 checked_row.sha,
             ],
         )?;
@@ -443,8 +443,9 @@ impl Lounge {
     }
 
     pub fn pending(&self) -> Result<u64> {
-        Ok(self.db.query_row("SELECT count(*) FROM outbox WHERE sent=0", [],
-                    |r| r.get(0))?)
+        let n: i64 = self.db.query_row("SELECT count(*) FROM outbox WHERE sent=0", [],
+                    |r| r.get(0))?;
+        u64::try_from(n).map_err(|_| Error::Range)
     }
 
     /// Only the first outstanding call per task is eligible. A crash before
@@ -554,7 +555,7 @@ pub(crate) fn replay(db: &Connection, room: &Room)
                     let task: String = r.get(1)?;
                     let signed: Signed = decode(&r.get::<_, Vec<u8>>(3)?)?;
                     if task != signed.card.task ||
-                            r.get::<_, u64>(2)? != signed.card.seq {
+                            row_u64(r, 2)? != signed.card.seq {
                         return Err(Error::Sequence);
                     }
                     let before = states.entry(task.clone()).or_insert(State::open(room)?);
@@ -603,8 +604,8 @@ pub(crate) fn replay(db: &Connection, room: &Room)
                 }
                 row = 0;
                 let total: usize =
-                    db.query_row("SELECT count(*) FROM tasks", [],
-                            |r| r.get(0))?;
+                    usize::try_from(db.query_row::<i64, _, _>("SELECT count(*) FROM tasks", [],
+                            |r| r.get(0))?).map_err(|_| Error::Range)?;
                 if total != states.len() { return Err(Error::Store); }
                 for (task, expected) in states {
                     if state(db, room, &task)? != expected {
@@ -623,7 +624,7 @@ pub(crate) fn replay(db: &Connection, room: &Room)
                     row = r.get(0)?;
                     let raw = RawEnvelopeRow {
                         task: r.get(1)?,
-                        fence_token: r.get(2)?,
+                        fence_token: row_u64(r, 2)?,
                         envelope_sha256: r.get(3)?,
                         envelope_bytes: r.get(4)?,
                         passed: r.get(5)?,

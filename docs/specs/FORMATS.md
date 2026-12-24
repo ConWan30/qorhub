@@ -2,6 +2,8 @@
 
 **Stable** means the existing version stays byte-compatible. **Experimental** means the format may change. The pilot uses signed logs and sidecars. Match receipts are frozen independently of pilot adoption.
 
+The QorHub v2 wire formats (`qor.dsse.v2`, `qor.session.v2`, `qor.mandate.v1`, `qorhub.kel.v2`, graded `qor.verdict.v2` outputs) are specified normatively in the [QorHub v2 Standard](../architecture/QORHUB_V2_STANDARD.md) §2.2–§2.4 and §6.1; strict schemas land under `docs/specs/v2/` in Phase 0. Until then, the v2 formats are Experimental and the v0.6 rows below stay the stable public surface.
+
 Paths in the vector column are relative to [Stage 01 samples](../../web/check/samples/stage01/) unless linked elsewhere. The linked Rust modules serve as implementation references where there is no separate wire specification.
 
 | Format and reference | Status | Golden vectors or experimental examples | Use this when… |

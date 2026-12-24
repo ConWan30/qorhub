@@ -8,11 +8,20 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 PY="${PYTHON:-python3}"
+# Release profile + LTO + single codegen unit for the smallest, fastest
+# kernel blob (root Cargo.toml already sets opt-level="s", panic="abort";
+# .cargo/config.toml pins -zstack-size=524288 for the 512 KiB stack).
+export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-fat}"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-1}"
 cargo build --quiet --locked --release --target wasm32-unknown-unknown -p qor-verify-wasm
 # Ask cargo where it built (covers CARGO_TARGET_DIR, .cargo/config target-dir, and the default).
 TARGET_DIR=$(cargo metadata --format-version 1 --no-deps --locked | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 if [ -z "$TARGET_DIR" ]; then echo "error: could not resolve cargo target directory" >&2; exit 1; fi
 WASM="$TARGET_DIR/wasm32-unknown-unknown/release/qor_verify_wasm.wasm"
+# wasm-opt only if already on PATH (zero installs).
+if command -v wasm-opt >/dev/null 2>&1; then
+  wasm-opt -Os --enable-sign-ext "$WASM" -o "$WASM.opt" && mv "$WASM.opt" "$WASM"
+fi
 OUT="$ROOT/web/check/generated"
 mkdir -p "$OUT"
 "$PY" - "$WASM" "$ROOT/ideas/agent-hub-contract/vectors/conformance.v0.json" "$OUT" <<'PYEOF'

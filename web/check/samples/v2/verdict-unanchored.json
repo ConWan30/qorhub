@@ -1,0 +1,1 @@
+{"detail":"Synthetic demo session checked offline; no anchor consulted.","honest_limits":"Cryptographic chain checked offline. No external anchor or timestamp was consulted - this does not establish when the session was recorded or the identity of the key holder.","schema":"qor.verdict.v2","verdict":"CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED"}

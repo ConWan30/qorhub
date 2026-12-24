@@ -1,0 +1,20 @@
+[package]
+name = "qor-mcp-proxy"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "Apache-2.0"
+publish = false
+
+[lints.rust]
+# `tlsn_insecure` is a deliberate, named kill-switch cfg (lib.rs embeds
+# `compile_error!` under it). Declaring it here keeps the guard free of
+# `unexpected_cfgs` noise while leaving the trap armed.
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(tlsn_insecure)"] }
+
+[dependencies]
+qor-verify-core = { path = "../qor-verify-core" }
+qor-witnessd = { path = "../qor-witnessd" }
+
+[dev-dependencies]
+serde_json = "1"

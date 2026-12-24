@@ -1,0 +1,233 @@
+name: Phase 4 Gate 4 Memory-Safety and Fuzz Gates
+
+on:
+  workflow_dispatch:
+    inputs:
+      fuzz_max_total_time:
+        description: Bounded libFuzzer duration per target in seconds
+        required: false
+        default: "300"
+  schedule:
+    - cron: "0 4 * * 1"
+  pull_request:
+    paths:
+      - "crates/qor-verify-core/**"
+      - "crates/qor-anchor/**"
+      - "crates/qor-lounge-a2a/**"
+      - "crates/qor-verify-c/**"
+      - "crates/qor-verify-wasm/**"
+      - "crates/qorlounge-d/**"
+      - "scripts/phase4_safety/**"
+      - "tests/phase4_safety/**"
+      - ".github/workflows/phase4-safety.yml"
+
+permissions:
+  contents: read
+
+# Values below reach run: blocks only as shell environment variables
+# ("$NIGHTLY_TOOLCHAIN", "$FUZZ_SEED", "$FUZZ_MAX_TOTAL_TIME"); run_gate4.py
+# validates them fail-closed (exit 2) before executing any job.
+env:
+  NIGHTLY_TOOLCHAIN: nightly-2026-11-25
+  FUZZ_SEED: "1364152882"
+  FUZZ_MAX_TOTAL_TIME: ${{ github.event.inputs.fuzz_max_total_time || '300' }}
+  CARGO_FUZZ_VERSION: "0.13.2"
+
+jobs:
+  deterministic-replay-10k:
+    name: Deterministic 10k Corpus Replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: Run deterministic 10k replay
+        run: |
+          python3 scripts/phase4_safety/run_gate4.py run \
+            --out-dir phase4-artifacts \
+            --jobs deterministic_replay_10k \
+            --skip-aggregate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: gate4-deterministic-replay
+          path: phase4-artifacts
+
+  continuous-fuzz:
+    name: Continuous Bounded Fuzz (${{ matrix.job_id }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        job_id:
+          - continuous_fuzz_jcs_v2
+          - continuous_fuzz_dsse_v2
+          - continuous_fuzz_kel_v2
+          - continuous_fuzz_session_v2
+          - continuous_fuzz_cbor_cose_v2
+          - continuous_fuzz_c2sp_v2
+          - continuous_fuzz_a2a_v1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+      - name: Install pinned cargo-fuzz
+        run: cargo install --locked --version "$CARGO_FUZZ_VERSION" cargo-fuzz
+      - name: Run bounded libFuzzer target
+        env:
+          FUZZ_JOB_ID: ${{ matrix.job_id }}
+        run: |
+          python3 scripts/phase4_safety/run_gate4.py run \
+            --out-dir phase4-artifacts \
+            --jobs "$FUZZ_JOB_ID" \
+            --nightly-toolchain "$NIGHTLY_TOOLCHAIN" \
+            --fuzz-seed "$FUZZ_SEED" \
+            --fuzz-max-time "$FUZZ_MAX_TOTAL_TIME" \
+            --skip-aggregate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: gate4-${{ matrix.job_id }}
+          path: phase4-artifacts
+
+  miri:
+    name: Miri (${{ matrix.job_id }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        job_id:
+          - miri_core_lib
+          - miri_core_parsers
+          - miri_core_v1_artifacts
+          - miri_core_v2_crypto
+          - miri_core_conformance
+          - miri_core_stark
+          - miri_core_sd_jwt
+          - miri_a2a_ext
+          - miri_a2a_taint
+          - miri_a2a_sod_gate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+          components: miri
+      - name: Run Miri shard
+        env:
+          MIRI_JOB_ID: ${{ matrix.job_id }}
+        run: |
+          set -euo pipefail
+          python3 scripts/phase4_safety/run_gate4.py run \
+            --out-dir phase4-artifacts \
+            --jobs "$MIRI_JOB_ID" \
+            --nightly-toolchain "$NIGHTLY_TOOLCHAIN" \
+            --skip-aggregate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: gate4-${{ matrix.job_id }}
+          path: phase4-artifacts
+
+  asan-lsan:
+    name: ASAN/LSAN Native and FFI Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+          components: rust-src
+      - name: Run ASAN/LSAN test suites
+        run: |
+          python3 scripts/phase4_safety/run_gate4.py run \
+            --out-dir phase4-artifacts \
+            --jobs asan_lsan_native_ffi \
+            --nightly-toolchain "$NIGHTLY_TOOLCHAIN" \
+            --skip-aggregate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: gate4-asan-lsan
+          path: phase4-artifacts
+
+  wasm-zeroization:
+    name: Wasm Linear-Memory Zeroization Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - name: Build release wasm32 artifact
+        run: |
+          RUSTFLAGS="-C link-arg=-zstack-size=524288" \
+            cargo build -p qor-verify-wasm --target wasm32-unknown-unknown --release
+      - name: Run Wasm linear-memory zeroization scan
+        run: |
+          python3 scripts/phase4_safety/run_gate4.py run \
+            --out-dir phase4-artifacts \
+            --jobs wasm_zeroization_scan \
+            --skip-aggregate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: gate4-wasm-zeroization
+          path: phase4-artifacts
+
+  gate4-aggregate:
+    name: Fail-Closed Gate 4 Aggregation and Negative Controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - deterministic-replay-10k
+      - continuous-fuzz
+      - miri
+      - asan-lsan
+      - wasm-zeroization
+    if: always()
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download all Gate 4 job artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: gate4-*
+          path: merged-artifacts
+          merge-multiple: true
+      - name: Run Phase 4 safety unit tests
+        run: python3 -m unittest discover -s tests/phase4_safety -v
+      - name: Run fail-closed negative controls
+        run: python3 scripts/phase4_safety/run_gate4.py negative-control
+      - name: Aggregate all Gate 4 artifacts fail-closed
+        run: |
+          python3 scripts/phase4_safety/run_gate4.py aggregate \
+            --artifacts-dir merged-artifacts \
+            --out-summary merged-artifacts/summary.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: gate4-summary
+          path: merged-artifacts/summary.json

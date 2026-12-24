@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qor.taint.v1.schema.json",
+  "title": "qor.taint.v1",
+  "description": "Witness-signed MCP response taint record (QorHub v2 Standard S3.4): five-level monotonic CaMeL lattice. Joins take max(level) and intersect allowed_readers; taint never decreases across a boundary.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "level", "level_name", "allowed_readers", "response_sha256", "tool_def_sha256"],
+  "properties": {
+    "schema": {"const": "qor.taint.v1"},
+    "level": {"type": "integer", "minimum": 0, "maximum": 4},
+    "level_name": {
+      "type": "string",
+      "enum": [
+        "TRUSTED_OPERATOR",
+        "USER_DIRECT",
+        "ZKTLS_AUTHENTICATED_WEB",
+        "UNTRUSTED_EXTERNAL",
+        "QUARANTINED_CONFLICT"
+      ]
+    },
+    "allowed_readers": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "uniqueItems": true
+    },
+    "response_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "tool_def_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

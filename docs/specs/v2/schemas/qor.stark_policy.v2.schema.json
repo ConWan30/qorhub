@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schemas/qor.stark_policy.v2.schema.json",
+  "title": "qor.stark_policy.v2",
+  "description": "Post-quantum hash-based STARK policy proof (QorHub v2 Standard Section 6.2 Tier 2). Transparent, hash-only (SHA-256) FRI scheme over the Goldilocks field p = 2^64-2^32+1. The N-cell AIR trace is interpolated to a polynomial tau of degree < N and committed over the rate-1/2 extension domain of 2N points (trace cell k at leaf 2k, tau(omega_2N^{2k}) = t[k]); the transcript seed binds the canonical statement, trace_root, EVERY FRI layer root, and the query count (commitment-before-query); per-round alpha_i is bound to the layer-i root only (sequential transcript). Per query: a transition index j_t uniform over the FULL interior range [0, N-1) opens t[j_t]/t[j_t+1] at even leaves 2j_t/2j_t+2 and checks the degree-2 AIR t[j+1] = t[j]^2 + c_j, while an independently derived FRI pair base j_f uniform over [0, N) opens (f(x), f(-x)) at j_f/j_f+N and re-checks every fold equation 2x*f_next = x*(f_pos+f_neg) + alpha*(f_pos-f_neg) down to the 1-element terminal layer. Boundary cells open at leaves 0/2/2N-4/2N-2 and are statement-bound by digests. claimed_predicate is the fixed arithmetized predicate 'air.trace.quadratic_step.v1' — the certified claim is that a committed degree < N trajectory satisfying the AIR with the declared boundary bindings exists; semantic business predicates are NOT verified. STRICTLY zero elliptic curves, zero BN254/BLS12-381, zero pairings, zero KZG/trusted setup, zero network I/O. Field elements are canonical 16-hex-digit little-endian u64 values strictly less than p. Object member names MUST be unique (matching strict Qor-JCS-v2 byte parsing); duplicate members fail closed STARK_SCHEMA_INVALID.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "proof_system", "hash", "field", "statement",
+    "commitments", "boundary", "transcript_seed", "query_count", "queries",
+    "final_eval"
+  ],
+  "properties": {
+    "schema": {"const": "qor.stark_policy.v2"},
+    "proof_system": {"const": "sha256-fri-v1"},
+    "hash": {"const": "sha256"},
+    "field": {"const": "qf-goldilocks-2^64"},
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_id", "mandate_sha256", "session_root_sha256",
+        "claimed_predicate", "trace_length"
+      ],
+      "properties": {
+        "policy_id": {"type": "string", "minLength": 1},
+        "mandate_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "session_root_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "claimed_predicate": {"const": "air.trace.quadratic_step.v1"},
+        "trace_length": {"type": "integer", "minimum": 4, "maximum": 16777216}
+      }
+    },
+    "commitments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trace_root", "fri_roots"],
+      "properties": {
+        "trace_root": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "fri_roots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "description": "Merkle roots of FRI layers 1..r where r = log2(2*trace_length) on the 2N extension domain; the last commits the 1-element terminal layer (its root is the leaf digest of final_eval). Length MUST equal log2(2*trace_length)."
+        }
+      }
+    },
+    "boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_eval", "input_path", "input_digest",
+        "next_eval", "next_path",
+        "prev_eval", "prev_path",
+        "output_eval", "output_path", "output_digest"
+      ],
+      "properties": {
+        "input_eval": {"$ref": "#/$defs/fieldEval", "description": "t[0]"},
+        "input_path": {"$ref": "#/$defs/digestPath"},
+        "input_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA256(DOM_BOUNDARY.IN || le64(t[0]) || mandate_sha256 || session_root_sha256 || policy_id)"},
+        "next_eval": {"$ref": "#/$defs/fieldEval", "description": "t[1] == t[0]^2 + c_0"},
+        "next_path": {"$ref": "#/$defs/digestPath"},
+        "prev_eval": {"$ref": "#/$defs/fieldEval", "description": "t[N-2]"},
+        "prev_path": {"$ref": "#/$defs/digestPath"},
+        "output_eval": {"$ref": "#/$defs/fieldEval", "description": "t[N-1] == t[N-2]^2 + c_{N-2}"},
+        "output_path": {"$ref": "#/$defs/digestPath"},
+        "output_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA256(DOM_BOUNDARY.OUT || le64(t[N-1]) || policy_id || claimed_predicate)"}
+      }
+    },
+    "transcript_seed": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "query_count": {"type": "integer", "minimum": 4, "maximum": 1024},
+    "queries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index", "cell_eval", "cell_path", "next_eval", "next_path",
+          "pos_eval", "pos_path", "neg_eval", "neg_path", "pairs"
+        ],
+        "properties": {
+          "index": {"type": "integer", "minimum": 0, "maximum": 16777214, "description": "Fiat-Shamir transition index j_t uniform over [0, trace_length-1) — every interior transition is reachable"},
+          "cell_eval": {"$ref": "#/$defs/fieldEval", "description": "t[j_t] opened at leaf 2*j_t"},
+          "cell_path": {"$ref": "#/$defs/digestPath"},
+          "next_eval": {"$ref": "#/$defs/fieldEval", "description": "t[j_t+1] opened at leaf 2*j_t+2 for the AIR transition check"},
+          "next_path": {"$ref": "#/$defs/digestPath"},
+          "pos_eval": {"$ref": "#/$defs/fieldEval", "description": "f0(x) at FRI pair base j_f in [0, N)"},
+          "pos_path": {"$ref": "#/$defs/digestPath"},
+          "neg_eval": {"$ref": "#/$defs/fieldEval", "description": "f0(-x) at leaf j_f + N"},
+          "neg_path": {"$ref": "#/$defs/digestPath"},
+          "pairs": {
+            "type": "array",
+            "description": "FRI pair openings for layers 1..r-1 (length r-1 = log2(2*trace_length)-1)",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["pos_eval", "pos_path", "neg_eval", "neg_path"],
+              "properties": {
+                "pos_eval": {"$ref": "#/$defs/fieldEval"},
+                "pos_path": {"$ref": "#/$defs/digestPath"},
+                "neg_eval": {"$ref": "#/$defs/fieldEval"},
+                "neg_path": {"$ref": "#/$defs/digestPath"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "final_eval": {
+      "$ref": "#/$defs/fieldEval",
+      "description": "The declared terminal constant: the 1-element terminal FRI layer's value; every query's last fold must produce it and leaf(final_eval) must equal the last fri_roots entry"
+    }
+  },
+  "$defs": {
+    "fieldEval": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "Canonical little-endian u64 field element, strictly < p = 2^64-2^32+1"
+    },
+    "digestPath": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    }
+  }
+}

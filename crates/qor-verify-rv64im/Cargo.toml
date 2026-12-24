@@ -1,0 +1,25 @@
+[package]
+name = "qor-verify-rv64im"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version = "1.88"
+description = "no_std RV64IM FFI projection of qor-verify-core (BunkerNet-bound, zero allocator)"
+
+[lib]
+crate-type = ["rlib"]
+
+[features]
+default = []
+# Optional no_alloc signature verification surface (kept off by default so
+# the base BunkerNet micro-verifier stays <= 40 KiB per check_rv64im_size.py).
+sig = ["qor-verify-core/slh"]
+# Bare-metal QEMU RV64IM parity runner (riscv64imac-unknown-none-elf).
+parity-runner = ["sig", "qor-verify-core/alloc"]
+
+[dependencies]
+qor-verify-core = { path = "../qor-verify-core", default-features = false }
+
+[[example]]
+name = "rv64im_parity_qemu"
+required-features = ["parity-runner"]

@@ -1,0 +1,146 @@
+name: Phase 4 Gate 3 Sandbox Evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "crates/qor-witnessd/**"
+      - "crates/qor-mcp-proxy/**"
+      - "scripts/phase4_sandbox/**"
+      - ".github/workflows/phase4-sandbox.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: Runner unit tests and negative controls
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts/phase4_sandbox -v
+          python3 scripts/phase4_sandbox/run_gate3.py negative-control
+      - name: Configure unprivileged userns on Ubuntu 24.04 runner
+        run: |
+          set -euo pipefail
+          uname -a
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo "apparmor_restrict_unprivileged_userns before=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)"
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: Linux sandbox escape suite (paired native vs confined)
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          python3 scripts/phase4_sandbox/run_gate3.py run \
+            --suite linux \
+            --timeout-secs 300 \
+            --out "$GITHUB_WORKSPACE/results/linux.json"
+      - name: Linux fanotify FAN_CLOSE_WRITE audit (CAP_SYS_ADMIN)
+        run: |
+          set -euo pipefail
+          CARGO_PATH="$(command -v cargo)"
+          sudo -E env "PATH=$PATH" python3 scripts/phase4_sandbox/run_gate3.py run \
+            --suite linux-fanotify \
+            --require-fanotify \
+            --timeout-secs 120 \
+            --cargo-bin "$CARGO_PATH" \
+            --out "$GITHUB_WORKSPACE/results/linux-fanotify.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sandbox-linux
+          path: results/
+          if-no-files-found: error
+
+  sandbox-windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: Windows LPAC + Job Object sandbox escape suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          python scripts/phase4_sandbox/run_gate3.py run \
+            --suite windows \
+            --timeout-secs 300 \
+            --out "$GITHUB_WORKSPACE/results/windows.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sandbox-windows
+          path: results/
+          if-no-files-found: error
+
+  sandbox-mcp-proxy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: CaMeL 949-attack baseline and MCP rug-pull 7/7 suite
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          python3 scripts/phase4_sandbox/run_gate3.py run \
+            --suite mcp-proxy \
+            --timeout-secs 300 \
+            --out "$GITHUB_WORKSPACE/results/mcp-proxy.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sandbox-mcp-proxy
+          path: results/
+          if-no-files-found: error
+
+  sandbox-evaluate:
+    needs: [sandbox-linux, sandbox-windows, sandbox-mcp-proxy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: sandbox-*
+          path: results
+          merge-multiple: true
+      - name: Evaluate Gate 3 sandbox evidence (fail closed)
+        run: |
+          set -euo pipefail
+          ls -la "$GITHUB_WORKSPACE/results"
+          shopt -s nullglob
+          files=("$GITHUB_WORKSPACE"/results/*.json)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "GATE3 FAIL: no sandbox evidence files downloaded"
+            exit 1
+          fi
+          python3 scripts/phase4_sandbox/run_gate3.py evaluate \
+            --require-linux \
+            --require-windows \
+            --require-mcp \
+            --require-fanotify \
+            --min-linux-kernel 6.12 \
+            --out "$GITHUB_WORKSPACE/results/gate3-summary.json" \
+            "${files[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sandbox-summary
+          path: results/gate3-summary.json
+          if-no-files-found: error

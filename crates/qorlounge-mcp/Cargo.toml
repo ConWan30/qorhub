@@ -9,6 +9,6 @@ description = "Local stdio JSON-RPC 2.0 MCP bridge for QorLounge"
 [dependencies]
 qorlounge-d = { path = "../qorlounge-d" }
 qor-verify-core = { path = "../qor-verify-core" }
-ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc", "zeroize"] }
+ed25519-dalek = { version = "3.0", default-features = false, features = ["alloc", "zeroize"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

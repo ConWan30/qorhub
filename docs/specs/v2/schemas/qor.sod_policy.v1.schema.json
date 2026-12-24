@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schemas/qor.sod_policy.v1.schema.json",
+  "title": "qor.sod_policy.v1",
+  "description": "Layer-4 separation-of-duties policy (QorHub v2 Standard Section 5.2), modeling .qorhub/sod-policy.json: registered root controller identities per governance seat (ioID, TPM EK / cloud TEE platform ID, SPIFFE SVID, KERI KEL root), the roles a governed commit gate requires, high-risk path globs that pause a task in TASK_STATE_AUTH_REQUIRED, and the x402 autonomous spend limit. Root controller identities MUST NOT overlap across seats; key_id inequality alone does not satisfy the gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "extension_uri",
+    "seats",
+    "required_roles",
+    "high_risk_path_globs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qor.sod_policy.v1"
+    },
+    "version": {
+      "const": "1.0"
+    },
+    "extension_uri": {
+      "const": "https://qorhub.dev/a2a/extensions/qorlounge-governance/v1"
+    },
+    "seats": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "$ref": "#/$defs/seat"
+      },
+      "description": "Registered governance seats. BUILDER, WITNESS and REVIEWER seats MUST all be registered; MERGE_AUTHORITY is optional. Root controller identities MUST NOT overlap across seats.",
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "const": "BUILDER"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "const": "WITNESS"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "const": "REVIEWER"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          }
+        }
+      ]
+    },
+    "required_roles": {
+      "type": "array",
+      "minItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "BUILDER",
+          "WITNESS",
+          "REVIEWER",
+          "MERGE_AUTHORITY"
+        ]
+      },
+      "description": "Roles a governed commit gate requires. BUILDER, WITNESS and REVIEWER are mandatory and cannot be dropped by policy; MERGE_AUTHORITY may be added.",
+      "allOf": [
+        {
+          "contains": {
+            "const": "BUILDER"
+          }
+        },
+        {
+          "contains": {
+            "const": "WITNESS"
+          }
+        },
+        {
+          "contains": {
+            "const": "REVIEWER"
+          }
+        }
+      ]
+    },
+    "high_risk_path_globs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "High-risk repo-relative POSIX path globs; a match pauses the task in TASK_STATE_AUTH_REQUIRED. Glob semantics: '*' matches within one path segment and never crosses '/'; '?' matches one character within a segment; '**' as a whole segment matches zero or more whole segments, so a leading '**/' also matches at the repository root ('**/key-registry.json' matches both 'key-registry.json' and 'config/keys/key-registry.json') and a trailing '/**' matches everything under the named directory at any depth. A segment may contain any character except '/', including LF and CR; every wildcard matches those characters too, so a newline in a file name cannot evade a protected glob. All other characters match literally; matching is case-sensitive and anchored to the whole path."
+    },
+    "x402_autonomous_spend_limit": {
+      "$ref": "#/$defs/spendLimit"
+    }
+  },
+  "$defs": {
+    "rootController": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ioID",
+            "TPM_EK",
+            "TEE_PLATFORM",
+            "SPIFFE_SVID",
+            "KERI_KEL"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "seat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "controller_did",
+        "root_controllers"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "BUILDER",
+            "WITNESS",
+            "REVIEWER",
+            "MERGE_AUTHORITY"
+          ]
+        },
+        "controller_did": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "root_controllers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/rootController"
+          }
+        }
+      }
+    },
+    "spendLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "asset",
+        "max_per_call_atomic",
+        "max_session_atomic"
+      ],
+      "properties": {
+        "network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "asset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_per_call_atomic": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "max_session_atomic": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        }
+      }
+    }
+  }
+}

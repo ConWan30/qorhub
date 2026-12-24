@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qorhub.kel.v2.schema.json",
+  "title": "qorhub.kel.v2",
+  "description": "Post-quantum Key Event Log event (QorHub v2 Standard S6.1): KERI pre-rotation with did:webvh/did:webplus self-certifying identifiers. Inception at seq 0 commits next_key_digests to offline slh-dsa-sha2-192s recovery keys; two events sharing (scid, seq) with distinct canonical digests are a duplicity proof (FAIL_KEL_DUPLICITY).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "event_type",
+    "scid",
+    "seq",
+    "prev_event_sha256",
+    "current_threshold",
+    "current_keys",
+    "next_threshold",
+    "next_key_digests"
+  ],
+  "properties": {
+    "schema": {"const": "qorhub.kel.v2"},
+    "event_type": {
+      "type": "string",
+      "enum": ["inception", "rotation", "interaction", "recovery"]
+    },
+    "scid": {"type": "string", "minLength": 1},
+    "seq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "prev_event_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "current_threshold": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+    "current_keys": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alg", "pub_b64u"],
+        "properties": {
+          "alg": {
+            "type": "string",
+            "enum": [
+              "mldsa65-ed25519-sha512",
+              "ml-dsa-65",
+              "ml-dsa-87",
+              "slh-dsa-sha2-192s",
+              "ed25519-strict"
+            ]
+          },
+          "pub_b64u": {"type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]+$"}
+        }
+      }
+    },
+    "next_threshold": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+    "next_key_digests": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+    },
+    "anchor_policy_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

@@ -9,6 +9,25 @@ description = "no_std QorHub strict JCS, Ed25519, and log-chain verification ker
 [lib]
 crate-type = ["rlib"]
 
+[features]
+default = ["alloc", "slh"]
+alloc = ["ed25519-dalek/alloc"]
+slh = ["dep:slh-dsa"]
+
 [dependencies]
-ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc"] }
-sha2 = { version = "0.10", default-features = false }
+curve25519-dalek.workspace = true
+ed25519-dalek.workspace = true
+fips204 = { workspace = true, features = ["ml-dsa-44", "ml-dsa-65", "ml-dsa-87"] }
+sha2.workspace = true
+slh-dsa = { workspace = true, optional = true }
+zeroize.workspace = true
+
+[dev-dependencies]
+ed25519-dalek.workspace = true
+fips204 = { workspace = true, features = ["ml-dsa-44", "ml-dsa-65", "ml-dsa-87"] }
+sha2.workspace = true
+slh-dsa.workspace = true
+
+[[example]]
+name = "qor_v2_fixture_sign"
+required-features = ["slh"]

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qor.dsse.v2.schema.json",
+  "title": "qor.dsse.v2",
+  "description": "QorHub DSSE v2 envelope (QorHub v2 Standard S2.2). Signatures cover the DSSE PAE bytes; payloads are Qor-JCS-v2 canonical JSON, base64url-encoded in JSON transport.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["envelopeVersion", "payloadType", "payloadEncoding", "payload", "signatures"],
+  "properties": {
+    "envelopeVersion": {"const": "qor.dsse.v2"},
+    "payloadType": {
+      "type": "string",
+      "enum": [
+        "application/vnd.qorhub.witness.v1+json",
+        "application/vnd.qorhub.session.v2+json",
+        "application/vnd.qorhub.mandate.v1+json",
+        "application/vnd.qorhub.kel.v2+json"
+      ]
+    },
+    "payloadEncoding": {"const": "base64url"},
+    "payload": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+    "signatures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alg", "keyid", "sig"],
+        "properties": {
+          "alg": {
+            "type": "string",
+            "enum": [
+              "mldsa65-ed25519-sha512",
+              "ml-dsa-65",
+              "ml-dsa-87",
+              "slh-dsa-sha2-192s",
+              "ed25519-strict"
+            ]
+          },
+          "keyid": {"type": "string", "pattern": "^qorkey:sha256:[0-9a-f]{64}$"},
+          "sig": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}
+        }
+      }
+    }
+  }
+}

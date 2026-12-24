@@ -1,0 +1,5 @@
+example.com/log/v1
+1
+47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=
+
+— witness.example/log AAAA

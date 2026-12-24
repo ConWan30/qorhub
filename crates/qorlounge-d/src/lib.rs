@@ -48,6 +48,17 @@ impl From<rusqlite::Error> for Error {
     fn from(_: rusqlite::Error) -> Self { Self::Store }
 }
 
+/// SQLite INTEGER binds i64; seat sequence/fence counters stay u64
+/// internally and convert fail-closed at the boundary.
+pub(crate) fn sql_i64(v: u64) -> Result<i64> {
+    i64::try_from(v).map_err(|_| Error::Range)
+}
+
+pub(crate) fn row_u64(r: &rusqlite::Row<'_>, idx: usize) -> rusqlite::Result<u64> {
+    let v: i64 = r.get(idx)?;
+    u64::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(idx, v))
+}
+
 impl From<std::io::Error> for Error {
     fn from(_: std::io::Error) -> Self { Self::Process }
 }
@@ -108,5 +119,28 @@ mod tests {
     fn files_only() {
         assert!(super::regular(std::path::Path::new("Cargo.toml")).is_some());
         assert!(super::regular(std::path::Path::new("src")).is_none());
+    }
+
+    #[test]
+    fn sql_boundary_fail_closed() {
+        assert_eq!(super::sql_i64(u64::MAX).unwrap_err(), super::Error::Range);
+        assert_eq!(super::sql_i64(0).unwrap(), 0);
+        assert_eq!(super::sql_i64(i64::MAX as u64).unwrap(), i64::MAX);
+        assert_eq!(
+            super::sql_i64((i64::MAX as u64) + 1).unwrap_err(),
+            super::Error::Range
+        );
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE t(v INTEGER); INSERT INTO t VALUES(-1),(7);")
+            .unwrap();
+        assert_eq!(
+            db.query_row("SELECT v FROM t WHERE v=-1", [], |r| super::row_u64(r, 0)),
+            Err(rusqlite::Error::IntegralValueOutOfRange(0, -1))
+        );
+        assert_eq!(
+            db.query_row("SELECT v FROM t WHERE v=7", [], |r| super::row_u64(r, 0))
+                .unwrap(),
+            7
+        );
     }
 }

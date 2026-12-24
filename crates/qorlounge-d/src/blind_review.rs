@@ -1,7 +1,7 @@
 //! Only structured identifiers from the signed projection cross the review boundary.
 use crate::{
     card::{self, Action, Signed, State, Status},
-    store::Lounge,
+    sql_i64, store::Lounge,
     Error, Result,
 };
 use ed25519_dalek::SigningKey;
@@ -107,7 +107,7 @@ impl Lounge {
         }
         let (id, bytes): (i64, Vec<u8>) = tx.query_row(
             "SELECT id,envelope FROM cards WHERE task=? AND seq=?",
-            params![task, s.seq],
+            params![task, sql_i64(s.seq)?],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let signed: Signed = card::decode(&bytes)?;
@@ -126,7 +126,7 @@ impl Lounge {
             "INSERT INTO blind_scores VALUES(?,?,?,?,?,?,?,?,?)",
             params![
                 task,
-                s.fence_token,
+                sql_i64(s.fence_token)?,
                 v.head_sha,
                 id,
                 digest,

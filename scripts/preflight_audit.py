@@ -78,30 +78,57 @@ BINARY_EXTENSIONS = frozenset(
     }
 )
 
+# Hard-banned gaming anti-cheat and certainty overclaims (T-0253): these fail
+# in every path, including the v2 technical scopes below.
+HARD_BANNED_TERMS = (
+    "shut out cheat",
+    "anti-cheat",
+    "detects cheating",
+    "proof-of-human",
+    "who-held",
+    "verified skill",
+    "tamper-proof",
+    "tamperproof",
+    "unhackable",
+    "guaranteed",
+    "self-proving",
+    # T-0295: the remaining `guarantee` stems are hard bans too. The
+    # longest-first ordering of BANNED_TERMS keeps `guaranteed` reported
+    # under its own term.
+    "guarantee",
+    "guarantees",
+    "guaranteeing",
+)
+
+# Technical terms that stay banned in general prose/UI but are allowed as
+# RFC/EAT technical vocabulary inside the v2 technical scopes below.
+TECHNICAL_TERMS = (
+    "attested",
+    "attestation",
+    "verified",
+    "tamper",
+    "proves",
+    "prove",
+    "fair-proof",
+    "skill-proof",
+    "integrates with",
+)
+
 # Keep the most specific phrases before their shorter overlapping terms.
 BANNED_TERMS = tuple(
-    sorted(
-        (
-            "attested",
-            "attestation",
-            "verified",
-            "tamper-proof",
-            "tamperproof",
-            "tamper",
-            "unhackable",
-            "guaranteed",
-            "proves",
-            "prove",
-            "detects cheating",
-            "fair-proof",
-            "skill-proof",
-            "self-proving",
-            "integrates with",
-        ),
-        key=len,
-        reverse=True,
-    )
+    sorted(HARD_BANNED_TERMS + TECHNICAL_TERMS, key=len, reverse=True)
 )
+
+# Paths where RFC/EAT technical terms and the exact v2 verdict enum tokens are
+# normative vocabulary rather than prose overclaims (QorHub v2 Standard).
+V2_TECHNICAL_PREFIXES = ("docs/architecture/", "docs/specs/v2/", "crates/")
+
+V2_VERDICT_TOKENS = (
+    "VERIFIED_ANCHORED_PQ",
+    "VERIFIED_LOCAL_HARDWARE_ONLY",
+    "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED",
+)
+V2_VERDICT_PATTERN = re.compile("|".join(map(re.escape, V2_VERDICT_TOKENS)))
 
 INVISIBLE = r"\u00ad\u200b-\u200f\u2060\ufeff"
 
@@ -286,14 +313,90 @@ def line_issues(rel: str, number: int, line: bytes) -> Iterable[Dict[str, Any]]:
                "column": column, "message": "carriage return byte is forbidden"}
 
 
+def is_v2_technical_path(rel: str) -> bool:
+    return normalize_repo_path(rel).startswith(V2_TECHNICAL_PREFIXES)
+
+
 def wording_issues(rel: str, number: int, text: str, offset: int = 0, crossing: int = 0):
+    technical = is_v2_technical_path(rel)
+    verdict_spans = [m.span() for m in V2_VERDICT_PATTERN.finditer(text)]
     for match in BANNED_PATTERN.finditer(text):
         if crossing and not match.start() < crossing < match.end():
             continue
         term = BANNED_TERMS[match.lastindex - 1]
+        if technical and term in TECHNICAL_TERMS:
+            continue
+        if any(start <= match.start() and match.end() <= end for start, end in verdict_spans):
+            continue
         yield {"check": "wording", "kind": "banned_wording", "path": rel, "line": number,
                "column": offset + match.start() + 1, "matched_term": term,
                "match": match.group(), "message": f"banned wording: {term}"}
+
+
+# Automated QorHub v2 static bans (T-0253). Each violation kind is an exact,
+# fail-closed code asserted by the mutation tests.
+#
+# T-0295: the banned-primitive scans are no longer limited to web/,
+# contracts/, and Cargo.lock. `?k=`, `ecrecover`, and the BN254/BLS12-381
+# pairing-curve identifiers are scanned in every non-prose file. Prose and
+# data documents (Markdown, text, JSON, JSONL, YAML, CSV) are exempt from the
+# widened scan because ban-list docs, specs, and negative conformance vectors
+# necessarily name the banned primitives; the original path-scoped checks
+# still apply there unchanged.
+PRIMITIVE_PROSE_EXTENSIONS = frozenset(
+    {".md", ".markdown", ".txt", ".json", ".jsonl", ".yaml", ".yml", ".csv", ".rst"}
+)
+QUERY_KEY_PIN_PATTERN = re.compile(r"\?k=")
+ERECOVER_PATTERN = re.compile(r"ecrecover", re.IGNORECASE)
+PAIRING_CURVE_PATTERN = re.compile(
+    r"bn254|bn-254|ark-bn254|bls12[_-]?381", re.IGNORECASE
+)
+
+
+def is_primitive_prose_path(rel: str) -> bool:
+    name = rel.rsplit("/", 1)[-1]
+    suffix = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    return suffix in PRIMITIVE_PROSE_EXTENSIONS
+
+
+def v2_static_issues(rel: str, text: str):
+    rel = normalize_repo_path(rel)
+    lines = text.splitlines()
+    prose = is_primitive_prose_path(rel)
+    in_web = rel.startswith("web/")
+    in_contracts = rel == "contracts" or rel.startswith("contracts/")
+    is_lock = rel.rsplit("/", 1)[-1] == "Cargo.lock"
+    if in_web or not prose:
+        for number, line in enumerate(lines, 1):
+            # Report every occurrence on the line, not only the first.
+            for match in QUERY_KEY_PIN_PATTERN.finditer(line):
+                scope = "in web/" if in_web else "outside prose docs"
+                yield {"check": "wording", "kind": "v2_query_key_pin", "path": rel,
+                       "line": number, "column": match.start() + 1, "matched_term": "?k=",
+                       "match": "?k=", "message": f"v2 static ban: ?k= query-string key pin {scope}"}
+    if in_contracts or not prose:
+        for number, line in enumerate(lines, 1):
+            for match in ERECOVER_PATTERN.finditer(line):
+                scope = "in contracts/" if in_contracts else "outside prose docs"
+                yield {"check": "wording", "kind": "v2_ecrecover", "path": rel,
+                       "line": number, "column": match.start() + 1, "matched_term": "ecrecover",
+                       "match": match.group(), "message": f"v2 static ban: ecrecover {scope}"}
+    if is_lock or not prose:
+        for number, line in enumerate(lines, 1):
+            for match in PAIRING_CURVE_PATTERN.finditer(line):
+                scope = "in Cargo.lock" if is_lock else "outside prose docs"
+                yield {"check": "wording", "kind": "v2_pairing_curve", "path": rel,
+                       "line": number, "column": match.start() + 1, "matched_term": match.group().lower(),
+                       "match": match.group(), "message": f"v2 static ban: BN254/BLS12-381 pairing curve {scope}"}
+    if "tlsn_insecure" in text and "compile_error!" not in text:
+        for number, line in enumerate(lines, 1):
+            column = line.find("tlsn_insecure")
+            if column >= 0:
+                yield {"check": "wording", "kind": "v2_tlsn_insecure_unguarded", "path": rel,
+                       "line": number, "column": column + 1, "matched_term": "tlsn_insecure",
+                       "match": "tlsn_insecure",
+                       "message": "v2 static ban: tlsn_insecure without compile_error! guard"}
+                break
 
 
 def scan_content(stream, rel: str, names: Sequence[str]):
@@ -348,6 +451,10 @@ def audit_content(root: Path, files: Dict[str, Optional[str]], names=("lf_bom", 
             continue
         with open_content(root, rel, oid) as stream:
             issues = scan_content(stream, rel, active)
+        if issues is not None and "wording" in active:
+            with open_content(root, rel, oid) as stream:
+                raw = stream.read()
+            issues["wording"].extend(v2_static_issues(rel, raw.decode("utf-8", "replace")))
         for name in active:
             if issues is None:
                 skipped[name].append({"path": rel, "reason": "nul_byte"})

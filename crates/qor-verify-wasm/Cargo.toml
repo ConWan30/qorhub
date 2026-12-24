@@ -14,4 +14,7 @@ qor-verify-core = { path = "../qor-verify-core" }
 wasm-bindgen = { version = "=0.2.105", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-ed25519-dalek = "2.2"
+ed25519-dalek = "3.0"
+# Signed SD-JWT corpus replay in tests (T-0283 Round 2); already a
+# workspace dependency of qor-verify-core, no new package.
+fips204 = { workspace = true, features = ["ml-dsa-65"] }

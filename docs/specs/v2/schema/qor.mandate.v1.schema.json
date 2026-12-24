@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qor.mandate.v1.schema.json",
+  "title": "qor.mandate.v1",
+  "description": "Human-signed capability mandate (QorHub v2 Standard S3.3): CaMeL control-data isolation, UCAN v1.0 attenuation via parent_mandate_sha256 (children may only attenuate, never escalate), Biscuit-style Datalog sink rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "mandate_id", "issuer_did", "audience_agent_did",
+    "issued_at_unix_s", "expires_at_unix_s", "nonce_b64u",
+    "parent_mandate_sha256", "capabilities", "taint_sink_policy_datalog"
+  ],
+  "properties": {
+    "schema": {"const": "qor.mandate.v1"},
+    "mandate_id": {"type": "string", "minLength": 1},
+    "issuer_did": {"type": "string", "minLength": 1},
+    "audience_agent_did": {"type": "string", "minLength": 1},
+    "issued_at_unix_s": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
+    "expires_at_unix_s": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
+    "nonce_b64u": {"type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]+$"},
+    "parent_mandate_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fs_write_globs", "fs_deny_globs", "cmd_allow_argv", "mcp_pinned_tools", "x402_spend_limit"],
+      "properties": {
+        "fs_write_globs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "fs_deny_globs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "cmd_allow_argv": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1}
+          }
+        },
+        "mcp_pinned_tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["server_resource_uri", "tool_name", "tool_def_sha256"],
+            "properties": {
+              "server_resource_uri": {"type": "string", "minLength": 1},
+              "tool_name": {"type": "string", "minLength": 1},
+              "tool_def_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            }
+          }
+        },
+        "x402_spend_limit": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["network", "asset", "max_per_call_atomic", "max_session_atomic"],
+          "properties": {
+            "network": {"type": "string", "minLength": 1},
+            "asset": {"type": "string", "minLength": 1},
+            "max_per_call_atomic": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
+            "max_session_atomic": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"}
+          }
+        }
+      }
+    },
+    "taint_sink_policy_datalog": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

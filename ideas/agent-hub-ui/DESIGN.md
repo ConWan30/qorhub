@@ -41,7 +41,7 @@
 
 - **Zero-server `file://` verification:** Classic end-of-body scripts (`fixtures.js`, `schema_v04.js`, `verifier.js`, `platforms.js`, `app.js`) with no `defer`, no `type="module"`, no `fetch`, no XHR, no WebSocket, no CDN, and no trademarked brand logos.
 - **Fail-closed mutation handling:** `verifier.js` ports `qorhub_replay.check_log_bytes(..., mode="v0.5-canonical", optional_checks="none")`. Tampered logs (`samples/tampered-happy/log.jsonl`) fail at `first_bad_seq 16` (`BAD_SIGNATURE`, exit `20`) even if an advisory `summary.json` claims `ACCEPT`; trailing entries collapse into `UNTRUSTED TAIL`. `MOCK` approve / advance / hold enable **only** when a **loaded** signed log is in a full checked `ACCEPT` state (`first_bad_seq` is none, report verdict `ACCEPT`, viewing the end of the chain). They stay disabled on `REJECT`, `HOLD`, `PARTIAL`, `INCOMPLETE`, mid-chain prefixes, and in `Fixtures (8)` MOCK mode.
-- **Gold `#e4c56d` Reservation & Amber `#fcd34d`:** **`#e4c56d` is RESERVED exclusively for scope-limited surfaces and is absent from CSS, HTML, JS, JSON, fixtures, samples, platform accents, and every PNG/GIF pixel.** `#fcd34d` marks `MOCK` approval and unsigned mock-demo notices only. Chain links use neutral wording (`prev_hash match` / `genesis 0x64`) and never claim who held a controller.
+- **Gold `#e4c56d` Reservation & Amber `#fcd34d`:** **`#e4c56d` is RESERVED exclusively for scope-limited surfaces and is absent from CSS, HTML, JS, JSON, fixtures, samples, platform accents, and every PNG/GIF pixel.** `#fcd34d` marks `MOCK` approval and unsigned mock-demo notices only. Chain links use neutral wording (`prev_hash match` / `genesis 0x64`) and never claim scope-limited a controller.
 - **Reduced Motion:** `init()` seeds from `window.matchMedia("(prefers-reduced-motion: reduce)")` and listens for OS `change` events (overridden cleanly by `#reduced=1` / `#reduced=0` or `Reduced Motion` toggle).
 
 ---
@@ -62,7 +62,7 @@
 
 - Local-file / `file://` viewer only; `EXAMPLE-ONLY` synthetic keys by default unless the operator enters an explicit 64-hex trust-root pin.
 - Fail-closed on mutation, signature error, non-canonical formatting, truncation, or pin mismatch; untrusted entries at or after `first_bad_seq` are never displayed as approved.
-- Not the §5.3 Trusted Desk renderer, not wired to live logs, live keys, or `qor-loop` operations, and never claims who held a controller.
+- Not the §5.3 Trusted Desk renderer, not wired to live logs, live keys, or `qor-loop` operations, and never claims scope-limited a controller.
 - Gold `#e4c56d` is reserved for scope-limited surfaces and is unused here. This viewer does not label a state in reserved gold.
 - **Missing final newline (known shared behavior):** an otherwise complete last line that is missing only the trailing newline is `ACCEPT` in both Python `qorhub_replay.check_log_bytes(..., mode="v0.5-canonical", optional_checks="none")` and `verifier.js`. A truncated / torn last line is `REJECT` and untrusted in both. The Python checker is not changed here; the UI stays in agreement with it.
 - v0.4 / v0.5 `$defs.role` is `^[A-Z][A-Z0-9-]{1,31}$`, so mixed-case ids such as `QorVolution` or `Con` cannot appear as signed `role` values. Signed EXAMPLE logs keep EXAMPLE roles and render them `UNKNOWN`.

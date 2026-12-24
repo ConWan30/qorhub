@@ -1,10 +1,18 @@
 [workspace]
-members = ["crates/qor-verify-core", "crates/qor-verify-wasm", "crates/qor-verify-py", "crates/qor-verify-c", "crates/qorlounge-d", "crates/qorlounge-mcp"]
+members = ["crates/qor-verify-core", "crates/qor-verify-wasm", "crates/qor-verify-py", "crates/qor-verify-c", "crates/qor-verify-rv64im", "crates/qorlounge-d", "crates/qorlounge-mcp", "crates/qor-witnessd", "crates/qor-mcp-proxy", "crates/qor-anchor", "crates/qor-lounge-a2a", "crates/qor-trio-showcase"]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
 license = "Apache-2.0"
+
+[workspace.dependencies]
+curve25519-dalek = { version = "5.1", default-features = false }
+ed25519-dalek = { version = "3.0", default-features = false }
+fips204 = { version = "0.5.1", default-features = false }
+sha2 = { version = "0.10", default-features = false }
+slh-dsa = { version = "0.2.0", default-features = false }
+zeroize = { version = "1.9", default-features = false, features = ["derive"] }
 
 [profile.release]
 opt-level = "s"
@@ -13,3 +21,13 @@ panic = "abort"
 [profile.release-ffi]
 inherits = "release"
 panic = "unwind"
+
+# T-0263 winning recipe for the RV64IM kernel (`qor-verify-rv64im`):
+# opt-level=z + fat LTO + single codegen unit + panic=abort (inherited)
+# + symbol stripping. Measured by scripts/check_rv64im_size.py.
+[profile.rv64im]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

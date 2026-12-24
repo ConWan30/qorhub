@@ -58,6 +58,99 @@ qor_status_t qor_verify_sidecar_v1_json(
 /* NULL-safe deallocator for strings returned in *out_json. */
 void qor_core_free_string(char* ptr);
 
+/*
+ * QorHub v2 kernel projections — outputs are byte-identical canonical JSON
+ * to the wasm `qor-verify-wasm` entrypoints of the same base name.
+ * All follow the standard contract: (ptr,len) UTF-8 inputs (max 16 MiB),
+ * heap-allocated NUL-terminated JSON into out_json/out_len (free via
+ * qor_core_free_string); NULL/empty input -> QOR_ERR_NULL_ARG.
+ */
+
+/* Strict Qor-JCS-v2 canonicalization -> {"canonical","ok"}. */
+qor_status_t qor_canonicalize_jcs_v2(
+    const uint8_t* input_ptr,
+    size_t input_len,
+    char** out_json,
+    size_t* out_len
+);
+
+/*
+ * AlgorithmId registry signature verification (hex-encoded fields).
+ * alg_id: registry u16 (0x0001 ed25519-strict .. 0x0303 slh-dsa-sha2-256s).
+ * ctx may be an empty string for the wire-empty context policy.
+ */
+qor_status_t qor_verify_signature_v2(
+    uint16_t alg_id,
+    const uint8_t* pk_ptr,
+    size_t pk_len,
+    const uint8_t* msg_ptr,
+    size_t msg_len,
+    const uint8_t* ctx_ptr,
+    size_t ctx_len,
+    const uint8_t* sig_ptr,
+    size_t sig_len,
+    char** out_json,
+    size_t* out_len
+);
+
+/* Graded qor.verdict.v2 derivation -> {"ok","verdict"}. */
+qor_status_t qor_derive_verdict_v2(
+    const uint8_t* record_ptr,
+    size_t record_len,
+    char** out_json,
+    size_t* out_len
+);
+
+/* RFC 6962 domain-separated Merkle root over a JSON array of hex digests. */
+qor_status_t qor_merkle_root_v2(
+    const uint8_t* leaves_ptr,
+    size_t leaves_len,
+    char** out_json,
+    size_t* out_len
+);
+
+/* Evaluate one named conformance.v2 vector -> outcome row object. */
+qor_status_t qor_evaluate_vector_v2(
+    const uint8_t* name_ptr,
+    size_t name_len,
+    const uint8_t* corpus_ptr,
+    size_t corpus_len,
+    char** out_json,
+    size_t* out_len
+);
+
+/* Evaluate every conformance.v2 vector -> {"digest","failed","ok","passed","skipped","total"}. */
+qor_status_t qor_run_conformance_vectors_v2(
+    const uint8_t* corpus_ptr,
+    size_t corpus_len,
+    char** out_json,
+    size_t* out_len
+);
+
+/* Run a qorhub.vectors.v0 document -> {"digest","failed","ok","passed","total"}. */
+qor_status_t qor_run_conformance_vectors(
+    const uint8_t* corpus_ptr,
+    size_t corpus_len,
+    char** out_json,
+    size_t* out_len
+);
+
+/*
+ * RFC 9901 SD-JWT selective-disclosure check (Standard §6.2 Tier 1).
+ * kb_json_ptr may be NULL iff kb_json_len == 0 (no key binding).
+ */
+qor_status_t qor_verify_sd_jwt_v2(
+    const uint8_t* presentation_ptr,
+    size_t presentation_len,
+    uint16_t issuer_alg_id,
+    const uint8_t* issuer_pk_hex_ptr,
+    size_t issuer_pk_hex_len,
+    const uint8_t* kb_json_ptr,
+    size_t kb_json_len,
+    char** out_json,
+    size_t* out_len
+);
+
 #ifdef __cplusplus
 }
 #endif

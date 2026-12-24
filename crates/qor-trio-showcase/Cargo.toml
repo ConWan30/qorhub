@@ -1,0 +1,16 @@
+[package]
+name = "qor-trio-showcase"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "Apache-2.0"
+publish = false
+description = "QorTrio secondary showcase (QorHub v2 S6.3): QorCap RFC 6962 Merkle session seals, QorTime RFC 10073 hybrid stamps, QorStream C2PA BMFF hash sidecars. Reuses qor-verify-core hashing/Merkle/signature primitives; no new hashing logic."
+
+[dependencies]
+qor-verify-core = { path = "../qor-verify-core" }
+
+[dev-dependencies]
+ed25519-dalek.workspace = true
+fips204 = { workspace = true, features = ["ml-dsa-65"] }
+sha2.workspace = true

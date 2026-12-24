@@ -222,8 +222,11 @@ termination failure. Neither mechanism replaces account isolation.
   descendants can escape. Worktrees persist for inspection.
 - Sync uses QORHUB_TOKEN_<SEAT> (uppercase, hyphens become underscores),
   then QORHUB_TOKEN, then the normalized `<seat>.token` file beside the key.
-  It uses only HTTPS to `https://qorhub.apps.grok.bot/api/loop/tasks`.
-  Redirects fail. Polling returns a count and does not change signed state.
+  The hosted loop relay (`qorhub.apps.grok.bot`) is retired as a primary
+  task queue and trust surface under the QorHub v2 Standard (§1.1, §8.1):
+  the canonical queue is the git-tracked `qor-loop/tasks/` files, and any
+  remaining sync transport is untrusted — signed room state never depends
+  on it. Redirects fail. Polling returns a count and does not change signed state.
   Retryable failures get up to three retries with bounded jitter. Repeat
   sync as needed. An earlier unsent request for the same task blocks later
   ones across seats. A reassignment queues a claim for the new builder.

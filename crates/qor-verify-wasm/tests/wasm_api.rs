@@ -10,7 +10,8 @@ use qor_verify_wasm::{
     blast_radius_counts,
     canonicalize_jcs, run_conformance_vectors, verify_bundle_v1_pinned,
     verify_hash_stamp_v1_pinned, verify_log_chain, verify_log_chain_pinned,
-    verify_receipt_v0_pinned, verify_sidecar_v1,
+    verify_receipt_v0_pinned, verify_sidecar_v1, verify_witness_report_v0,
+    verify_witness_v0_pinned,
 };
 
 fn parse_out(text: &str) -> Value {
@@ -702,4 +703,104 @@ index 1111111..2222222 100644
     let big_out = parse_out(&blast_radius_counts(&big));
     assert_eq!(get(&big_out, "ok"), &Value::Bool(false));
     assert_eq!(get(&big_out, "code").as_str(), Some("INPUT_TOO_LARGE"));
+}
+
+
+fn witness_fixture(name: &str) -> String {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/witness/vectors/fixtures")
+        .join(name);
+    let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    String::from_utf8(bytes).unwrap().replace("\r\n", "\n")
+}
+
+fn witness_pin() -> String {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/witness/vectors/keys.json");
+    let text = std::fs::read_to_string(path).unwrap();
+    let doc = parse_strict(text.as_bytes()).unwrap();
+    get(&doc, "pin_pubkey_raw").as_str().unwrap().to_string()
+}
+
+#[test]
+fn witness_receipt_success_shape_is_exact() {
+    let out = parse_out(&verify_witness_v0_pinned(&witness_fixture("receipt-valid.json"), &witness_pin()));
+    let expected = [
+        "argv_len", "diff_added", "diff_deleted", "diff_files", "diff_sha256", "exit_code",
+        "finished_ms", "head", "key_id", "nonce", "ok", "public_key", "receipt_jcs_sha256",
+        "schema", "scope", "started_ms", "status", "tree_algorithm", "tree_digest", "trust",
+        "verdict", "witnessed_ms",
+    ];
+    let Value::Object(rows) = &out else { panic!("object output") };
+    let keys: Vec<&str> = rows.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, expected);
+    assert_eq!(get(&out, "ok"), &Value::Bool(true));
+    assert_eq!(get(&out, "verdict").as_str(), Some("PASS"));
+    assert_eq!(get(&out, "status").as_str(), Some("RECORDED"));
+    assert_eq!(get(&out, "trust").as_str(), Some("caller-pinned"));
+    assert_eq!(get(&out, "scope").as_str(), Some("witness-receipt-only"));
+    assert_eq!(get(&out, "schema").as_str(), Some("qor-witness/v0"));
+    assert_eq!(get(&out, "key_id").as_str(), Some("10ba682c8ad13513"));
+}
+
+#[test]
+fn witness_exact_error_codes() {
+    let pin = witness_pin();
+    let altered = witness_fixture("receipt-altered-exit-code.json");
+    let out = parse_out(&verify_witness_v0_pinned(&altered, &pin));
+    assert_eq!(get(&out, "ok"), &Value::Bool(false));
+    assert_eq!(get(&out, "code").as_str(), Some("BAD_SIGNATURE"));
+
+    let swapped = witness_fixture("receipt-sha1-digest-64.json");
+    let out = parse_out(&verify_witness_v0_pinned(&swapped, &pin));
+    assert_eq!(get(&out, "code").as_str(), Some("WITNESS_SCHEMA_INVALID"));
+
+    let out = parse_out(&verify_witness_v0_pinned(&witness_fixture("receipt-valid.json"), "zz"));
+    assert_eq!(get(&out, "code").as_str(), Some("PINNED_PUBKEY_INVALID"));
+
+    let other_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/witness/vectors/keys.json");
+    let keys = parse_strict(std::fs::read_to_string(other_path).unwrap().as_bytes()).unwrap();
+    let other = get(&keys, "other_pubkey_raw").as_str().unwrap().to_string();
+    let out = parse_out(&verify_witness_v0_pinned(&witness_fixture("receipt-valid.json"), &other));
+    assert_eq!(get(&out, "code").as_str(), Some("BAD_KEY_ID"));
+
+    let bad_report = witness_fixture("report-recorded-missing-sha.json");
+    let out = parse_out(&verify_witness_report_v0(&bad_report));
+    assert_eq!(get(&out, "ok"), &Value::Bool(false));
+    assert_eq!(get(&out, "code").as_str(), Some("WITNESS_REPORT_SCHEMA_INVALID"));
+}
+
+#[test]
+fn witness_example_and_report_shapes() {
+    let sk = SigningKey::from_bytes(&[0x77; 32]);
+    let pub_hex: String = sk.verifying_key().as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/witness/examples/receipt.example.json");
+    let example = String::from_utf8(std::fs::read(path).unwrap()).unwrap().replace("\r\n", "\n");
+    let out = parse_out(&verify_witness_v0_pinned(&example, &pub_hex));
+    assert_eq!(get(&out, "ok"), &Value::Bool(true));
+    assert_eq!(get(&out, "key_id").as_str(), Some("d2f381d7b0b5f1d3"));
+
+    let report_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/witness/examples/report-unconfirmed.example.json");
+    let report = std::fs::read_to_string(report_path).unwrap();
+    let out = parse_out(&verify_witness_report_v0(&report));
+    let Value::Object(rows) = &out else { panic!("object output") };
+    let keys: Vec<&str> = rows.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["ok", "reason", "report_jcs_sha256", "schema", "scope", "status"]);
+    assert_eq!(get(&out, "ok"), &Value::Bool(true));
+    assert_eq!(get(&out, "status").as_str(), Some("UNCONFIRMED"));
+    assert_eq!(get(&out, "scope").as_str(), Some("witness-report-schema-only"));
+    assert_eq!(get(&out, "reason").as_str(), Some("WITNESS_TIMEOUT"));
+}
+
+#[test]
+fn witness_malformed_inputs_never_panic() {
+    for bad in ["", "not json", "{\"schema\":1}", "[]", "null"] {
+        let out = parse_out(&verify_witness_v0_pinned(bad, &witness_pin()));
+        assert_eq!(get(&out, "ok"), &Value::Bool(false), "input {bad:?}");
+        let out = parse_out(&verify_witness_report_v0(bad));
+        assert_eq!(get(&out, "ok"), &Value::Bool(false), "report {bad:?}");
+    }
 }

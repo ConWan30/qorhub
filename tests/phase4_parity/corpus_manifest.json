@@ -1,0 +1,1337 @@
+{
+ "schema": "qor.phase4_parity.corpus.v1",
+ "ticket": "T-0290",
+ "spec": "QORHUB_V2_STANDARD.md section 8.2 gate 1",
+ "case_count": 166,
+ "cases": [
+  {
+   "case_id": "conf:acvp_rfc10073-001",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "acvp_ml_dsa_65_sigver_tc31",
+   "category": "acvp_rfc10073",
+   "input_sha256": "b46cad534837978e4680356d3e853bab05f520446ed80167643382082b4a9b6f",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-002",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "acvp_ml_dsa_65_sigver_tc32",
+   "category": "acvp_rfc10073",
+   "input_sha256": "3a62f56f82734b704d0e185df4613701072bde73981bec9d992b9e63e7d9b58f",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-003",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "acvp_ml_dsa_65_sigver_tc33",
+   "category": "acvp_rfc10073",
+   "input_sha256": "d1cc46601c07b63fc244e53ee9c990e63a948f3cf11bcee159d6c3a0ea86b79d",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-004",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "acvp_slh_dsa_keygen_tc1",
+   "category": "acvp_rfc10073",
+   "input_sha256": "77faefd5fa9e3962ae3b4289f3479bbef00a5216cb3c3c8b37303fa5f4fb657b",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-005",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "acvp_slh_dsa_keygen_tc2",
+   "category": "acvp_rfc10073",
+   "input_sha256": "12699fc8d3ff887714031dcb80069e680207a1c084735684be9ad5f0425b9143",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-006",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "rfc8032_test1_empty_msg",
+   "category": "acvp_rfc10073",
+   "input_sha256": "62d18126a3f8d97813ae0016c7274334f6c5ab1362e22afcfba5cc4e815fe648",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-007",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "frozen_pae_anchor",
+   "category": "acvp_rfc10073",
+   "input_sha256": "cbe621b7d4d9b3e4e5a8bfa7b5172b76082d150d0684fe99012cc12c57ba5329",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-008",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "frozen_m_prime_anchor",
+   "category": "acvp_rfc10073",
+   "input_sha256": "932a92bcd71c4a59974885c62d024db093a9b142729f97a9293d072d586f406b",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-009",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ed25519-strict_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "817092e0d7945b9b8223cc0b656e462fde0715bb5b33d50d3ac13a7dd86c7d66",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-010",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ed25519-strict_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "02bd7344a039e4c6b45be88d149613ed1b0dcc8a97ed5b53e88e85726f1ad469",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-011",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ml-dsa-44_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "bfb535e25ae3237aa90fd0200d194630815ee7eb9ffa63bedd1b30e0212e4714",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-012",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ml-dsa-44_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "7b3a2a7b60cf6e979099dcc9a9c049da12d620d26506be71d7ab291e53d47b70",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-013",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ml-dsa-65_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "23eaaa7cdbd54892104be0397a321864d40203da5ada8d05adb76a907d367f1d",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-014",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ml-dsa-65_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "6b76f6c26821a6a6036737e14f096f55ca5e02ff768b0c381709751fc30b71ba",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-015",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ml-dsa-87_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "3aa27225e87313675a0d669264cbee953b5254aa7c9e0f16b09f44b779f62428",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-016",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_ml-dsa-87_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "eab50921d384aad2ae94f8f5f05f27358aae6d5bab09e5e245809feab14bdaf1",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-017",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_mldsa65-ed25519-sha512_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "6e169a4279a2749a4450d9a48b3c12803821658ff59361baee42201fe9da6641",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-018",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_mldsa65-ed25519-sha512_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "ae532768e1e7bc915b40fe4db40ffdd116a8021208b70b850f5c71bb994e4257",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-019",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_slh-dsa-sha2-128s_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "c7f48847cc6405acfc9e6301b973b7196d6953c8b9d90df5ed879ae33c31d3cf",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-020",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_slh-dsa-sha2-128s_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "2a5f3c29a0cf339ee21412e9958f70cbc180e06311be7bd61ce43ac34b6601ae",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-021",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_slh-dsa-sha2-192s_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "42e04cdac1cf38d7b744e9ed6ed3e8b362e9552eedf5a82b7a4b5baa98b44e03",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-022",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_slh-dsa-sha2-192s_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "5ca76c60a1e53a4897f8b90348694c0cb03802a939c2673e2768f03756189c7a",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-023",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_slh-dsa-sha2-256s_a",
+   "category": "acvp_rfc10073",
+   "input_sha256": "b00e8336b84def1b08c48000f1998790ad87389788522dae6ae7540352697e34",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-024",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_slh-dsa-sha2-256s_b",
+   "category": "acvp_rfc10073",
+   "input_sha256": "c5b390100778dfb2bf960ebeaf871e791d7a7e831b1ab4c56b2fb83c38fa1dcf",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-025",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "composite_bit_flipped_ml_half",
+   "category": "acvp_rfc10073",
+   "input_sha256": "f90d4ade3b1067817f3fd0e6b06265c456548a34ee36bbc870b82f7c5bccbbd6",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-026",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "composite_wrong_ctx_label",
+   "category": "acvp_rfc10073",
+   "input_sha256": "f9d88f8ac500ff986e317846c949260a5c4d03bb5d4227f61b582cd4db1ce33f",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-027",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "composite_downgrade_to_ml_dsa_65",
+   "category": "acvp_rfc10073",
+   "input_sha256": "15b5f11a398ec816cc9abcac88023d8b9345324361099cea955c3d24eaa5c44b",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-028",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "composite_thumbprint_mismatch",
+   "category": "acvp_rfc10073",
+   "input_sha256": "4edc6f0b204f9f2a8f8779d75ff8ab4236606c56c5e368b9441be15c25fc9460",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-029",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_session_mldsa65-ed25519-sha512",
+   "category": "acvp_rfc10073",
+   "input_sha256": "dfd7e6c46383667f689eba6b1ec8cc911848199567efaf97abe544ed577b3c86",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-030",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_session_slh-dsa-sha2-192s",
+   "category": "acvp_rfc10073",
+   "input_sha256": "dabb15bdf5f2539e6be87bff28a7f46db66aa03b1a183a5297b93a1010dbc7a6",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:acvp_rfc10073-031",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "signer_session_ed25519-strict",
+   "category": "acvp_rfc10073",
+   "input_sha256": "9199fab4e9115203de08713e2c14395c9bdbe891cfd84c8d825a1a4f76f294da",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-032",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_A_0",
+   "category": "ed25519_torsion",
+   "input_sha256": "65c50ddc169c1b3056a9b701caf8d0fd9616ef692bd8cf3044193bae33d9c52c",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-033",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_A_1",
+   "category": "ed25519_torsion",
+   "input_sha256": "02c8f992e14e47201b3b21113ef64593bba9c5270107a7a5aaf0d65dbaf738f6",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-034",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_A_2",
+   "category": "ed25519_torsion",
+   "input_sha256": "5afd1a48b968c1998b7d5f54a2440979873e5038cfd386e465374e1d8cbeb76e",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-035",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_A_3",
+   "category": "ed25519_torsion",
+   "input_sha256": "8dabeabbcbc39673b2e5fd0a54005e43591f6e4384944a3fe5811f7e1b50d21d",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-036",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_A_4",
+   "category": "ed25519_torsion",
+   "input_sha256": "181568e9ba55064339ab62eeb760481cd84d0c189666b9071622de2887a961eb",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-037",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_A_5",
+   "category": "ed25519_torsion",
+   "input_sha256": "67c8ef8ccf591f253406b81f13682b08f54b61f2a75ef0c6260369bf067744c9",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-038",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_A_6",
+   "category": "ed25519_torsion",
+   "input_sha256": "7893a427c41fbfab108a0dd0a57feb83f9efecddf0fd17b5e50f17078670150f",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-039",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_R_0",
+   "category": "ed25519_torsion",
+   "input_sha256": "3f252351a095402434d131c5c50d979528896b96e152d74ae7bff6ca00e3b69c",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-040",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_R_1",
+   "category": "ed25519_torsion",
+   "input_sha256": "64ff0adeec4076a31a2cc744f2c274f834816720dc129fcacc9b1451c00c7d4f",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-041",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_R_2",
+   "category": "ed25519_torsion",
+   "input_sha256": "073828de545d1d41024eff3a7b375bd070c8b52a8877ea595b839bf7ce3ea2a3",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-042",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_R_3",
+   "category": "ed25519_torsion",
+   "input_sha256": "9802db9ed9e6a3554b9d2b86bbb7a180e9e401f726edcb593c32f1623d63033b",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-043",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_R_4",
+   "category": "ed25519_torsion",
+   "input_sha256": "8c6ca9ebe957da8693dfff5781106b47bd369d2bdbc29c4a030124a82d994bb1",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-044",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "torsion_R_5",
+   "category": "ed25519_torsion",
+   "input_sha256": "f1df2f990735e291f3277add6f184d702556a6e0afb6a4a1b7465660649e78a5",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-045",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "noncanonical_A_y_ge_p_0",
+   "category": "ed25519_torsion",
+   "input_sha256": "612c92650576117a236835f27a81e6f2e518eb16a4c5a2737b439a55ba924d62",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-046",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "noncanonical_A_y_ge_p_1",
+   "category": "ed25519_torsion",
+   "input_sha256": "64df8921abbfd6769051bef134f3fb638bb8c145af7ff26eda154b0fb5ac309b",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-047",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "noncanonical_A_y_ge_p_2",
+   "category": "ed25519_torsion",
+   "input_sha256": "cd0261923b6272a797fe80bf01a5c52ecd4c74cc6513df00debc3cf31244dff1",
+   "expected_verdict": "FAIL_TORSION_KEY"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-048",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "S_eq_L",
+   "category": "ed25519_torsion",
+   "input_sha256": "b3b59271eb3839b7657db2b6aba40a15e6cb10de000d3867890179352e37799d",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-049",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "S_gt_L",
+   "category": "ed25519_torsion",
+   "input_sha256": "73cce560a750fb00ac5cc0a2418a51d310c71a525a31385480e0137b0bd6429a",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-050",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "S_max",
+   "category": "ed25519_torsion",
+   "input_sha256": "a58c60dbe6281b2d7b7383a66ad88e46155ff639746629e81dc4377639362f13",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-051",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "bit_flipped_R",
+   "category": "ed25519_torsion",
+   "input_sha256": "be9af817ef5bda6d2297a6cb0275a86c8a56ba60db406368862d170723e62436",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:ed25519_torsion-052",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "bit_flipped_S",
+   "category": "ed25519_torsion",
+   "input_sha256": "e28355be4bd9a116348861aa7f538c9a12ec7a25f259954e8ff1635bf42fa157",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-053",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_ok_utf16_astral_order",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "6ccc6716352a04803ec67b5dd0637ca7b5676c67cb53b3757cf07e3e1825c36d",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-054",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_ok_nested_arrays",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "9ee8ce805643618f3e0a30dee1ac708cccce91e2a881cb379c710646a1270a47",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-055",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_ok_int_max",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "0bc8e24ccead0c4f92a8843d13cf76d1d13e682f4139003e8ae21db09061b883",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-056",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_ok_u64_base10_string",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "3bcb5a096efb86dfed9893a8bd31e2fbc495593705e7c1beb7dacb2d33462bf8",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-057",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_ok_escapes",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "f0013d5d70c562e90a89ad1e27816a5051f8cad2f7b56c10dcf67cd1c6867d15",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-058",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_lone_surrogate_escape",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "68858a830fe5c2db7c959d223bc5777b83d5ca7b86b8b66fa19068b7ddd65d17",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-059",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_escaped_duplicate_key",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "0df99eb27efe0ec2cec017a0fe3b8084d2dab2cd4488a4a5a029adaffe443cb3",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-060",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_float_token",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "794c2a7b673936fd6fe64add7ab39fa435f84d10d64204ff59180dfd9b3e402f",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-061",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_exponent_token",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "dad9ca3f0f153a6b1a7b5c6390e713356167c0d1a184b693246e7be80504985e",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-062",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_negative_zero",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "3bde2c2c959291e2abec4ec11d9ea7962f4e086c4967c6122f9322003e891104",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-063",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_int_over_max",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "d3b000162d9307f0cb78238cec352b84321982737166740af6bc3470094f608f",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-064",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_bom_prefix",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "2df763143e9f26a29d328fdf574daa7959af66c1a8cccd1c592759b8e2395218",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-065",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_raw_cr",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "ea2bd67abce84982df0fcb246147d6772d7a4a47f8476a872f42e19c47da1181",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-066",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_duplicate_key_plain",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "2fe5b1cd176b551e2b82ffe19cac2fa0a8754f9694b40a0cbbe42da514705709",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-067",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_leading_zero_number",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "f06702836426b4afabcc332fa3942515724dfa364488d093a764324bdddf0060",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-068",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_float_value",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "74673483108fa11547b86bd542f9467754063f8393270b5cf28e20be2f63848f",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-069",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "jcs_reject_lone_surrogate_value",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "c11bc32c4dc5c1ab166492b2bde7c8f9a209c644b66893419848c3a706e9421b",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-070",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "absent_vs_null",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "f73b10160bfe87d7f2beb10a93e7dc9d668b5e4714a7a2647b3e4d2e0fd84d3d",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-071",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "u64_string_over_max",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "8943dad9662e85e333846ae4528b7112c285f647c0654ad2c84142afddb14c73",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-072",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "pae_unregistered_type",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "a4824b17f0cf9b1658b624cb9bbc750987c58dc3c94d19f65a3c9a24a3d73c5c",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-073",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "pae_over_frozen_payload",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "896465b393865256455105e0c2db7b9f2e995d6be5f7af6177092ad34fb8f4e5",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-074",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "bad_sig_precedes_broken_json",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "9696046baa7a4963d9638304f63697806ee2d3af07966aff898fdd839592b2e2",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-075",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "base64url_rem2_pad_bits",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "4e071c4b9fdc943a40eed250a46286265eb20e3d3ef1df07952db8beb48ef61d",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-076",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "base64url_padded_input",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "50b84a9a692c008ec8247d2168665f145c3ca47e99c02573e4f70a7ed3cb34e1",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-077",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "envelope_wrong_version",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "4568dc854c0bf4cee317f92a8c05adf54d45b39f687fb2efeb2dfc06241a30bb",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:jcs_dsse_pae-078",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "m_prime_ctx_nonempty_wire",
+   "category": "jcs_dsse_pae",
+   "input_sha256": "2c104a17f74a0be085d62d9b9f58c132528ceef22afaaacb3e429886dec45cf6",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:merkle_verdict-079",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_0_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "286bcfac9fcf64aa7950b2be5d8dc947dded3652c990835c2ccaf5bfd3211232",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-080",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_1_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "9a84c4faf57b98e639bb59dc45f0d1741abd5f7fb25dca361704a6cc7f634c44",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-081",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_2_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "2c94453b41d1a779cf63016b4ad5ae27508bb66aab90cb6c23d547c5526af248",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-082",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_3_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "0aea02a488eec55b43c899d306e1713f2593dbe8d094e51e2d05063297475a22",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-083",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_4_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "ba29d630928faf98dfc75c9d7233086c7fad8385f525c7aa89f9dba01b6c6834",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-084",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_5_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "1be425af4c04f81ed6e4fabcbbab238b2f54754e2b4b8c7fa39262666255367e",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-085",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_8_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "35d7020f3765da1542dc26e252f544f5d9d6210746afe128fefdab4a16427f7b",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-086",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "merkle_root_16_leaves",
+   "category": "merkle_verdict",
+   "input_sha256": "c6b26adb059ce28ddc2442ac56e320ee68ed116d8b515e124db2768a6bebcc31",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-087",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "session_64_hop_seal",
+   "category": "merkle_verdict",
+   "input_sha256": "8c6fbefc9ce43d38dc0a83caeb1d57e1e4a626a40871c3f516c3a0106a9e4929",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-088",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "session_200_hop_seals",
+   "category": "merkle_verdict",
+   "input_sha256": "e89ac1a53cf8e657e78395be8b60a39c97a8a63d716f8708d2feab833edb8003",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-089",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "inclusion_failure_mutated_leaf",
+   "category": "merkle_verdict",
+   "input_sha256": "756021007829f4269776b8323f2af7df1e970fec0c5bd94efbd6af4c8c68ae85",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:merkle_verdict-090",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "consistency_failure_tip_truncation",
+   "category": "merkle_verdict",
+   "input_sha256": "b1c94c72a065d25b5e124d6f7701eab2302201e825d4f94ebcbb48cba266b1c1",
+   "expected_verdict": "PARTIAL"
+  },
+  {
+   "case_id": "conf:merkle_verdict-091",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "raw_sig_hash_misuse",
+   "category": "merkle_verdict",
+   "input_sha256": "dfb94d3e1591cb5fba1b2792e399defce4bd0f6dff34dd5b76209daac64ec4e4",
+   "expected_verdict": "FAIL_SIG_INVALID"
+  },
+  {
+   "case_id": "conf:merkle_verdict-092",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "unanchored_valid_chain_no_inflation",
+   "category": "merkle_verdict",
+   "input_sha256": "383e7cd10d1ddc4513348ae5fbde6f2bbadbc3c1d01b0666a9f766d5945a3125",
+   "expected_verdict": "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED"
+  },
+  {
+   "case_id": "conf:merkle_verdict-093",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "inflated_anchored_claim_rejected",
+   "category": "merkle_verdict",
+   "input_sha256": "f0760f2a185716294ce68a496767e8be5818272118fefbe5a29b4d145506e896",
+   "expected_verdict": "ABSTAIN_UNCERTAIN"
+  },
+  {
+   "case_id": "conf:merkle_verdict-094",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "bare_label_rejected",
+   "category": "merkle_verdict",
+   "input_sha256": "0855df10ce6c9d672506dfe7010a1662d9e7f34011de0b367155f4cd9f0cc333",
+   "expected_verdict": "FAIL_NON_CANONICAL_JCS"
+  },
+  {
+   "case_id": "conf:merkle_verdict-095",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "seal_due_table",
+   "category": "merkle_verdict",
+   "input_sha256": "5c7838e5378be44cfd5e4db2e2940e8f7f771cba809ac6463e75ac2fd3e08f65",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:kel_duplicity-096",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_inception_valid",
+   "category": "kel_duplicity",
+   "input_sha256": "9d7ef1a46db40fadd758415c1453d61fea74e8bfd1f1e8622e9de54ddec86a07",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:kel_duplicity-097",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_rotation_to_slh192s",
+   "category": "kel_duplicity",
+   "input_sha256": "64861a0727ba8b5b3a2c44f1f1bc7d3b75e18d829bc80a7cafbec2ffb8bf4607",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:kel_duplicity-098",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_recovery_event",
+   "category": "kel_duplicity",
+   "input_sha256": "a6dd97e803627b2c338163ebb479eaf7d6a8c02016c213bc7cb6707728b3618d",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "conf:kel_duplicity-099",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_split_view_fork",
+   "category": "kel_duplicity",
+   "input_sha256": "0f328090c47f208c49f7e1d97717218e68f073ab29f995eae1d56e9911449cea",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-100",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_wrong_next_key_digest",
+   "category": "kel_duplicity",
+   "input_sha256": "224aac206deafe82c068d115d6b02ec423b0c6f118f4fb4f03f90ac609cb59b2",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-101",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_empty_next_key_digests",
+   "category": "kel_duplicity",
+   "input_sha256": "e2280db31ece8b89aac0ef4dca104f92576ecb5ad33e76fcb6b5ff6956e232c8",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-102",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_seq_gap",
+   "category": "kel_duplicity",
+   "input_sha256": "53afd5dfbbc6a808e9bcfa6f0001e35988cafdce5f5664e38ed5bb62eebc2887",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-103",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_inception_nonzero_seq",
+   "category": "kel_duplicity",
+   "input_sha256": "a0ed937bd19098370ab56c4a8ad3b5fffbbbef7dc0fb1065c07135220cdb77a4",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-104",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_inception_nonzero_prev",
+   "category": "kel_duplicity",
+   "input_sha256": "cb1cb3654cdb99423f8d08b3077bde4e25e5fc593c15272d44be9161c965f1f3",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-105",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_zero_threshold",
+   "category": "kel_duplicity",
+   "input_sha256": "122fb15904b8948f1e4e805bd28d8ddbe3272c053e92029b12ea2706c9b66a97",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-106",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_int_threshold",
+   "category": "kel_duplicity",
+   "input_sha256": "c5fe5a45624cf30a35832c6226f7ea0b286b887273751ed1b90d7613e7792a97",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-107",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_bad_alg",
+   "category": "kel_duplicity",
+   "input_sha256": "619677b68f4dfd14f67c71afca5b470e1a0901cbc38525b85300727ae78ff60c",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-108",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_empty_keys",
+   "category": "kel_duplicity",
+   "input_sha256": "7efeacd116372c0e808cd48beb30ed8de0c6d9a1acb5038090151cdf043c4634",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-109",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_bad_event_type",
+   "category": "kel_duplicity",
+   "input_sha256": "02d5e10537829602c4322b3b426b07c3e4019be10c46567f94cbf6e815af0f8b",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-110",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_bad_schema",
+   "category": "kel_duplicity",
+   "input_sha256": "d38490d30da1bc21dd91a0ffdf2a5aad656c7de076c73b611a487e8c9202b28d",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-111",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_bad_prev_hex",
+   "category": "kel_duplicity",
+   "input_sha256": "7b12722eabcc2d024baa9bf00bcee72ba3cde6bfb608f0a51a693f12db3b59b8",
+   "expected_verdict": "FAIL_KEL_DUPLICITY"
+  },
+  {
+   "case_id": "conf:kel_duplicity-112",
+   "source": "docs/specs/v2/vectors/conformance.v2.json",
+   "source_name": "kel_inception_composite_signed",
+   "category": "kel_duplicity",
+   "input_sha256": "8e266ea6b15482cd160c5d054e4dcf97cfb8637ed3f0cb1327d54e4be98b2107",
+   "expected_verdict": "PASS"
+  },
+  {
+   "case_id": "sdjwt:basic_two_disclosed_hidden_and_decoy",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "basic_two_disclosed_hidden_and_decoy",
+   "category": "sd_jwt_v1",
+   "input_sha256": "61d9af86edfcb5ceb70b77bfdf1375bf6f668a118f4054ed5b83875c93648c61",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:nested_object_disclosure",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "nested_object_disclosure",
+   "category": "sd_jwt_v1",
+   "input_sha256": "f7c7a8508d8f5f8d4846376b3dd0385c801e44340dcda067e5fac82b24869c46",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:array_element_disclosures",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "array_element_disclosures",
+   "category": "sd_jwt_v1",
+   "input_sha256": "3b69fdb07ad5a09ca6d43fcf4515829ec7196ba647e7521e39bda84679c8fd4f",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:array_element_undisclosed_removed",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "array_element_undisclosed_removed",
+   "category": "sd_jwt_v1",
+   "input_sha256": "8365ba6c639db67bdd9f1734b37b1c8aee6462bb29c642e7e9b4655e4b2d2b77",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:composite_alg",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "composite_alg",
+   "category": "sd_jwt_v1",
+   "input_sha256": "a9e5054c0db19a108b0fa24b60b81553fcabac6389c28041d542cde9476a2d7a",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:no_disclosures_plain_claims",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "no_disclosures_plain_claims",
+   "category": "sd_jwt_v1",
+   "input_sha256": "8d6fe6900a6f32fc829e968d6d157c100ae81067fe1313c9b737009b1c6dba9e",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:typ_absent",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "typ_absent",
+   "category": "sd_jwt_v1",
+   "input_sha256": "27bc093b43aed22f4e6c072e58418818c2712de30f056bf00aa4be5c6985f6ec",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:disclosed_null_and_int",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "disclosed_null_and_int",
+   "category": "sd_jwt_v1",
+   "input_sha256": "eed3cbf56c5a2a1fe05b275b44672d9ca2536e74e1c40bb3ec4289b452439630",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:kb_ok",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_ok",
+   "category": "sd_jwt_v1",
+   "input_sha256": "26b52f690e2a379955b8386539ff239597abdf0fb202f808724a2410ea9a9c1e",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:kb_aud_array",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_aud_array",
+   "category": "sd_jwt_v1",
+   "input_sha256": "460afc1f449ea788c04e03f9317b0694b575411992e2960ead03b5bda79d8e31",
+   "expected_verdict": "SDJWT_DISCLOSED_CLAIMS_CHECKED"
+  },
+  {
+   "case_id": "sdjwt:alg_none",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "alg_none",
+   "category": "sd_jwt_v1",
+   "input_sha256": "c6105a722d973eaa10d0bb41365b9a0f7a69006f931dc0adc70a67f7b2f7b34a",
+   "expected_verdict": "SDJWT_ALG_REJECTED"
+  },
+  {
+   "case_id": "sdjwt:alg_classical_downgrade",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "alg_classical_downgrade",
+   "category": "sd_jwt_v1",
+   "input_sha256": "58a253ebc7f7b2555dee29192a4e908cf75847b5fc90d523780c11199b75e781",
+   "expected_verdict": "SDJWT_ALG_REJECTED"
+  },
+  {
+   "case_id": "sdjwt:alg_mismatch_pinned_composite",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "alg_mismatch_pinned_composite",
+   "category": "sd_jwt_v1",
+   "input_sha256": "d958d3e3941becd6c984025a112d61413b1f03292d827dd4f242af3bb79d492d",
+   "expected_verdict": "SDJWT_ALG_REJECTED"
+  },
+  {
+   "case_id": "sdjwt:typ_wrong",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "typ_wrong",
+   "category": "sd_jwt_v1",
+   "input_sha256": "1a58a6b27b95cc6c733aaca89582350c27eee7397bc1f976df2c54996aa7379e",
+   "expected_verdict": "SDJWT_TYP_REJECTED"
+  },
+  {
+   "case_id": "sdjwt:crit_present",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "crit_present",
+   "category": "sd_jwt_v1",
+   "input_sha256": "6a86660f63e3e9ffd69a187d119cc816298077159e2f49e2df6688a4f125dc26",
+   "expected_verdict": "SDJWT_CRIT_UNSUPPORTED"
+  },
+  {
+   "case_id": "sdjwt:sig_wrong_length",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "sig_wrong_length",
+   "category": "sd_jwt_v1",
+   "input_sha256": "38813047cfbb8cd716bc16727fb26699170ad03006bdcf8c89208a5fe7c16ff7",
+   "expected_verdict": "SDJWT_BAD_SIGNATURE"
+  },
+  {
+   "case_id": "sdjwt:altered_disclosure_value",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "altered_disclosure_value",
+   "category": "sd_jwt_v1",
+   "input_sha256": "0b7cf6cd0c20b971d2c1c47def2df9e3b3a5563b348d6e3a061244d65d4c9fe2",
+   "expected_verdict": "SDJWT_UNREFERENCED_DISCLOSURE"
+  },
+  {
+   "case_id": "sdjwt:altered_salt",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "altered_salt",
+   "category": "sd_jwt_v1",
+   "input_sha256": "ca1274d19655f19c8f29255f0352c9a0bdd441decfdf00dfa9056c45c3f4a989",
+   "expected_verdict": "SDJWT_UNREFERENCED_DISCLOSURE"
+  },
+  {
+   "case_id": "sdjwt:digest_not_in_sd",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "digest_not_in_sd",
+   "category": "sd_jwt_v1",
+   "input_sha256": "62e3064c743745da4ee4541332cc08a5b4eea5d2a539448322e5556c3257adf9",
+   "expected_verdict": "SDJWT_UNREFERENCED_DISCLOSURE"
+  },
+  {
+   "case_id": "sdjwt:duplicate_disclosure",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "duplicate_disclosure",
+   "category": "sd_jwt_v1",
+   "input_sha256": "dad2ddd300844d30e6b79a6d07dd72f100edda6a643d72027ebd848ceb5fd719",
+   "expected_verdict": "SDJWT_DUPLICATE_DIGEST"
+  },
+  {
+   "case_id": "sdjwt:duplicate_digest_in_sd",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "duplicate_digest_in_sd",
+   "category": "sd_jwt_v1",
+   "input_sha256": "73605fca01e55dd80df0255e0167b0217d6997b771d33550ac9a89d873939e54",
+   "expected_verdict": "SDJWT_DUPLICATE_DIGEST"
+  },
+  {
+   "case_id": "sdjwt:duplicate_digest_nested_and_top",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "duplicate_digest_nested_and_top",
+   "category": "sd_jwt_v1",
+   "input_sha256": "ecee81ce8da7ef7c3badfa8837716c418777a554e6ff3991e3a910223201f990",
+   "expected_verdict": "SDJWT_DUPLICATE_DIGEST"
+  },
+  {
+   "case_id": "sdjwt:disclosure_wrong_arity_1",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "disclosure_wrong_arity_1",
+   "category": "sd_jwt_v1",
+   "input_sha256": "8e37d63024cc798a2c30d3d0802bb23226fd1e37c30c4b87ffcbe70ab7580549",
+   "expected_verdict": "SDJWT_DISCLOSURE_INVALID"
+  },
+  {
+   "case_id": "sdjwt:disclosure_wrong_arity_4",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "disclosure_wrong_arity_4",
+   "category": "sd_jwt_v1",
+   "input_sha256": "6eee7e97e2058b2e6faca698c8294b44c0a0bef30a098f399b6cb8c403611552",
+   "expected_verdict": "SDJWT_DISCLOSURE_INVALID"
+  },
+  {
+   "case_id": "sdjwt:disclosure_name_sd",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "disclosure_name_sd",
+   "category": "sd_jwt_v1",
+   "input_sha256": "2c0dc4135775fb4f92e91cf965c14fa32334b15810e51091db2d29d0ae0fc65e",
+   "expected_verdict": "SDJWT_DISCLOSURE_INVALID"
+  },
+  {
+   "case_id": "sdjwt:disclosure_not_array",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "disclosure_not_array",
+   "category": "sd_jwt_v1",
+   "input_sha256": "c8db82e03f947dab46f1b2369aedc0ff9aa77004216945a819ccbbeefb486f36",
+   "expected_verdict": "SDJWT_DISCLOSURE_INVALID"
+  },
+  {
+   "case_id": "sdjwt:disclosure_empty_salt",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "disclosure_empty_salt",
+   "category": "sd_jwt_v1",
+   "input_sha256": "c8c8b021656a02769e669182b0729e98476134c2f69b3feb0620e870b8e1a70e",
+   "expected_verdict": "SDJWT_DISCLOSURE_INVALID"
+  },
+  {
+   "case_id": "sdjwt:disclosure_invalid_b64url",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "disclosure_invalid_b64url",
+   "category": "sd_jwt_v1",
+   "input_sha256": "69c3b30730bfe2578d0186e496f7c93cd130b33ce56839c07ad50b45472d5a7d",
+   "expected_verdict": "SDJWT_BASE64URL_INVALID"
+  },
+  {
+   "case_id": "sdjwt:claim_collision",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "claim_collision",
+   "category": "sd_jwt_v1",
+   "input_sha256": "39a2fd1735f13aa4d0431e98ad89f51406941622050b3ec4d129a79e9e5ca0e2",
+   "expected_verdict": "SDJWT_CLAIM_COLLISION"
+  },
+  {
+   "case_id": "sdjwt:sd_alg_sha512",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "sd_alg_sha512",
+   "category": "sd_jwt_v1",
+   "input_sha256": "417558f3b5906c48ffda82fdaf78ea73b03b020b5d359b5df52ae9fa1d0ab02d",
+   "expected_verdict": "SDJWT_SD_ALG_REJECTED"
+  },
+  {
+   "case_id": "sdjwt:malformed_empty_segment",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "malformed_empty_segment",
+   "category": "sd_jwt_v1",
+   "input_sha256": "7967261ca36158c087fb3ee0195f63a09fa26f5b3d3bdbb6589a439cc5c51c21",
+   "expected_verdict": "SDJWT_MALFORMED_PRESENTATION"
+  },
+  {
+   "case_id": "sdjwt:malformed_issuer_two_parts",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "malformed_issuer_two_parts",
+   "category": "sd_jwt_v1",
+   "input_sha256": "3cdc97df6664ce9cb87897a02e75e51ef9d76646319c3bcb6dab0591eafc2421",
+   "expected_verdict": "SDJWT_MALFORMED_PRESENTATION"
+  },
+  {
+   "case_id": "sdjwt:malformed_empty_presentation",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "malformed_empty_presentation",
+   "category": "sd_jwt_v1",
+   "input_sha256": "e25eedfc05200ea3a52f098f9a25338182df8a9e00a8b16108133ada1d244066",
+   "expected_verdict": "SDJWT_MALFORMED_PRESENTATION"
+  },
+  {
+   "case_id": "sdjwt:payload_not_object",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "payload_not_object",
+   "category": "sd_jwt_v1",
+   "input_sha256": "42dde75f7cf580e2dcd606bb0fd3dcd7b39b6ac0af666e6f57f2507c551e7af9",
+   "expected_verdict": "SDJWT_PAYLOAD_INVALID"
+  },
+  {
+   "case_id": "sdjwt:float_claim_rejected",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "float_claim_rejected",
+   "category": "sd_jwt_v1",
+   "input_sha256": "3fbc4c4c14db44ff220d776f7691bc3cfe83513cf76767948844e6ed79a60a22",
+   "expected_verdict": "SDJWT_PAYLOAD_INVALID"
+  },
+  {
+   "case_id": "sdjwt:duplicate_key_payload",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "duplicate_key_payload",
+   "category": "sd_jwt_v1",
+   "input_sha256": "43f9b65455e653aad8c58b40cab7131e59e7456f0e34ee5dc63613c54ed31ad6",
+   "expected_verdict": "SDJWT_PAYLOAD_INVALID"
+  },
+  {
+   "case_id": "sdjwt:kb_missing",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_missing",
+   "category": "sd_jwt_v1",
+   "input_sha256": "dcebabc2a3d889cdcd2a6041e63a3adaddbbd65924ef39e2ebce6cb935e06288",
+   "expected_verdict": "SDJWT_KB_MISSING"
+  },
+  {
+   "case_id": "sdjwt:kb_unexpected",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_unexpected",
+   "category": "sd_jwt_v1",
+   "input_sha256": "7e14df7bcc8d1cc8897ed3681c8cf82ae2f2bf0cc0adf54186f6cf3b28d43cf0",
+   "expected_verdict": "SDJWT_KB_UNEXPECTED"
+  },
+  {
+   "case_id": "sdjwt:kb_sd_hash_mismatch",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_sd_hash_mismatch",
+   "category": "sd_jwt_v1",
+   "input_sha256": "18e559e726042c3379e0c7251fada39f6eb0d7a56347c4b7711413db10025603",
+   "expected_verdict": "SDJWT_KB_SD_HASH_MISMATCH"
+  },
+  {
+   "case_id": "sdjwt:kb_aud_mismatch",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_aud_mismatch",
+   "category": "sd_jwt_v1",
+   "input_sha256": "05cd7678bdf91666642124675b9528060baadb2ae40a4f5d405755d43e23e04a",
+   "expected_verdict": "SDJWT_KB_AUD_MISMATCH"
+  },
+  {
+   "case_id": "sdjwt:kb_nonce_mismatch",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_nonce_mismatch",
+   "category": "sd_jwt_v1",
+   "input_sha256": "41bda8e10f0b6e35c3f9a5495ec68aa25a30f6aacbaf5058146739279a05d501",
+   "expected_verdict": "SDJWT_KB_NONCE_MISMATCH"
+  },
+  {
+   "case_id": "sdjwt:kb_iat_stale",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_iat_stale",
+   "category": "sd_jwt_v1",
+   "input_sha256": "713550fbee6cc9b36ce9842194c18678229accd23da89d040595c6e9903f9091",
+   "expected_verdict": "SDJWT_KB_IAT_INVALID"
+  },
+  {
+   "case_id": "sdjwt:kb_iat_future",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_iat_future",
+   "category": "sd_jwt_v1",
+   "input_sha256": "f9410ed564dc028f1ea8df40066a1a08b46fdf5bbb913b53937f0123eae155b9",
+   "expected_verdict": "SDJWT_KB_IAT_INVALID"
+  },
+  {
+   "case_id": "sdjwt:kb_typ_wrong",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_typ_wrong",
+   "category": "sd_jwt_v1",
+   "input_sha256": "0aa779faa8e305f00e4f5b62b37a2455677f1a1ab33b9a1cbd2d2c0a38ba459d",
+   "expected_verdict": "SDJWT_TYP_REJECTED"
+  },
+  {
+   "case_id": "sdjwt:kb_sig_wrong_length",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_sig_wrong_length",
+   "category": "sd_jwt_v1",
+   "input_sha256": "8e36165b89f28531c488a8056908a565da0a9d8426f3a93b62b7501754201e70",
+   "expected_verdict": "SDJWT_KB_BAD_SIGNATURE"
+  },
+  {
+   "case_id": "sdjwt:cnf_missing_with_kb",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_missing_with_kb",
+   "category": "sd_jwt_v1",
+   "input_sha256": "3497774d5018f5fe6c2e266c2f1c798c8a240a1a05c963fcff3aa5a1a9ede420",
+   "expected_verdict": "SDJWT_CNF_MISSING"
+  },
+  {
+   "case_id": "sdjwt:kb_typ_missing",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "kb_typ_missing",
+   "category": "sd_jwt_v1",
+   "input_sha256": "42041356859cc9fed0b3c42d3eeafdf616260193920d250ad99853515815b920",
+   "expected_verdict": "SDJWT_TYP_REJECTED"
+  },
+  {
+   "case_id": "sdjwt:cnf_null",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_null",
+   "category": "sd_jwt_v1",
+   "input_sha256": "a37aa6db95226a99d66dc899be37c6e86212be729ea6481a732a1807b9da5660",
+   "expected_verdict": "SDJWT_CNF_INVALID"
+  },
+  {
+   "case_id": "sdjwt:cnf_wrong_type",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_wrong_type",
+   "category": "sd_jwt_v1",
+   "input_sha256": "caa101b5d2afbed2497c090c1a5d74fc4f32514460b12f91dac2631f8dff6e6e",
+   "expected_verdict": "SDJWT_CNF_INVALID"
+  },
+  {
+   "case_id": "sdjwt:cnf_missing_kid",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_missing_kid",
+   "category": "sd_jwt_v1",
+   "input_sha256": "a5766e37c472ff7c7d54e856fe7994532531ec33634d71fabdcc3a07652919c0",
+   "expected_verdict": "SDJWT_CNF_INVALID"
+  },
+  {
+   "case_id": "sdjwt:cnf_kid_wrong_type",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_kid_wrong_type",
+   "category": "sd_jwt_v1",
+   "input_sha256": "e5c1e0f72c505df41d529d4bc8bf0ad44876a6e005d6bd7be8e517f1caf4c8b3",
+   "expected_verdict": "SDJWT_CNF_INVALID"
+  },
+  {
+   "case_id": "sdjwt:cnf_kid_empty",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_kid_empty",
+   "category": "sd_jwt_v1",
+   "input_sha256": "26b8419fa45a9b447d6ee39b4527b81da0fbdc193ecaee4dd7667a88994d1c13",
+   "expected_verdict": "SDJWT_CNF_INVALID"
+  },
+  {
+   "case_id": "sdjwt:cnf_extra_member",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_extra_member",
+   "category": "sd_jwt_v1",
+   "input_sha256": "6bf171f1a77ad2edb20d47255187e20d24234182e0babd5f0474f663a2cc7877",
+   "expected_verdict": "SDJWT_CNF_INVALID"
+  },
+  {
+   "case_id": "sdjwt:cnf_kid_mismatch",
+   "source": "docs/specs/v2/vectors/sd_jwt_v1_vectors.json",
+   "source_name": "cnf_kid_mismatch",
+   "category": "sd_jwt_v1",
+   "input_sha256": "a66a83f1829943ca6ad3aaf55352e65530b43e8328b68678dc5c72c429a9512d",
+   "expected_verdict": "SDJWT_CNF_MISMATCH"
+  }
+ ],
+ "corpus_sha256": "850cc2c88506253911acac5c81064c32ecbfb8b79a43a404b5eb653f1b0af350"
+}

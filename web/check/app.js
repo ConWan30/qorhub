@@ -6,7 +6,7 @@
   var verifier = null;
   var IDLE_TEXT = "No check run yet.";
   /* Exact decoded file text, kept in JS because a textarea's value normalizes CRLF/CR to LF. */
-  var rawFile = { log: null, pins: null, side: null, receipt: null, receiptPins: null, bundle: null, manifest: null };
+  var rawFile = { log: null, pins: null, side: null, receipt: null, receiptPins: null, bundle: null, manifest: null, session: null };
   var pending = {};
   var pinSource = "simple";
   var simpleTouched = false;
@@ -30,6 +30,35 @@
   var evidenceDiffError = null;
   var lastEvidenceMarkdown = "";
   var digestSeq = 0;
+
+  /* Query/fragment key-pin transport policy, enforced before the kernel loads:
+   * query-string key pins are refused outright; the #k= URL fragment is
+   * the client-only pin (fragments are never sent to any server — and this
+   * page makes no requests at all). */
+  var locationRef = typeof location !== "undefined" ? location : null;
+  var pinPolicy = Q.checkKeyPinPolicy(
+    locationRef ? locationRef.search : "",
+    locationRef ? locationRef.hash : ""
+  );
+  var keyPin = pinPolicy.keyid;
+  if (!pinPolicy.ok) {
+    var refusalEl = $("pin-refusal");
+    if (refusalEl) {
+      var mainEl = typeof document.querySelector === "function" ? document.querySelector("main") : null;
+      if (mainEl && typeof mainEl.querySelectorAll === "function") {
+        var secs = mainEl.querySelectorAll("section");
+        for (var si = 0; si < secs.length; si++) {
+          if (secs[si].id !== "pin-refusal") secs[si].hidden = true;
+        }
+      }
+      var footEl = typeof document.querySelector === "function" ? document.querySelector("footer") : null;
+      if (footEl) footEl.hidden = true;
+      refusalEl.hidden = false;
+      $("pin-refusal-verdict").textContent = "FAIL CLOSED: " + pinPolicy.code;
+      $("pin-refusal-explain").textContent = Q.explain(pinPolicy.code);
+    }
+    return;
+  }
 
   function setPressed(el, val) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("aria-pressed", String(Boolean(val)));
@@ -120,6 +149,11 @@
     box.dataset.pulse = box.dataset.pulse === "a" ? "b" : "a";
     detail.textContent = v.explanation || "";
     if (rawEl) rawEl.textContent = v.raw || "";
+    var limits = $("honest-limits");
+    if (limits) {
+      limits.textContent = v.honestLimits ? "Honest limits: " + v.honestLimits : "";
+      limits.hidden = !v.honestLimits;
+    }
   }
 
   function setActionButton(id, active) {
@@ -313,6 +347,8 @@
     delete v.dataset.pulse;
     $("explain").textContent = "";
     $("raw").textContent = "";
+    var limits = $("honest-limits");
+    if (limits) { limits.textContent = ""; limits.hidden = true; }
     clearCopyReport();
     var m = $("mode") ? $("mode").value : "log";
     applyAlignmentStage("align", "align-badge", m, null);
@@ -841,10 +877,11 @@
 
   function applyModeChange() {
     var mode = $("mode").value;
-    var isLog = mode !== "sidecar" && mode !== "receipt" && mode !== "bundle";
+    var isLog = mode !== "sidecar" && mode !== "receipt" && mode !== "bundle" && mode !== "session";
     var isSide = mode === "sidecar";
     var isReceipt = mode === "receipt";
     var isBundle = mode === "bundle";
+    var isSession = mode === "session";
     $("log-panel").hidden = $("pin-panel").hidden = $("log-scope").hidden = !isLog;
     $("side-panel").hidden = $("trust-panel").hidden = !isSide;
     if ($("receipt-panel")) $("receipt-panel").hidden = !isReceipt;
@@ -853,10 +890,14 @@
     if ($("bundle-panel")) $("bundle-panel").hidden = !isBundle;
     if ($("manifest-panel")) $("manifest-panel").hidden = !isBundle;
     if ($("bundle-scope")) $("bundle-scope").hidden = !isBundle;
+    if ($("session-panel")) $("session-panel").hidden = !isSession;
+    if ($("verdict-panel")) $("verdict-panel").hidden = !isSession;
+    if ($("session-scope")) $("session-scope").hidden = !isSession;
     setPressed($("mode-tab-log"), isLog);
     setPressed($("mode-tab-sidecar"), isSide);
     setPressed($("mode-tab-receipt"), isReceipt);
     setPressed($("mode-tab-bundle"), isBundle);
+    if ($("mode-tab-session")) setPressed($("mode-tab-session"), isSession);
     pending = {};
     clearVerdict();
   }
@@ -878,6 +919,18 @@
     if ($("receipt-run")) $("receipt-run").disabled = false;
     if ($("bundle-run")) $("bundle-run").disabled = false;
     if ($("blast-run")) $("blast-run").disabled = false;
+    if ($("session-run")) $("session-run").disabled = false;
+    if ($("verdict-run")) $("verdict-run").disabled = false;
+    if (globalThis.QOR_SAMPLES_V2) {
+      if ($("session-sample")) $("session-sample").disabled = false;
+      if ($("verdict-sample-unanchored")) $("verdict-sample-unanchored").disabled = false;
+      if ($("verdict-sample-inflated")) $("verdict-sample-inflated").disabled = false;
+    }
+    if ($("session-pin")) {
+      $("session-pin").textContent = keyPin
+        ? "#k= key pin active: " + keyPin + " — the session must be signed under this key. The fragment never leaves this page."
+        : "No #k= URL-fragment key pin — the session key is whatever the file carries.";
+    }
     $("self").disabled = typeof globalThis.QOR_CONFORMANCE_V0 !== "string";
     renderEvidenceCard();
   } catch (e) {
@@ -1060,7 +1113,8 @@
     ["mode-tab-log", "log"],
     ["mode-tab-sidecar", "sidecar"],
     ["mode-tab-receipt", "receipt"],
-    ["mode-tab-bundle", "bundle"]
+    ["mode-tab-bundle", "bundle"],
+    ["mode-tab-session", "session"]
   ].forEach(function (pair) {
     var tab = $(pair[0]);
     if (!tab) return;
@@ -1560,5 +1614,58 @@
       if (typeof v.digest === "string") detail += "; digest " + v.digest;
     }
     $("self-detail").textContent = detail;
+  });
+
+  /* ---- qor.session.v2 / qor.verdict.v2 wiring ---- */
+  var verdictTextEl = $("verdict-text");
+  var sessionTextEl = $("session-text");
+  var sessionDrop = $("session-drop");
+  if (sessionTextEl) sessionTextEl.addEventListener("input", function () { onEdit("session"); });
+  if ($("session-file")) {
+    $("session-file").addEventListener("change", function (e) {
+      if (e.target.files[0]) readInto(e.target.files[0], "session", sessionTextEl);
+      e.target.value = "";
+    });
+  }
+  if (sessionDrop) {
+    ["dragenter", "dragover"].forEach(function (t) {
+      sessionDrop.addEventListener(t, function (e) { e.preventDefault(); sessionDrop.classList.add("over"); });
+    });
+    ["dragleave", "drop"].forEach(function (t) {
+      sessionDrop.addEventListener(t, function (e) { e.preventDefault(); sessionDrop.classList.remove("over"); });
+    });
+    sessionDrop.addEventListener("drop", function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files[0];
+      if (f) readInto(f, "session", sessionTextEl);
+    });
+  }
+  function runSessionCheck() {
+    var res = Q.sessionV2Verdict(verifier, inputText("session", sessionTextEl), keyPin);
+    show($("verdict"), $("explain"), $("raw"), res);
+  }
+  function runVerdictCheck() {
+    var res = Q.verdictV2Verdict(verifier, String(verdictTextEl.value || ""));
+    show($("verdict"), $("explain"), $("raw"), res);
+  }
+  if ($("session-run")) $("session-run").addEventListener("click", runSessionCheck);
+  if ($("session-sample")) {
+    $("session-sample").addEventListener("click", function () {
+      if (!globalThis.QOR_SAMPLES_V2 || typeof globalThis.QOR_SAMPLES_V2.session128 !== "string") return;
+      rawFile.session = null;
+      sessionTextEl.value = globalThis.QOR_SAMPLES_V2.session128;
+      runSessionCheck();
+    });
+  }
+  var verdictTextEl = $("verdict-text");
+  if (verdictTextEl) verdictTextEl.addEventListener("input", clearVerdict);
+  if ($("verdict-run")) $("verdict-run").addEventListener("click", runVerdictCheck);
+  [["verdict-sample-unanchored", "verdictUnanchored"], ["verdict-sample-inflated", "verdictInflated"]].forEach(function (pair) {
+    var btn = $(pair[0]);
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      if (!globalThis.QOR_SAMPLES_V2 || typeof globalThis.QOR_SAMPLES_V2[pair[1]] !== "string") return;
+      verdictTextEl.value = globalThis.QOR_SAMPLES_V2[pair[1]];
+      runVerdictCheck();
+    });
   });
 })();

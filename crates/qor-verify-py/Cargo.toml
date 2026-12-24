@@ -12,4 +12,4 @@ crate-type = ["cdylib"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 qor-verify-wasm = { path = "../qor-verify-wasm" }
-pyo3 = { version = "=0.27.2", features = ["extension-module", "abi3-py310"] }
+pyo3 = { version = "=0.29.3", features = ["extension-module", "abi3-py310"] }

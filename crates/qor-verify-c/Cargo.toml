@@ -14,4 +14,4 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 qor-verify-core = { path = "../qor-verify-core" }
 
 [dev-dependencies]
-ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc"] }
+ed25519-dalek = { version = "3.0", default-features = false, features = ["alloc"] }

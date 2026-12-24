@@ -1,0 +1,21 @@
+[package]
+name = "qor-lounge-a2a"
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.88"
+license.workspace = true
+publish = false
+description = "QorLounge Layer-4 A2A v1.0 governance extension middleware: extension negotiation, PQ Agent Card profile, cryptographic SoD commit gates, swarm taint propagation"
+
+[features]
+default = []
+
+[dependencies]
+qor-verify-core = { path = "../qor-verify-core" }
+qor-witnessd = { path = "../qor-witnessd" }
+
+[dev-dependencies]
+ed25519-dalek.workspace = true
+fips204 = { workspace = true, features = ["ml-dsa-65"] }
+sha2.workspace = true
+serde_json = "1"

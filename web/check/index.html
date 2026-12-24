@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>QorHub /check · Differential Alignment Observatory</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css" integrity="sha384-nEWUyEEXdMVtz8ocwxeTUtbdRBPhz8FzuCSvH8hAJhVcMwMnF1YFaGycEVaa2qv0">
 <link rel="icon" href="qorhub-logo.svg#svgView(viewBox(0,0,88,88))">
 </head>
 <body class="observatory">
@@ -18,7 +18,12 @@
 </header>
 
 <main class="grid">
-  <section class="card wide pilot-card" aria-labelledby="pilot-h">
+  <section id="pin-refusal" class="card wide" hidden aria-labelledby="pin-refusal-h">
+    <h2 id="pin-refusal-h">Refused: unsafe key-pin transport</h2>
+    <div id="pin-refusal-verdict" class="verdict fail" role="alert">FAIL CLOSED: KEY_PIN_QUERY_REFUSED</div>
+    <p class="explain" id="pin-refusal-explain">Key pins in a query string are refused; use the #k= URL fragment.</p>
+  </section>
+  <section class="card wide pilot-card" aria-labelledby="pilot-h" id="pilot-card">
     <h2 id="pilot-h">Does the signature match?</h2>
     <p class="eyebrow" id="selection">Checking the sample…</p>
     <div id="pilot-verdict" class="verdict idle" role="status">Waiting for the checker…</div>
@@ -123,6 +128,7 @@
           <button id="mode-tab-sidecar" type="button" class="mode-tab" data-mode-value="sidecar" aria-pressed="false">QorTrio Sidecar <span>v1</span></button>
           <button id="mode-tab-receipt" type="button" class="mode-tab" data-mode-value="receipt" aria-pressed="false">Qor Receipt <span>v0</span></button>
           <button id="mode-tab-bundle" type="button" class="mode-tab" data-mode-value="bundle" aria-pressed="false">Coupled Bundle <span>v1</span></button>
+          <button id="mode-tab-session" type="button" class="mode-tab" data-mode-value="session" aria-pressed="false">Session <span>v2</span></button>
         </div>
       </div>
       <label class="mode-select-wrap">Check mode
@@ -131,6 +137,7 @@
           <option value="sidecar">QorTrio Sidecar (v1)</option>
           <option value="receipt">Qor Receipt (v0)</option>
           <option value="bundle">Coupled Proof Bundle (v1)</option>
+          <option value="session">Session / Verdict (v2)</option>
         </select>
       </label>
     </div>
@@ -250,6 +257,28 @@
     <button id="bundle-run" type="button" disabled>Check coupled bundle</button>
   </section>
 
+  <section id="session-panel" class="card" hidden aria-labelledby="session-h">
+    <h2 id="session-h"><label for="session-text">1. Session file (<code>qor.session.v2</code> JSON)</label></h2>
+    <p class="hint">Streaming RFC 6962 Merkle-compacted session: hybrid PQ checkpoint seals every 64 hops plus a closing seal. Hop digests and seal payloads stream through the kernel; no entry-count or file-size cap is applied here.</p>
+    <div id="session-drop" class="drop" tabindex="0">Drop a session JSON file here, or <label class="pick">choose a file<input id="session-file" type="file" accept=".json,application/json,text/plain"></label></div>
+    <textarea id="session-text" rows="10" spellcheck="false" placeholder="…or paste qor.session.v2 JSON here"></textarea>
+    <p id="session-pin" class="fp-line hint" role="status">No #k= URL-fragment key pin — the session key is whatever the file carries.</p>
+    <div class="track-btns">
+      <button id="session-run" type="button" disabled>Stream-verify session</button>
+      <button id="session-sample" type="button" class="secondary" disabled>Try 128-hop sample</button>
+    </div>
+  </section>
+  <section id="verdict-panel" class="card" hidden aria-labelledby="verdict-h">
+    <h2 id="verdict-h"><label for="verdict-text">2. Verdict record (<code>qor.verdict.v2</code> JSON) — optional</label></h2>
+    <p class="hint">The kernel derives the graded verdict from the record's evidence fields. A claimed VERIFIED_ANCHORED_PQ code without confirmed evidence degrades to ABSTAIN_UNCERTAIN — claims cannot raise the grade.</p>
+    <textarea id="verdict-text" rows="7" spellcheck="false" placeholder='{"schema":"qor.verdict.v2","verdict":"…","honest_limits":"…"}'></textarea>
+    <div class="track-btns">
+      <button id="verdict-run" type="button" disabled>Derive graded verdict</button>
+      <button id="verdict-sample-unanchored" type="button" class="secondary" disabled>Sample: unanchored</button>
+      <button id="verdict-sample-inflated" type="button" class="secondary" disabled>Sample: inflated claim</button>
+    </div>
+  </section>
+
   <section class="card wide result-card" aria-labelledby="out-h">
     <div class="card-head-row">
       <h2 id="out-h">Result · Differential Alignment</h2>
@@ -305,6 +334,7 @@
     </div>
     <div id="verdict" class="verdict idle" role="status" aria-live="polite">No check run yet.</div>
     <p id="explain" class="explain"></p>
+    <p id="honest-limits" class="honest-limits" hidden></p>
     <div class="copy-bar">
       <button id="copy-report" type="button" class="secondary" hidden disabled>Copy plain-text result</button>
       <button id="copy-card-md" type="button" class="secondary" hidden disabled>Copy Markdown card</button>
@@ -379,12 +409,30 @@
     <h2>What a passing coupled bundle check covers</h2>
     <p>Checks only the layers present in the bundle against your caller-pinned <code>qorhub.keys.v1</code> manifest. It is not operational approval, does not replay unbundled evidence or decide a match winner, and <code>ABSTAIN_UNCERTAIN</code> or <code>PARTIAL</code> is never a <code>PASS</code>.</p>
   </section>
+  <section id="session-scope" class="card wide scope" hidden>
+    <h2>What a passing session check covers</h2>
+    <p>A pass means every checkpoint seal verifies: canonical JCS-v2 payload bytes, valid hybrid ML-DSA-65 + Ed25519 signatures over the session-typed DSSE PAE, hop and first_hop continuity, and both Merkle commitments matching the reconstructed RFC 6962 frontier. The result is <code>CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED</code> — offline cryptographic validity only. It does not evaluate KEL history, witness evidence, timestamps, or any external anchor, and it does not establish the identity of the key holder.</p>
+  </section>
+  <section id="integrity" class="card wide scope" aria-labelledby="integrity-h">
+    <h2 id="integrity-h">Kernel &amp; asset integrity</h2>
+    <p class="hint">All script and style assets are pinned in this file's markup by SHA-384 (<code>integrity</code>) and the kernel Wasm is additionally hash-checked at runtime before instantiation. Nothing on this page is fetched: CSP is <code>connect-src 'none'</code>.</p>
+    <details>
+      <summary>Recorded digests</summary>
+      <pre id="integrity-digests">Wasm SHA-256 (runtime-checked): see "Kernel" line below
+check-core.js SHA-384: sha384-IsdNIbL6U8pqBytqhXD6QMV9ocVgBaC8johq1/p2wnM/hhL/zjFWR4o2ZI71Ny+q
+app.js SHA-384: sha384-MkxRg13u41h42albHV8Zg2qVEzQNAIUICpOKtTUhGCNwyZYqIqi81i3n0EZWW6zG
+styles.css SHA-384: sha384-nEWUyEEXdMVtz8ocwxeTUtbdRBPhz8FzuCSvH8hAJhVcMwMnF1YFaGycEVaa2qv0
+samples/stage01/samples.js SHA-384: sha384-DDnfBaeUn76ACjqJMwt4Ad23MxEeoTT3e0B2Bskvily2+qG0Wgc2ncU1oS8gvGQs
+samples/v2/samples.js SHA-384: sha384-PbQf1h667bOdveq5EyyfxHc+JKmLS72T9O+BXFi9/XWVI2Cl1mmK2tYADTPIXqUz</pre>
+    </details>
+  </section>
 </main>
 <footer class="foot"><p id="engine" class="engine" role="status">Kernel loading…</p>Apache-2.0 · runs offline · <code>web/check/</code></footer>
 <script src="generated/qor-verify-wasm.js"></script>
 <script src="generated/conformance-vectors.js"></script>
-<script src="check-core.js"></script>
-<script src="samples/stage01/samples.js"></script>
-<script src="app.js"></script>
+<script src="check-core.js" integrity="sha384-IsdNIbL6U8pqBytqhXD6QMV9ocVgBaC8johq1/p2wnM/hhL/zjFWR4o2ZI71Ny+q"></script>
+<script src="samples/stage01/samples.js" integrity="sha384-DDnfBaeUn76ACjqJMwt4Ad23MxEeoTT3e0B2Bskvily2+qG0Wgc2ncU1oS8gvGQs"></script>
+<script src="samples/v2/samples.js" integrity="sha384-PbQf1h667bOdveq5EyyfxHc+JKmLS72T9O+BXFi9/XWVI2Cl1mmK2tYADTPIXqUz"></script>
+<script src="app.js" integrity="sha384-MkxRg13u41h42albHV8Zg2qVEzQNAIUICpOKtTUhGCNwyZYqIqi81i3n0EZWW6zG"></script>
 </body>
 </html>

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qor.verdict.v2.schema.json",
+  "title": "qor.verdict.v2",
+  "description": "Graded epistemic verdict record (QorHub v2 Standard S2.4). Codes are non-inflatable: CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED is strictly separate from VERIFIED_ANCHORED_PQ, and every record carries its Honest Limits notice beside the code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "verdict", "honest_limits"],
+  "properties": {
+    "schema": {"const": "qor.verdict.v2"},
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "VERIFIED_ANCHORED_PQ",
+        "VERIFIED_LOCAL_HARDWARE_ONLY",
+        "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED",
+        "TAINTED_AUTONOMOUS_ACTION",
+        "MANDATE_VIOLATION_ABORTED",
+        "PARTIAL",
+        "ABSTAIN_UNCERTAIN",
+        "FAIL_SIG_INVALID",
+        "FAIL_NON_CANONICAL_JCS",
+        "FAIL_TORSION_KEY",
+        "FAIL_DOWNGRADE_FORBIDDEN",
+        "FAIL_ROLLBACK_DETECTED",
+        "FAIL_KEL_DUPLICITY",
+        "FAIL_MCP_TOOL_RUGPULL",
+        "FAIL_SOD_VIOLATION",
+        "FAIL_ANCHOR_QUORUM_UNMET"
+      ]
+    },
+    "honest_limits": {"type": "string", "minLength": 1},
+    "detail": {"type": "string", "minLength": 1},
+    "bundle_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "checked_at_unix_s": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"}
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"verdict": {"pattern": "^FAIL_"}},
+        "required": ["verdict"]
+      },
+      "then": {"required": ["detail"]}
+    }
+  ]
+}

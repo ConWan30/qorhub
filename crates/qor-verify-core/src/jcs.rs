@@ -1,3 +1,4 @@
+use alloc::collections::BTreeSet;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use sha2::{Digest, Sha256};
@@ -8,6 +9,11 @@ const SAFE_INT_MAX: i64 = 9_007_199_254_740_991;
 const MAX_DEPTH: usize = 32;
 const MAX_STRING_BYTES: usize = 65_536;
 const MAX_INT_DIGITS: usize = 16;
+/// Maximum members accepted in one JSON object (T-0295). Every object in
+/// the committed conformance/corpus vectors stays far below this cap
+/// (largest observed: 35 members), while the cap bounds per-object
+/// bookkeeping independently of input size.
+pub const MAX_OBJECT_MEMBERS: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -201,13 +207,20 @@ impl<'a> Parser<'a> {
         if depth > MAX_DEPTH { return Err(VerifyError::JsonParseError); }
         self.pos += 1;
         let mut rows = Vec::new();
+        // Seen decoded keys (T-0295): O(log K) duplicate detection per
+        // member instead of the former linear scan over `rows`, so a
+        // K-member object costs O(K log K) rather than O(K^2).
+        let mut seen: BTreeSet<String> = BTreeSet::new();
         self.skip_ws()?;
         if self.raw.get(self.pos) == Some(&b'}') { self.pos += 1; return Ok(Value::Object(rows)); }
         loop {
             self.skip_ws()?;
             if self.raw.get(self.pos) != Some(&b'"') { return Err(VerifyError::JsonParseError); }
             let key = self.string()?;
-            if rows.iter().any(|(old, _): &(String, Value)| old == &key) { return Err(VerifyError::DuplicateKey); }
+            // Duplicate detection precedes the member cap so a repeated
+            // key keeps reporting `DuplicateKey` exactly as before.
+            if !seen.insert(key.clone()) { return Err(VerifyError::DuplicateKey); }
+            if rows.len() >= MAX_OBJECT_MEMBERS { return Err(VerifyError::ObjectMemberOverflow); }
             self.skip_ws()?;
             if self.raw.get(self.pos) != Some(&b':') { return Err(VerifyError::JsonParseError); }
             self.pos += 1;
@@ -292,6 +305,22 @@ impl<'a> Parser<'a> {
                     }
                 }
                 0x00..=0x1f => return Err(VerifyError::JsonParseError),
+                0x20..=0x7f => {
+                    let start = self.pos - 1;
+                    while let Some(&next) = self.raw.get(self.pos) {
+                        if !(0x20..0x80).contains(&next) || next == b'"' || next == b'\\' {
+                            break;
+                        }
+                        self.pos += 1;
+                    }
+                    let chunk = &self.raw[start..self.pos];
+                    if out.len() + chunk.len() > MAX_STRING_BYTES {
+                        return Err(VerifyError::JsonParseError);
+                    }
+                    let text = core::str::from_utf8(chunk).map_err(|_| VerifyError::JsonParseError)?;
+                    out.push_str(text);
+                    continue;
+                }
                 _ => {
                     let start = self.pos - 1;
                     let width = utf8_width(b);

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schemas/qor.swarm_taint.v1.schema.json",
+  "title": "qor.swarm_taint.v1",
+  "description": "Layer-4 Signed Swarm Taint Vector (QorHub v2 Standard Section 5.2): carried inside A2A Message.metadata / Artifact.metadata under the QorLounge extension URI and signed by the sender qor-witnessd supervisor. max_tier is the CaMeL five-level lattice from qor.taint.v1 (0 TRUSTED_OPERATOR < 1 USER_DIRECT < 2 ZKTLS_AUTHENTICATED_WEB < 3 UNTRUSTED_EXTERNAL < 4 QUARANTINED_CONFLICT). A receiver joins monotonically (max tier, reader intersection); a missing, unsigned, or unpinned-witness vector quarantines the message to tier 3 UNTRUSTED_EXTERNAL.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "max_tier",
+    "taint_merkle_root",
+    "reader_acl_digest",
+    "allowed_readers",
+    "hop_depth",
+    "upstream_witness_receipt_sha256",
+    "witness_did",
+    "witness_key_id",
+    "witness_sig_dsse"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qor.swarm_taint.v1"
+    },
+    "max_tier": {
+      "type": "string",
+      "enum": [
+        "TRUSTED_OPERATOR",
+        "USER_DIRECT",
+        "ZKTLS_AUTHENTICATED_WEB",
+        "UNTRUSTED_EXTERNAL",
+        "QUARANTINED_CONFLICT"
+      ]
+    },
+    "taint_merkle_root": {
+      "$ref": "#/$defs/hex64"
+    },
+    "reader_acl_digest": {
+      "$ref": "#/$defs/hex64"
+    },
+    "allowed_readers": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "hop_depth": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "upstream_witness_receipt_sha256": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/hex64"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "witness_did": {
+      "type": "string",
+      "minLength": 1
+    },
+    "witness_key_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "witness_sig_dsse": {
+      "$ref": "#/$defs/base64url"
+    }
+  },
+  "$defs": {
+    "hex64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "base64url": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    }
+  }
+}

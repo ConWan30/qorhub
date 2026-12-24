@@ -1,10 +1,10 @@
 # Check a record in 60 seconds
 
-QorHub is a free, open-source tool that checks whether a match record, receipt or work log has changed since it was signed. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.
+QorHub is an open, offline **Post-Quantum Cryptographic Agent Security Verification Standard** (see the [QorHub v2 Standard](architecture/QORHUB_V2_STANDARD.md), §1.1 and §2.4). It checks whether a signed agent work log, receipt or bundle has changed since it was signed, on your device, against keys you pin yourself. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity. Match sidecars and QorTrio telemetry are the secondary Phase 3 showcase on the same kernel.
 
 [Open QorHub](https://conwan30.github.io/qorhub/) and tap **Start here**. The original work log passes. Tap **Now change it** to try an edited copy. The signature no longer matches.
 
-The sample uses an example key. For real records, get the expected key from a source you trust separately. A pass tells you what matched. It cannot tell you who held a controller or whether a reviewer approved the work.
+The sample uses an example key. For real records, get the expected key from a source you trust separately. A pass tells you what matched. It cannot tell you which person operated a controller or whether a reviewer approved the work.
 
 ## Which file do I have?
 
