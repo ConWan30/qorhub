@@ -10,6 +10,57 @@ The normative text is the [QorHub v2 Standard](docs/architecture/QORHUB_V2_STAND
 
 [Start here](https://conwan30.github.io/qorhub/). Tap **Start here** to check the original sample. Look for **PASS**, then tap **Now change it**. The edited copy fails with `BAD_SIGNATURE`. No install or upload.
 
+### Install `qor-inspector-mcp` (prebuilt binaries)
+
+Download a prebuilt read-only MCP stdio binary from the [`v2.0.0-rc.2` release](https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.2) (no Rust toolchain needed):
+
+- **Linux (x86_64)** — `qor-inspector-mcp-linux-x86_64.tar.gz`
+- **macOS (Apple Silicon / arm64)** — `qor-inspector-mcp-macos-arm64.tar.gz`
+- **Windows (x86_64)** — `qor-inspector-mcp-windows-x86_64.zip`
+- **Checksums** — `SHA256SUMS.txt`
+
+**Linux (x86_64):**
+
+```sh
+BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
+  curl -fsSLO "$BASE/qor-inspector-mcp-linux-x86_64.tar.gz" -O "$BASE/SHA256SUMS.txt" && \
+  grep "qor-inspector-mcp-linux-x86_64.tar.gz" SHA256SUMS.txt | sha256sum -c - && \
+  tar -xzf qor-inspector-mcp-linux-x86_64.tar.gz && ./qor-inspector-mcp --version
+```
+
+**macOS (arm64):**
+
+```sh
+BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
+  curl -fsSLO "$BASE/qor-inspector-mcp-macos-arm64.tar.gz" -O "$BASE/SHA256SUMS.txt" && \
+  grep "qor-inspector-mcp-macos-arm64.tar.gz" SHA256SUMS.txt | shasum -a 256 -c - && \
+  tar -xzf qor-inspector-mcp-macos-arm64.tar.gz && ./qor-inspector-mcp --version
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$base = "https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2"
+Invoke-WebRequest "$base/qor-inspector-mcp-windows-x86_64.zip" -OutFile qor-inspector-mcp-windows-x86_64.zip
+Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
+$expected = (Select-String "qor-inspector-mcp-windows-x86_64.zip" SHA256SUMS.txt).Line.Split()[0]
+if ((Get-FileHash qor-inspector-mcp-windows-x86_64.zip -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw "SHA-256 mismatch" }
+Expand-Archive qor-inspector-mcp-windows-x86_64.zip -DestinationPath . -Force
+.\qor-inspector-mcp.exe --version
+```
+
+Move `qor-inspector-mcp` (or `qor-inspector-mcp.exe`) onto your `PATH`, then add it to any MCP stdio client (Cursor, Claude Desktop, Windsurf):
+
+```json
+{
+  "mcpServers": {
+    "qorhub-inspector": {
+      "command": "qor-inspector-mcp"
+    }
+  }
+}
+```
+
 ## Pick your path
 
 - **Track A · Developers (primary)** — [Issue a work log](docs/pilot/stage02/QUICKSTART.md) and check it with the [CLI or GitHub Action](actions/qorhub-verify/README.md). This is the v2 wedge: signed agent work, checked offline against caller-pinned keys.
