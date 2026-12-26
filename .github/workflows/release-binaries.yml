@@ -1,0 +1,134 @@
+name: release-binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach prebuilt binaries to"
+        required: false
+        default: "v2.0.0-rc.2"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.target_label }})
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target_label: linux-x86_64
+            bin_name: qor-inspector-mcp
+            archive_name: qor-inspector-mcp-linux-x86_64.tar.gz
+            archive_type: tar.gz
+          - runner: macos-latest
+            target_label: macos-arm64
+            bin_name: qor-inspector-mcp
+            archive_name: qor-inspector-mcp-macos-arm64.tar.gz
+            archive_type: tar.gz
+          - runner: windows-latest
+            target_label: windows-x86_64
+            bin_name: qor-inspector-mcp.exe
+            archive_name: qor-inspector-mcp-windows-x86_64.zip
+            archive_type: zip
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout target tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - name: Build qor-inspector-mcp
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo build --locked --release -p qor-mcp-proxy --bin qor-inspector-mcp
+
+      - name: Smoke-test binary
+        shell: bash
+        env:
+          BIN_NAME: ${{ matrix.bin_name }}
+        run: |
+          set -euo pipefail
+          "./target/release/${BIN_NAME}" --version
+          "./target/release/${BIN_NAME}" --help
+
+      - name: Package tar.gz archive
+        if: matrix.archive_type == 'tar.gz'
+        shell: bash
+        env:
+          BIN_NAME: ${{ matrix.bin_name }}
+          ARCHIVE_NAME: ${{ matrix.archive_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tar -czf "dist/${ARCHIVE_NAME}" -C target/release "${BIN_NAME}"
+          ls -lh "dist/${ARCHIVE_NAME}"
+
+      - name: Package zip archive
+        if: matrix.archive_type == 'zip'
+        shell: pwsh
+        env:
+          BIN_NAME: ${{ matrix.bin_name }}
+          ARCHIVE_NAME: ${{ matrix.archive_name }}
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "target/release/$env:BIN_NAME" -DestinationPath "dist/$env:ARCHIVE_NAME" -Force
+          Get-Item "dist/$env:ARCHIVE_NAME" | Format-List Name, Length
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ matrix.target_label }}
+          path: dist/${{ matrix.archive_name }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish release assets
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          LC_ALL=C sha256sum qor-inspector-mcp-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - name: Upload assets to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${TAG}" || "${TAG}" != v* ]]; then
+            echo "Invalid release tag: ${TAG}" >&2
+            exit 1
+          fi
+          gh release upload "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
