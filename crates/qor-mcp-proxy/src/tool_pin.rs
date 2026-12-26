@@ -96,9 +96,12 @@ impl PinnedToolSet {
         tool_name: &str,
         mandate_pinned_tools: &[String],
     ) -> Result<(), ProxyError> {
+        if server_resource_uri.contains('|') || tool_name.contains('|') {
+            return Err(ProxyError::Schema("'|' forbidden in mandate pin component"));
+        }
         let sha = self
             .pinned_sha(tool_name)
-            .ok_or(ProxyError::Schema("tool not in pinned set"))?;
+            .ok_or(ProxyError::Rugpull)?;
         let want = format!("{server_resource_uri}|{tool_name}|{sha}");
         if mandate_pinned_tools.contains(&want) {
             Ok(())

@@ -41,8 +41,11 @@ pub const FS_MAKE_BLOCK: u64 = 1 << 11;
 pub const FS_MAKE_SYM: u64 = 1 << 12;
 pub const FS_REFER: u64 = 1 << 13; // ABI v2
 pub const FS_TRUNCATE: u64 = 1 << 14; // ABI v3
-/// Full fs mask valid through ABI v3 (what this kernel supports).
+pub const FS_IOCTL_DEV: u64 = 1 << 15; // ABI v5
+/// Full fs mask valid through ABI v3.
 pub const FS_ALL_ABI3: u64 = (1 << 15) - 1;
+/// Full fs mask valid through ABI v5..v8 (clamped dynamically to running kernel ABI).
+pub const FS_ALL_ABI8: u64 = (1 << 16) - 1;
 /// Read-only set: execute + read file + read dir.
 pub const FS_RO: u64 = FS_EXECUTE | FS_READ_FILE | FS_READ_DIR;
 
@@ -77,6 +80,13 @@ pub struct SandboxSpec {
     pub max_procs: Option<u64>,
     /// Optional `RLIMIT_AS` virtual-memory ceiling (bytes) enforced in `pre_exec`.
     pub max_memory_bytes: Option<u64>,
+    /// Whether Landlock permits `FS_REMOVE_FILE | FS_REMOVE_DIR` on `rw_paths`.
+    /// Mandate sandboxes always enforce `allow_delete: false`.
+    pub allow_delete: bool,
+    /// Whether `workspace` itself is granted read+write access.
+    /// `workspace_only` sets this `true`; `from_mandate` sets this `false`
+    /// so only the mandate's narrowed `rw_paths` receive write rights.
+    pub workspace_rw: bool,
 }
 
 impl SandboxSpec {
@@ -93,15 +103,51 @@ impl SandboxSpec {
             seccomp: true,
             max_procs: None,
             max_memory_bytes: None,
+            allow_delete: true,
+            workspace_rw: true,
         }
+    }
+
+    /// Compile a validated `qor.mandate.v1` into a fail-closed Linux
+    /// `SandboxSpec` (Landlock ABI up to v8 + `FS_REFER` + `O_NOFOLLOW`
+    /// + seccomp + netns + bounded rlimits).
+    ///
+    /// Rejects non-canonical globs, hard-denied paths (`.github/workflows/**`,
+    /// `.qorhub/**`, `AGENTS.md`), `allow_delete: true`, and symlinked write
+    /// roots BEFORE process spawn.
+    pub fn from_mandate(
+        mandate: &crate::mandate::Mandate,
+        workspace: &Path,
+    ) -> Result<Self, WitnessError> {
+        let rw_paths = crate::mandate::resolve_mandate_write_roots(mandate, workspace)?;
+        let mut ro_paths: Vec<PathBuf> = ["/usr", "/bin", "/lib", "/lib64", "/etc"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        ro_paths.push(workspace.to_path_buf());
+        Ok(SandboxSpec {
+            workspace: workspace.to_path_buf(),
+            ro_paths,
+            rw_paths,
+            net_isolated: true,
+            seccomp: true,
+            max_procs: Some(64),
+            max_memory_bytes: Some(512 * 1024 * 1024),
+            allow_delete: false,
+            workspace_rw: false,
+        })
     }
 }
 
-fn o_path_fd(path: &Path) -> io::Result<RawFd> {
+fn o_path_fd(path: &Path, nofollow: bool) -> io::Result<RawFd> {
     let c = CString::new(path.as_os_str().as_bytes()).map_err(|_| {
         io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL")
     })?;
-    let fd = unsafe { libc::open(c.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) };
+    let mut flags = libc::O_PATH | libc::O_CLOEXEC;
+    if nofollow {
+        flags |= libc::O_NOFOLLOW;
+    }
+    let fd = unsafe { libc::open(c.as_ptr(), flags) };
     if fd < 0 {
         Err(io::Error::last_os_error())
     } else {
@@ -109,17 +155,68 @@ fn o_path_fd(path: &Path) -> io::Result<RawFd> {
     }
 }
 
+/// Open `rel_path` beneath `ws_fd` by walking every path component with
+/// `openat(dirfd, seg, O_PATH | O_NOFOLLOW | O_CLOEXEC)`, eliminating
+/// intermediate-directory symlink TOCTOU between pre-flight checks and
+/// Landlock rule attachment.
+fn open_rel_nofollow(ws_fd: RawFd, rel_path: &Path) -> io::Result<RawFd> {
+    use std::path::Component;
+    let mut cur_fd = unsafe { libc::fcntl(ws_fd, libc::F_DUPFD_CLOEXEC, 0) };
+    if cur_fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    for comp in rel_path.components() {
+        let seg = match comp {
+            Component::Normal(s) => s,
+            _ => {
+                unsafe { libc::close(cur_fd) };
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "non-normal path component in workspace-relative path",
+                ));
+            }
+        };
+        let c = match CString::new(seg.as_bytes()) {
+            Ok(c) => c,
+            Err(_) => {
+                unsafe { libc::close(cur_fd) };
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL"));
+            }
+        };
+        let next_fd = unsafe {
+            libc::openat(
+                cur_fd,
+                c.as_ptr(),
+                libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        unsafe { libc::close(cur_fd) };
+        if next_fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        cur_fd = next_fd;
+    }
+    Ok(cur_fd)
+}
+
 /// Set up Landlock fs rules covering `ro`/`rw` path sets. The caller must
 /// already have `no_new_privs` set.
-fn landlock_apply(ro: &[PathBuf], rw: &[PathBuf]) -> io::Result<()> {
+fn landlock_apply(
+    workspace: &Path,
+    ro: &[PathBuf],
+    rw: &[PathBuf],
+    allow_delete: bool,
+    allow_refer: bool,
+) -> io::Result<()> {
     // Clamp the handled mask to the running ABI (v1: bits 0-12, v2: +REFER,
-    // v3: +TRUNCATE); kernels reject masks beyond their ABI.
+    // v3-v4: +TRUNCATE, v5-v8: +IOCTL_DEV); kernels reject masks beyond their ABI.
     let abi = super::landlock_abi_version();
     let handled = match abi {
         0 => return Err(io::Error::new(io::ErrorKind::Unsupported, "landlock absent")),
         1 => (1 << 13) - 1,
         2 => (1 << 14) - 1,
-        _ => FS_ALL_ABI3,
+        3 | 4 => FS_ALL_ABI3,
+        _ => FS_ALL_ABI8,
     };
     let attr = LandlockRulesetAttr {
         handled_access_fs: handled,
@@ -136,8 +233,7 @@ fn landlock_apply(ro: &[PathBuf], rw: &[PathBuf]) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     let ruleset = ruleset as i32;
-    let add = |path: &Path, rights: u64| -> io::Result<()> {
-        let pfd = o_path_fd(path)?;
+    let add_fd = |pfd: RawFd, rights: u64| -> io::Result<()> {
         let rule = LandlockPathBeneathAttr {
             allowed_access: rights,
             parent_fd: pfd,
@@ -158,11 +254,76 @@ fn landlock_apply(ro: &[PathBuf], rw: &[PathBuf]) -> io::Result<()> {
         Ok(())
     };
     for p in ro {
-        add(p, FS_RO & handled)?;
+        let pfd = o_path_fd(p, false)?;
+        add_fd(pfd, FS_RO & handled)?;
+    }
+    let mut rw_rights = handled;
+    if !allow_delete {
+        rw_rights &= !(FS_REMOVE_FILE | FS_REMOVE_DIR);
+    }
+    if !allow_refer {
+        rw_rights &= !FS_REFER;
+    }
+    // Open workspace root once with O_DIRECTORY | O_NOFOLLOW so every
+    // workspace-relative write root is walked component-by-component via
+    // openat(..., O_NOFOLLOW) with zero intermediate symlink TOCTOU.
+    let ws_c = CString::new(workspace.as_os_str().as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "workspace contains NUL"))?;
+    let ws_fd = unsafe {
+        libc::open(
+            ws_c.as_ptr(),
+            libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+        )
+    };
+    if ws_fd < 0 {
+        unsafe { libc::close(ruleset) };
+        return Err(io::Error::last_os_error());
     }
     for p in rw {
-        add(p, handled)?;
+        let pfd = if let Ok(rel) = p.strip_prefix(workspace) {
+            if rel.as_os_str().is_empty() {
+                unsafe { libc::fcntl(ws_fd, libc::F_DUPFD_CLOEXEC, 0) }
+            } else {
+                match open_rel_nofollow(ws_fd, rel) {
+                    Ok(fd) => fd,
+                    Err(e) => {
+                        unsafe {
+                            libc::close(ws_fd);
+                            libc::close(ruleset);
+                        }
+                        return Err(e);
+                    }
+                }
+            }
+        } else {
+            match o_path_fd(p, true) {
+                Ok(fd) => fd,
+                Err(e) => {
+                    unsafe {
+                        libc::close(ws_fd);
+                        libc::close(ruleset);
+                    }
+                    return Err(e);
+                }
+            }
+        };
+        if pfd < 0 {
+            let err = io::Error::last_os_error();
+            unsafe {
+                libc::close(ws_fd);
+                libc::close(ruleset);
+            }
+            return Err(err);
+        }
+        if let Err(e) = add_fd(pfd, rw_rights) {
+            unsafe {
+                libc::close(ws_fd);
+                libc::close(ruleset);
+            }
+            return Err(e);
+        }
     }
+    unsafe { libc::close(ws_fd) };
     let rc = unsafe { libc::syscall(SYS_LANDLOCK_RESTRICT_SELF, ruleset, 0u32) };
     unsafe { libc::close(ruleset) };
     if rc < 0 {
@@ -310,8 +471,11 @@ fn enter(spec: &SandboxSpec) -> io::Result<()> {
     }
     let ro = spec.ro_paths.clone();
     let mut rw = spec.rw_paths.clone();
-    rw.push(spec.workspace.clone());
-    landlock_apply(&ro, &rw).map_err(step_err("landlock"))?;
+    if spec.workspace_rw {
+        rw.push(spec.workspace.clone());
+    }
+    landlock_apply(&spec.workspace, &ro, &rw, spec.allow_delete, spec.workspace_rw)
+        .map_err(step_err("landlock"))?;
     if spec.seccomp {
         seccomp_apply().map_err(step_err("seccomp"))?;
     }

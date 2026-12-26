@@ -20,6 +20,7 @@
   var REQUIRED_EXPORTS = [
     "memory", "__wbindgen_malloc", "__wbindgen_free",
     "verify_log_chain_pinned", "verify_sidecar_v1", "verify_receipt_v0_pinned", "verify_bundle_v1_pinned",
+    "verify_bundle_v2",
     "run_conformance_vectors", "canonicalize_jcs",
     "canonicalize_jcs_v2", "verify_signature_v2", "derive_verdict_v2", "merkle_root_v2"
   ];
@@ -64,6 +65,9 @@
     KEY_PIN_MALFORMED: "The #k= fragment must be qorkey:sha256: followed by 64 lowercase hex characters.",
     SESSION_INCOMPLETE: "The session does not end in a closed seal covering every recorded hop.",
     SESSION_FORMAT_INVALID: "The session file does not have the qor.session.v2 shape.",
+    FAIL_SOD_VIOLATION: "Controller roots collided or the dual pin did not match.",
+    DUAL_PIN_REQUIRED: "Caller head SHA, tree SHA-256, and pinned SoD policy are required before a bundle check.",
+    FAIL_KEL_DUPLICITY: "A cached KEL chain failed the offline structural check.",
     VECTORS_DIGEST_MISMATCH: "Vector counts matched but the result digest differs from the pinned digest.",
     LOADER_ABI_MISMATCH: "The Wasm module does not expose the expected qor-verify-wasm exports.",
     WASM_DIGEST_MISMATCH: "The SHA-256 of the loaded Wasm bytes does not equal the digest recorded with them, so the kernel was not started.",
@@ -162,6 +166,9 @@
       verifyLogChainPinned: function (log, pins) { return call("verify_log_chain_pinned", [log, pins]); },
       verifyReceiptV0Pinned: function (receipt, pins) { return call("verify_receipt_v0_pinned", [receipt, pins]); },
       verifyBundleV1Pinned: function (bundle, manifest) { return call("verify_bundle_v1_pinned", [bundle, manifest]); },
+      verifyBundleV2: function (bundle, headSha, treeSha256, keyPin, policyJson) {
+        return call("verify_bundle_v2", [bundle, headSha || "", treeSha256 || "", keyPin || "", policyJson || ""]);
+      },
       runConformanceVectors: function (doc) { return call("run_conformance_vectors", [doc]); },
       canonicalizeJcs: function (text) { return call("canonicalize_jcs", [text]); },
       canonicalizeJcsV2: function (text) { return call("canonicalize_jcs_v2", [text]); },
@@ -2370,6 +2377,10 @@
       return "Cryptographic chain checked offline. No external anchor or timestamp was consulted — " +
         "this does not establish when the session was recorded or the identity of the key holder.";
     }
+    if (verdictCode === "TAINTED_AUTONOMOUS_ACTION") {
+      return "Unwitnessed or quarantined file edits cannot be treated as clean autonomous output. " +
+        "Explicit human MERGE_AUTHORITY declassification is required.";
+    }
     if (verdictCode === "PARTIAL") {
       return "Some steps checked and some did not complete. Treat the unchecked portion as unknown, not as passing.";
     }
@@ -2417,6 +2428,40 @@
       explanation: "The verdict was derived by the kernel from the record's own evidence fields. " +
         "A claimed verdict on the record cannot raise this grade; unverified evidence never produces " +
         "VERIFIED_ANCHORED_PQ.",
+      raw: raw
+    };
+  }
+
+
+  function bundleV2Verdict(verifier, bundleText, keyPin, headSha, treeSha256, policyJson) {
+    var bad = checkWellFormed(bundleText);
+    if (bad) return failClosed(bad);
+    if (!verifier || typeof verifier.verifyBundleV2 !== "function") {
+      return failClosed("LOADER_ABI_MISMATCH");
+    }
+    var head = typeof headSha === "string" ? headSha.trim() : "";
+    var tree = typeof treeSha256 === "string" ? treeSha256.trim() : "";
+    var policy = typeof policyJson === "string" ? policyJson.trim() : "";
+    if (!/^[0-9a-f]{40}$/.test(head) || !/^[0-9a-f]{64}$/.test(tree) || !policy) {
+      return failClosed("DUAL_PIN_REQUIRED");
+    }
+    var raw = verifier.verifyBundleV2(bundleText, head, tree, keyPin || "", policy);
+    var r = parseResult(raw);
+    if (!r || typeof r.verdict !== "string") {
+      return failClosed("RESULT_SHAPE_INVALID", raw);
+    }
+    var pinsChecked = r.detail !== "HEAD_SHA_PIN_REQUIRED" && r.detail !== "TREE_SHA256_PIN_REQUIRED"
+      && r.head_sha === head && r.tree_sha256 === tree;
+    var pass = r.ok === true && r.verdict === "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED" && pinsChecked;
+    return {
+      pass: pass,
+      code: pass ? null : r.verdict,
+      verdict: r.verdict,
+      label: "qor.bundle.v2: " + r.verdict,
+      honestLimits: r.honest_limits || honestLimitsV2(r.verdict),
+      explanation: pass
+        ? "KEL roots are pairwise disjoint, caller dual pins match, cached KEL chains check, and session seals match. Offline cryptographic check only."
+        : ("The bundle check failed closed with " + r.verdict + (r.detail ? " (" + r.detail + ")" : "") + "."),
       raw: raw
     };
   }
@@ -2469,6 +2514,7 @@
     checkKeyPinPolicy: checkKeyPinPolicy,
     sessionV2Verdict: sessionV2Verdict,
     verdictV2Verdict: verdictV2Verdict,
-    honestLimitsV2: honestLimitsV2
+    honestLimitsV2: honestLimitsV2,
+    bundleV2Verdict: bundleV2Verdict
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

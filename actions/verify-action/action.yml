@@ -1,11 +1,11 @@
 name: "QorHub V2 Verify Action"
-description: "Offline PR gate: verify a submission bundle (qor.anchor.v2 + signed qor.dsse.v2 session envelope + optional IIP-66 rail-B receipt) against a pinned qor.anchor_policy.v2 and qor.gate_trust.v1 via qor_verify_cli (cryptographic path only) and emit a SLSA Verification Summary (VSA) with a graded qor.verdict.v2."
+description: "Offline PR gate: verify a submission bundle against pinned policy and emit a graded qor.verdict.v2. qor.bundle.v2 uses qor_verify_bundle with live head and tree pins."
 inputs:
   bundle:
-    description: "Path to the submission bundle JSON: {anchor: qor.anchor.v2, session_envelope: qor.dsse.v2, rail_b_receipt: signed IIP-66 proof when required}."
+    description: "Path to the submission bundle JSON: v1 {anchor, session_envelope, rail_b_receipt} or qor.bundle.v2."
     required: true
   policy:
-    description: "Path to the pinned qor.anchor_policy.v2 JSON document."
+    description: "Path to the pinned qor.anchor_policy.v2 JSON document. Unused for qor.bundle.v2, which loads .qorhub/sod-policy.json from origin/main."
     required: true
   trust:
     description: "Path to the pinned qor.gate_trust.v1 JSON (session signers + rail-B delegate set). Never derived from the evidence artifact."
@@ -17,6 +17,10 @@ inputs:
   cli-binary:
     description: "Path to the compiled qor_verify_cli binary (build with: cargo build --release -p qor-anchor --bin qor_verify_cli)."
     required: true
+  bundle-cli-binary:
+    description: "Path to the compiled qor_verify_bundle binary (build with: cargo build --release -p qor-verify-wasm --bin qor_verify_bundle)."
+    required: false
+    default: ""
 outputs:
   verdict:
     description: "The graded qor.verdict.v2 code (e.g. VERIFIED_ANCHORED_PQ, FAIL_ANCHOR_QUORUM_UNMET)."
@@ -36,4 +40,20 @@ runs:
         QOR_TRUST: ${{ inputs.trust }}
         QOR_VSA_OUTPUT: ${{ inputs.vsa-output }}
         QOR_CLI_BINARY: ${{ inputs.cli-binary }}
-      run: python3 "${{ github.action_path }}/verify_pr.py"
+        QOR_BUNDLE_CLI: ${{ inputs.bundle-cli-binary }}
+        QOR_REPO_ROOT: ${{ github.workspace }}
+        QOR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        set -euo pipefail
+        ROOT="${QOR_REPO_ROOT}"
+        HEAD_SHA="${QOR_HEAD_SHA}"
+        if [ -z "${HEAD_SHA}" ]; then
+          HEAD_SHA="$(git -C "${ROOT}" rev-parse --verify HEAD)"
+        fi
+        git -C "${ROOT}" rev-parse --verify "${HEAD_SHA}^{commit}" >/dev/null
+        TREE_ID="$(git -C "${ROOT}" rev-parse --verify "${HEAD_SHA}^{tree}")"
+        TREE_SHA256="$(git -C "${ROOT}" cat-file tree "${TREE_ID}" | sha256sum | awk '{print $1}')"
+        export QOR_HEAD_SHA="${HEAD_SHA}"
+        export QOR_TREE_SHA256="${TREE_SHA256}"
+        export QOR_REPO_ROOT="${ROOT}"
+        python3 "${{ github.action_path }}/verify_pr.py"

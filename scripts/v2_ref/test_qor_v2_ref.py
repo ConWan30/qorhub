@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 import sys
+import base64
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -160,7 +161,8 @@ def _kel_event(**overrides):
         "seq": 0,
         "prev_event_sha256": "0" * 64,
         "current_threshold": "1",
-        "current_keys": [{"alg": "mldsa65-ed25519-sha512", "pub_b64u": "AAAA"}],
+        "current_keys": [{"alg": "mldsa65-ed25519-sha512",
+                         "pub_b64u": base64.urlsafe_b64encode(b"\x11" * 1984).decode("ascii").rstrip("=")}],
         "next_threshold": "1",
         "next_key_digests": ["sha256:" + "9f" * 32],
         "anchor_policy_sha256": "3a" * 32,
@@ -180,6 +182,7 @@ class TestKel(unittest.TestCase):
             {"prev_event_sha256": "ab" * 32},
             {"current_keys": []},
             {"current_keys": [{"alg": "rsa-2048", "pub_b64u": "AAAA"}]},
+            {"current_keys": [{"alg": "mldsa65-ed25519-sha512", "pub_b64u": "AAAA"}]},
             {"next_key_digests": []},
             {"next_key_digests": ["sha256:xyz"]},
             {"current_threshold": "0"},

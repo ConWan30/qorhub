@@ -9,7 +9,9 @@
 //! witnessed record; a trailing partial line on load is corruption, not a
 //! skip.
 
-use crate::WitnessError;
+use crate::mandate::TAINT_LEVELS;
+use crate::{hex_lower, WitnessError};
+use qor_verify_core::sha256_32;
 use qor_verify_core::{canonicalize, parse_strict, Value};
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -164,6 +166,36 @@ impl Journal {
         self.epoch_hop_seq = e.epoch_hop_seq;
         self.entries += 1;
         Ok(e)
+    }
+
+    /// Appends a domain-separated taint-to-products binding digest to the
+    /// monotonic fsync journal, locking `(receipt_sha256, products_root, max_taint_tier)`.
+    pub fn append_taint_binding(
+        &mut self,
+        receipt_sha256: &str,
+        products_root: &str,
+        max_taint_tier: &str,
+    ) -> Result<JournalEntry, WitnessError> {
+        if !crate::is_hex64(receipt_sha256) {
+            return Err(WitnessError::Schema("receipt_sha256 not hex64"));
+        }
+        if !crate::is_hex64(products_root) {
+            return Err(WitnessError::Schema("products_root not hex64"));
+        }
+        if !TAINT_LEVELS.contains(&max_taint_tier) {
+            return Err(WitnessError::Schema("unknown taint_tier"));
+        }
+        let mut preimage = Vec::with_capacity(
+            32 + receipt_sha256.len() + products_root.len() + max_taint_tier.len(),
+        );
+        preimage.extend_from_slice(b"qor.witness.taint_bind.v1\0");
+        preimage.extend_from_slice(receipt_sha256.as_bytes());
+        preimage.push(0);
+        preimage.extend_from_slice(products_root.as_bytes());
+        preimage.push(0);
+        preimage.extend_from_slice(max_taint_tier.as_bytes());
+        let bound_hex = hex_lower(&sha256_32(&preimage));
+        self.append(&bound_hex)
     }
 
     /// Current `(host_epoch, epoch_hop_seq)` — `epoch_hop_seq` is `u64::MAX`

@@ -23,6 +23,7 @@ The normative text is the [QorHub v2 Standard](docs/architecture/QORHUB_V2_STAND
 | Review a bundle and its keys | [Bundle guide](docs/specs/QOR-BUNDLE-V1.md) |
 | Replay locally | [Offline console](ideas/agent-hub-console/index.html) |
 | Build the checker | [Build from source](#quickstart) |
+| Release history | [Changelog](CHANGELOG.md) |
 
 <details>
 <summary>Illustrations and project links</summary>
@@ -90,6 +91,19 @@ Package multi-layer match artifacts (`qor-receipt/v0`, optional `qortrio.sidecar
 - [scripts/qorhub_bundle.py](scripts/qorhub_bundle.py): stdlib-only offline CLI (`manifest` and `pack`) with preflight coupling checks, `O_CREAT | O_EXCL` lockfiles, and atomic LF writes.
 - [actions/qorhub-verify/README.md](actions/qorhub-verify/README.md): portable offline GitHub Action and local CLI (`scripts/qorhub_check.sh`) with `--mode bundle` support.
 - [Try the verifier](https://conwan30.github.io/qorhub/check/) (or local [web/check/index.html](web/check/index.html)): zero-upload browser verifier; coupled bundle checks report caller-pinned cryptographic/coupling results (`ABSTAIN_UNCERTAIN` and `PARTIAL` stay distinct from `PASS`), do not grant operational `ACCEPT` or replace full log-rollback checks, and do not identify who operated a controller or machine.
+
+### Waves W1–W5 & Phase 2A (`v2.0.0-rc.2`)
+
+The `v2.0.0-rc.2` release candidate expands the offline v2 kernel, agent-to-agent transport, OS sandbox boundary, multi-backend adversarial suite, and read-only MCP inspection surface:
+
+- **Wave W1 — Signed Git Outbox & Split-View Spine (`qor.lounge.inbox.v1`):** [crates/qor-lounge-a2a/](crates/qor-lounge-a2a/), [crates/qorlounge-d/](crates/qorlounge-d/), and [crates/qor-verify-core/](crates/qor-verify-core/) implement signed Git outbox transport (`refs/heads/qor/outbox/<seat>`), C2SP witness checks, and fail-closed split-view and rollback quarantine.
+- **Wave W2 — Base-Pinned SoD Gate & Offline `qor.bundle.v2` `/check/`:** Base-pinned separation-of-duties enforcement (`sod_gate`) and offline `qor.bundle.v2` checking in the static `web/check/` (`connect-src 'none'`) browser workbench.
+- **Wave W3 — Mandate Sandboxing, Chain Replay & MCP Tool Pinning:** [crates/qor-mcp-proxy/](crates/qor-mcp-proxy/) enforces OS sandbox boundaries, mandate-attenuation lattice checks (`check_attenuation` and `parent_mandate_sha256` replay), and SHA-256 MCP tool-schema pinning.
+- **Wave W4 — Dual-Plane Taint-to-Sandbox Binding:** Cross-account dual-plane taint-DAG join semilattice propagation (`max(local, incoming)`) with fail-closed `QUARANTINE_TIER` downgrade bound directly to sandbox execution policy.
+- **Wave W5 — 6-Backend Adversarial Harness & Open A2A Spec:** [docs/specs/v2/vectors/adversarial.v1.json](docs/specs/v2/vectors/adversarial.v1.json), CI mutation self-checks across verification backends, and the open [QOR_LOUNGE_INBOX_V1.md](docs/specs/v2/QOR_LOUNGE_INBOX_V1.md) / `qor.lounge.inbox.v1.schema.json` wire specification.
+- **Phase 2A — Read-Only QorHub Inspector BYOK MCP Server (`qor-inspector-mcp`):** Strictly read-only JSON-RPC stdio MCP server inside [crates/qor-mcp-proxy/](crates/qor-mcp-proxy/) (`inspect_bundle_v2`, `explain_check_ids`, `list_failure_classes`, all `readOnlyHint: true`). Runs `qor-verify-core` first to lock an authoritative deterministic header, places optional BYOK commentary underneath as strictly non-authoritative text bound only to emitted `check_id`s with deterministic wording scrubbing, enforces hard bad-BYOK abstention (`MAX_BYOK_ATTEMPTS = 2`), and defaults telemetry off behind a compile-time closed `FailureClassId` enum.
+
+See [CHANGELOG.md](CHANGELOG.md) for the release summary.
 
 ## From records to results
 

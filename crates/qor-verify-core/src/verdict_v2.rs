@@ -237,3 +237,53 @@ pub const fn grade_chain_anchored(
         }
     }
 }
+
+/// Deterministic fault classes detected during Wave W1 outbox ingest and
+/// split-view / Witness-TOCTOU checks (zero renumbering of the 16
+/// normative `VerdictCode::ALL` entries).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OutboxFault {
+    /// No outbox fault observed.
+    None,
+    /// Monotonic `(host_epoch, epoch_hop_seq)` rollback or Witness-TOCTOU.
+    EpochHopRollback,
+    /// Two conflicting envelopes at the same `(seat, host_epoch, epoch_hop_seq)`
+    /// or a checkpoint root mismatch for the same `(origin, tree_size)`.
+    SplitViewEquivocation,
+    /// Two conflicting envelopes or KEL events at the same `(scid/seat, kel_seq)`.
+    KelDuplicity,
+    /// Signature check failed on an outbox envelope.
+    SignatureInvalid,
+    /// Non-canonical Qor-JCS-v2, non-ASCII key, or invalid counter string.
+    NonCanonicalJcs,
+}
+
+/// Map a Wave W1 `OutboxFault` to its exact normative `VerdictCode`.
+pub const fn map_outbox_fault(fault: OutboxFault) -> Option<VerdictCode> {
+    match fault {
+        OutboxFault::None => None,
+        OutboxFault::EpochHopRollback | OutboxFault::SplitViewEquivocation => {
+            Some(VerdictCode::FailRollbackDetected)
+        }
+        OutboxFault::KelDuplicity => Some(VerdictCode::FailKelDuplicity),
+        OutboxFault::SignatureInvalid => Some(VerdictCode::FailSigInvalid),
+        OutboxFault::NonCanonicalJcs => Some(VerdictCode::FailNonCanonicalJcs),
+    }
+}
+
+/// Evidence-gated grading for an outbox-backed PR chain: any detected
+/// `OutboxFault` fails closed to its exact `VerdictCode`
+/// (`FailRollbackDetected` / `FailKelDuplicity` / etc.); otherwise
+/// delegates to `grade_chain_anchored` so unanchored chains grade as
+/// `CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED`.
+pub const fn grade_outbox_chain(
+    chain_ok: bool,
+    anchor: AnchorOutcome,
+    hw_witnessed: bool,
+    fault: OutboxFault,
+) -> VerdictCode {
+    if let Some(code) = map_outbox_fault(fault) {
+        return code;
+    }
+    grade_chain_anchored(chain_ok, anchor, hw_witnessed)
+}

@@ -16,7 +16,9 @@
 use crate::ProxyError;
 use qor_verify_core::Value;
 use qor_witnessd::mandate::{canonical_sha256_hex, join_taint, TaintRecord, TAINT_LEVELS};
+use qor_witnessd::tree_hash::{bind_pre_post_diff, bind_witnessed_writes, WitnessedWriteTaint, WorkspaceSnapshot};
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 /// The five CaMeL taint tiers (`0..=4`), matching `TAINT_LEVELS`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -170,4 +172,78 @@ pub fn join_records(records: &[&Value]) -> Result<TaintRecord, ProxyError> {
         validate_taint_record(r)?;
     }
     Ok(join_taint(&owned)?)
+}
+
+/// Monotonic session high-water semantic taint tracker (Wave W4).
+///
+/// Observes validated `qor.taint.v1` tool responses crossing the MCP proxy
+/// and binds the resulting high-water taint tier to kernel-witnessed file
+/// write sets (`fanotify` on Linux or pre/post `tree_root` diff on Windows).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HighWaterTaintTracker {
+    tier: TaintTier,
+}
+
+impl Default for HighWaterTaintTracker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl HighWaterTaintTracker {
+    /// Starts a clean session at `TaintTier::TrustedOperator`.
+    pub fn new() -> Self {
+        Self {
+            tier: TaintTier::TrustedOperator,
+        }
+    }
+
+    /// Starts a session initialized to a caller-specified floor tier.
+    pub fn with_initial(tier: TaintTier) -> Self {
+        Self { tier }
+    }
+
+    /// Returns the current monotonic high-water taint tier.
+    pub fn tier(&self) -> TaintTier {
+        self.tier
+    }
+
+    /// Validates a `qor.taint.v1` record and monotonically advances the
+    /// session high-water tier (`max(current, incoming)`).
+    pub fn observe_record(&mut self, record: &Value) -> Result<TaintTier, ProxyError> {
+        validate_taint_record(record)?;
+        let level = record
+            .get("level")
+            .and_then(Value::as_int)
+            .ok_or(ProxyError::Taint("level missing"))?;
+        let incoming = TaintTier::from_index(level as u8)
+            .ok_or(ProxyError::Taint("level out of range"))?;
+        if incoming > self.tier {
+            self.tier = incoming;
+        }
+        Ok(self.tier)
+    }
+
+    /// Binds the current high-water semantic taint tier to a kernel-witnessed
+    /// write set inside `root`, producing `(products_root, Vec<WitnessedWriteTaint>)`.
+    pub fn bind_writes(
+        &self,
+        root: &Path,
+        written_paths: &[PathBuf],
+    ) -> Result<(String, Vec<WitnessedWriteTaint>), ProxyError> {
+        bind_witnessed_writes(root, written_paths, self.tier.name())
+            .map_err(|_| ProxyError::Taint("failed to bind witnessed writes"))
+    }
+
+    /// Binds the current high-water semantic taint tier to all files modified
+    /// between `pre` and `post` workspace snapshots.
+    pub fn bind_pre_post_diff(
+        &self,
+        root: &Path,
+        pre: &WorkspaceSnapshot,
+        post: &WorkspaceSnapshot,
+    ) -> Result<(String, Vec<WitnessedWriteTaint>), ProxyError> {
+        bind_pre_post_diff(root, pre, post, self.tier.name())
+            .map_err(|_| ProxyError::Taint("failed to bind pre/post workspace diff"))
+    }
 }

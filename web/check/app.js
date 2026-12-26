@@ -6,7 +6,7 @@
   var verifier = null;
   var IDLE_TEXT = "No check run yet.";
   /* Exact decoded file text, kept in JS because a textarea's value normalizes CRLF/CR to LF. */
-  var rawFile = { log: null, pins: null, side: null, receipt: null, receiptPins: null, bundle: null, manifest: null, session: null };
+  var rawFile = { log: null, pins: null, side: null, receipt: null, receiptPins: null, bundle: null, manifest: null, session: null, bundleV2: null };
   var pending = {};
   var pinSource = "simple";
   var simpleTouched = false;
@@ -877,11 +877,12 @@
 
   function applyModeChange() {
     var mode = $("mode").value;
-    var isLog = mode !== "sidecar" && mode !== "receipt" && mode !== "bundle" && mode !== "session";
+    var isLog = mode !== "sidecar" && mode !== "receipt" && mode !== "bundle" && mode !== "session" && mode !== "bundle-v2";
     var isSide = mode === "sidecar";
     var isReceipt = mode === "receipt";
     var isBundle = mode === "bundle";
     var isSession = mode === "session";
+    var isBundleV2 = mode === "bundle-v2";
     $("log-panel").hidden = $("pin-panel").hidden = $("log-scope").hidden = !isLog;
     $("side-panel").hidden = $("trust-panel").hidden = !isSide;
     if ($("receipt-panel")) $("receipt-panel").hidden = !isReceipt;
@@ -893,11 +894,14 @@
     if ($("session-panel")) $("session-panel").hidden = !isSession;
     if ($("verdict-panel")) $("verdict-panel").hidden = !isSession;
     if ($("session-scope")) $("session-scope").hidden = !isSession;
+    if ($("bundle-v2-panel")) $("bundle-v2-panel").hidden = !isBundleV2;
+    if ($("bundle-v2-scope")) $("bundle-v2-scope").hidden = !isBundleV2;
     setPressed($("mode-tab-log"), isLog);
     setPressed($("mode-tab-sidecar"), isSide);
     setPressed($("mode-tab-receipt"), isReceipt);
     setPressed($("mode-tab-bundle"), isBundle);
     if ($("mode-tab-session")) setPressed($("mode-tab-session"), isSession);
+    if ($("mode-tab-bundle-v2")) setPressed($("mode-tab-bundle-v2"), isBundleV2);
     pending = {};
     clearVerdict();
   }
@@ -921,6 +925,8 @@
     if ($("blast-run")) $("blast-run").disabled = false;
     if ($("session-run")) $("session-run").disabled = false;
     if ($("verdict-run")) $("verdict-run").disabled = false;
+    if ($("bundle-v2-run")) $("bundle-v2-run").disabled = false;
+    if ($("bundle-v2-sample") && typeof globalThis.QOR_BUNDLE_V2 === "string") $("bundle-v2-sample").disabled = false;
     if (globalThis.QOR_SAMPLES_V2) {
       if ($("session-sample")) $("session-sample").disabled = false;
       if ($("verdict-sample-unanchored")) $("verdict-sample-unanchored").disabled = false;
@@ -929,6 +935,11 @@
     if ($("session-pin")) {
       $("session-pin").textContent = keyPin
         ? "#k= key pin active: " + keyPin + " — the session must be signed under this key. The fragment never leaves this page."
+        : "No #k= URL-fragment key pin — the session key is whatever the file carries.";
+    }
+    if ($("bundle-v2-pin")) {
+      $("bundle-v2-pin").textContent = keyPin
+        ? "#k= key pin active: " + keyPin + " — the bundle session must use this key. The fragment never leaves this page."
         : "No #k= URL-fragment key pin — the session key is whatever the file carries.";
     }
     $("self").disabled = typeof globalThis.QOR_CONFORMANCE_V0 !== "string";
@@ -1114,7 +1125,8 @@
     ["mode-tab-sidecar", "sidecar"],
     ["mode-tab-receipt", "receipt"],
     ["mode-tab-bundle", "bundle"],
-    ["mode-tab-session", "session"]
+    ["mode-tab-session", "session"],
+    ["mode-tab-bundle-v2", "bundle-v2"]
   ].forEach(function (pair) {
     var tab = $(pair[0]);
     if (!tab) return;
@@ -1668,4 +1680,70 @@
       runVerdictCheck();
     });
   });
+
+  var bundleV2TextEl = $("bundle-v2-text");
+  var bundleV2Drop = $("bundle-v2-drop");
+  if (bundleV2TextEl) bundleV2TextEl.addEventListener("input", function () { onEdit("bundleV2"); });
+  if ($("bundle-v2-file")) {
+    $("bundle-v2-file").addEventListener("change", function (e) {
+      if (e.target.files[0]) readInto(e.target.files[0], "bundleV2", bundleV2TextEl);
+      e.target.value = "";
+    });
+  }
+  if (bundleV2Drop) {
+    ["dragenter", "dragover"].forEach(function (t) {
+      bundleV2Drop.addEventListener(t, function (e) { e.preventDefault(); bundleV2Drop.classList.add("over"); });
+    });
+    ["dragleave", "drop"].forEach(function (t) {
+      bundleV2Drop.addEventListener(t, function (e) { e.preventDefault(); bundleV2Drop.classList.remove("over"); });
+    });
+    bundleV2Drop.addEventListener("drop", function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files[0];
+      if (f) readInto(f, "bundleV2", bundleV2TextEl);
+    });
+  }
+  function bundleV2FragmentPins() {
+    var hash = locationRef && typeof locationRef.hash === "string" ? locationRef.hash : "";
+    var head = "";
+    var tree = "";
+    if (hash.indexOf("#") === 0) {
+      hash.slice(1).split("&").forEach(function (part) {
+        if (part.indexOf("head=") === 0) head = part.slice(5);
+        if (part.indexOf("tree=") === 0) tree = part.slice(5);
+      });
+    }
+    return { head: head, tree: tree };
+  }
+  function fillBundleV2PinsFromFragment() {
+    var pins = bundleV2FragmentPins();
+    if (pins.head && $("bundle-v2-head") && !$("bundle-v2-head").value) $("bundle-v2-head").value = pins.head;
+    if (pins.tree && $("bundle-v2-tree") && !$("bundle-v2-tree").value) $("bundle-v2-tree").value = pins.tree;
+  }
+  fillBundleV2PinsFromFragment();
+  function runBundleV2Check() {
+    fillBundleV2PinsFromFragment();
+    var head = $("bundle-v2-head") ? $("bundle-v2-head").value : "";
+    var tree = $("bundle-v2-tree") ? $("bundle-v2-tree").value : "";
+    var policy = $("bundle-v2-policy") ? $("bundle-v2-policy").value : "";
+    var res = Q.bundleV2Verdict(verifier, inputText("bundleV2", bundleV2TextEl), keyPin, head, tree, policy);
+    show($("verdict"), $("explain"), $("raw"), res);
+  }
+  if ($("bundle-v2-run")) $("bundle-v2-run").addEventListener("click", runBundleV2Check);
+  if ($("bundle-v2-sample")) {
+    $("bundle-v2-sample").addEventListener("click", function () {
+      if (typeof globalThis.QOR_BUNDLE_V2 !== "string") return;
+      rawFile.bundleV2 = null;
+      bundleV2TextEl.value = globalThis.QOR_BUNDLE_V2;
+      if ($("bundle-v2-head") && typeof globalThis.QOR_BUNDLE_V2_HEAD === "string") {
+        $("bundle-v2-head").value = globalThis.QOR_BUNDLE_V2_HEAD;
+      }
+      if ($("bundle-v2-tree") && typeof globalThis.QOR_BUNDLE_V2_TREE === "string") {
+        $("bundle-v2-tree").value = globalThis.QOR_BUNDLE_V2_TREE;
+      }
+      if ($("bundle-v2-policy") && typeof globalThis.QOR_BUNDLE_V2_POLICY === "string") {
+        $("bundle-v2-policy").value = globalThis.QOR_BUNDLE_V2_POLICY;
+      }
+      runBundleV2Check();
+    });
+  }
 })();

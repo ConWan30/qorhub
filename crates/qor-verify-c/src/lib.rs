@@ -921,6 +921,81 @@ pub unsafe extern "C" fn qor_run_conformance_vectors_v2(
     result.unwrap_or(QorStatus::ErrPanic)
 }
 
+fn run_adversarial_vectors_v1_inner(corpus: &str) -> (QorStatus, String) {
+    use qor_verify_core::{canonicalize, Value};
+    match qor_verify_core::vectors_v2::evaluate_adversarial_all(corpus.as_bytes()) {
+        Ok(outcomes) => {
+            let mut rows = Vec::with_capacity(outcomes.len());
+            let mut passed = 0i64;
+            for o in outcomes {
+                if o.passed {
+                    passed += 1;
+                }
+                rows.push(Value::Object(vec![
+                    (String::from("category"), Value::String(o.category)),
+                    (String::from("error"), Value::String(o.error)),
+                    (String::from("expected_error"), Value::String(o.expected_error)),
+                    (String::from("expected_verdict"), Value::String(o.expected_verdict)),
+                    (String::from("id"), Value::String(o.id)),
+                    (String::from("max_cpu_us"), Value::Int(o.max_cpu_us as i64)),
+                    (String::from("max_mem_bytes"), Value::Int(o.max_mem_bytes as i64)),
+                    (String::from("name"), Value::String(o.name)),
+                    (String::from("passed"), Value::Bool(o.passed)),
+                    (String::from("verdict"), Value::String(o.verdict)),
+                ]));
+            }
+            let total = rows.len() as i64;
+            let ok = passed == total;
+            let doc = Value::Object(vec![
+                (String::from("ok"), Value::Bool(ok)),
+                (String::from("passed"), Value::Int(passed)),
+                (String::from("results"), Value::Array(rows)),
+                (String::from("schema"), Value::String(String::from("qor.adversarial.v1"))),
+                (String::from("total"), Value::Int(total)),
+            ]);
+            let json = String::from_utf8(canonicalize(&doc)).unwrap_or_default();
+            let status = if ok { QorStatus::Ok } else { QorStatus::ErrVerifyFailed };
+            (status, json)
+        }
+        Err(e) => {
+            let doc = Value::Object(vec![
+                (String::from("error"), Value::String(String::from(e.code()))),
+                (String::from("ok"), Value::Bool(false)),
+            ]);
+            let json = String::from_utf8(canonicalize(&doc)).unwrap_or_default();
+            (QorStatus::ErrVerifyFailed, json)
+        }
+    }
+}
+
+/// Evaluate every negative conformance vector in a `qor.adversarial.v1` corpus.
+///
+/// # Safety
+/// `corpus_ptr` must be valid for `corpus_len` bytes, and `out_json`/`out_len` must be valid writable pointers.
+#[no_mangle]
+pub unsafe extern "C" fn qor_run_adversarial_vectors_v1(
+    corpus_ptr: *const u8,
+    corpus_len: usize,
+    out_json: *mut *mut c_char,
+    out_len: *mut usize,
+) -> QorStatus {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        if out_json.is_null() || out_len.is_null() {
+            return QorStatus::ErrNullArg;
+        }
+        unsafe {
+            *out_json = ptr::null_mut();
+            *out_len = 0;
+        }
+        let corpus = match unsafe { read_input(corpus_ptr, corpus_len) } {
+            Ok(s) => s,
+            Err(st) => return st,
+        };
+        unsafe { emit_pair(run_adversarial_vectors_v1_inner(corpus), out_json, out_len) }
+    }));
+    result.unwrap_or(QorStatus::ErrPanic)
+}
+
 struct KbOwnedC {
     holder_alg: qor_verify_core::AlgorithmId,
     holder_pk: Vec<u8>,

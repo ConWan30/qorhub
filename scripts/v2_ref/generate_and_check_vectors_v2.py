@@ -15,6 +15,7 @@ Usage:
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -381,6 +382,10 @@ def build_merkle_verdict(vectors):
                       "close_seals": ref.seal_due(7, closing=True)}))
 
 
+def _b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
 def _kel(signer_rec, **overrides):
     event = {
         "schema": "qorhub.kel.v2",
@@ -389,7 +394,8 @@ def _kel(signer_rec, **overrides):
         "seq": 0,
         "prev_event_sha256": "0" * 64,
         "current_threshold": "1",
-        "current_keys": [{"alg": "mldsa65-ed25519-sha512", "pub_b64u": signer_rec["pk"][:44]}],
+        "current_keys": [{"alg": "mldsa65-ed25519-sha512",
+                          "pub_b64u": _b64url(bytes.fromhex(signer_rec["pk"]))}],
         "next_threshold": "1",
         "next_key_digests": ["sha256:" + "9f" * 32],
         "anchor_policy_sha256": "3a" * 32,
@@ -407,7 +413,8 @@ def build_kel(vectors):
                      event=inception))
     rotation = _kel(rec, event_type="rotation", seq=1,
                     prev_event_sha256=hashlib.sha256(ref.canonicalize(inception)).hexdigest(),
-                    current_keys=[{"alg": "slh-dsa-sha2-192s", "pub_b64u": "AAAA"}])
+                    current_keys=[{"alg": "slh-dsa-sha2-192s",
+                                   "pub_b64u": _b64url(b"\x5a" * 48)}])
     vectors.append(v("kel_duplicity", "kel_rotation_to_slh192s",
                      {"kernel_verdict": "PASS",
                       "digest": hashlib.sha256(ref.canonicalize(rotation)).hexdigest()},

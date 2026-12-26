@@ -40,8 +40,12 @@ const (
 	ErrDuplicate    Class = "duplicate_key"    // duplicate decoded object name
 	ErrSurrogate    Class = "lone_surrogate"   // unpaired UTF-16 surrogate in a value
 	ErrUnsupported  Class = "unsupported_type" // Canonicalize() input type
-	ErrNonCanonical Class = "non_canonical"    // input bytes not in canonical form
+	ErrNonCanonical   Class = "non_canonical"          // input bytes not in canonical form
+	ErrMemberOverflow Class = "object_member_overflow" // object exceeds MaxMembers (128)
 )
+
+// MaxMembers matches qor-verify-core::jcs_v2::MAX_MEMBERS (128).
+const MaxMembers = 128
 
 // Error is a single strict-JCS violation with a stable Class.
 type Error struct {
@@ -146,6 +150,9 @@ func canonValue(dec *jsontext.Decoder, depth, maxDepth int) ([]byte, error) {
 			if t.Kind() == jsontext.KindEndObject {
 				break
 			}
+			if len(members) >= MaxMembers {
+				return nil, fail(ErrMemberOverflow, "object member count exceeds %d", MaxMembers)
+			}
 			key := t.String()
 			val, err := canonValue(dec, depth+1, maxDepth)
 			if err != nil {
@@ -218,7 +225,10 @@ func canonTail(dec *jsontext.Decoder, tok jsontext.Token, depth, maxDepth int) (
 				if t.Kind() == jsontext.KindEndObject {
 					break
 				}
-				key := t.String()
+				if len(members) >= MaxMembers {
+				return nil, fail(ErrMemberOverflow, "object member count exceeds %d", MaxMembers)
+			}
+			key := t.String()
 				val, err := canonValue(dec, depth+1, maxDepth)
 				if err != nil {
 					return nil, err

@@ -14,7 +14,7 @@ use crate::{
     REJECT_MISSING_ROLE, REJECT_POLICY_DUPLICATE_SEAT,
     REJECT_POLICY_MISSING_REQUIRED_ROLE, REJECT_POLICY_MISSING_REQUIRED_SEAT,
     REJECT_POLICY_ROOT_OVERLAP, REJECT_SEAT_IDENTITY_MISMATCH,
-    REJECT_SIGNATURE, REJECT_SOD,
+    REJECT_MANDATE_CHAIN, REJECT_SIGNATURE, REJECT_SOD,
     REJECT_SYBIL_ROOT_OVERLAP, REJECT_UNREGISTERED_ROOT,
     REJECT_UNREGISTERED_SEAT, ROOT_KINDS, ROLES, TASK_STATE_AUTH_REQUIRED,
     TASK_STATE_COMPLETED,
@@ -849,9 +849,7 @@ fn seg_match(pattern: &str, seg: &str) -> bool {
                 }
             }
             '?' => {
-                for j in 0..m {
-                    cur[j] = next[j + 1];
-                }
+                cur[..m].copy_from_slice(&next[1..=m]);
             }
             c => {
                 for j in 0..m {
@@ -1112,4 +1110,166 @@ pub fn check_high_risk_gate_signed(
     })?;
     verify_approval_signature(approval, action, pinned)?;
     Ok(out)
+}
+
+/// Additive Wave W1 filesystem-only dual-pinned `(head_sha, tree_sha256)`
+/// verification against a local workspace root using `qor_witnessd::tree_hash`.
+///
+/// This validates `head_sha` syntax and compares the live workspace directory's
+/// direct-FD Merkle root against `expected_tree_sha256`; Git commit-to-tree
+/// object binding is verified separately at the Git transport / repository layer.
+pub fn verify_dual_pinned_workspace(
+    head_sha: &str,
+    expected_tree_sha256: &str,
+    workspace_root: &std::path::Path,
+) -> LoungeResult<qor_witnessd::tree_hash::DualPinnedTree> {
+    let measured = qor_witnessd::tree_hash::dual_pin_workspace(head_sha, workspace_root)
+        .map_err(|e| LoungeError::new(REJECT_ARTIFACT_MISMATCH, format!("dual-pin failed: {e}")))?;
+    if measured.tree_sha256 != expected_tree_sha256 {
+        return Err(LoungeError::new(
+            REJECT_ARTIFACT_MISMATCH,
+            format!(
+                "tree_sha256 mismatch: expected {expected_tree_sha256}, measured {}",
+                measured.tree_sha256
+            ),
+        ));
+    }
+    Ok(measured)
+}
+
+// ---------------------------------------------------------------------------
+// Wave W3: Full `parent_mandate_sha256` chain replay against PR diff paths
+// ---------------------------------------------------------------------------
+
+/// Replay the entire `parent_mandate_sha256` delegation chain from root to
+/// leaf via `qor_verify_core::mandate::replay_mandate_chain_against_paths`,
+/// verify that the `BUILDER` seat record's `mandate_sha256` binds the leaf
+/// mandate digest, and verify every PR diff path is permitted by the
+/// attenuated chain with zero hard-denied path violations.
+pub fn verify_mandate_chain_for_sod(
+    records: &[Value],
+    mandate_chain: &[Value],
+    pr_diff_paths: &[&str],
+) -> LoungeResult<qor_verify_core::OwnedMandate> {
+    let leaf = qor_verify_core::mandate::replay_mandate_chain_against_paths(
+        mandate_chain,
+        pr_diff_paths,
+    )
+    .map_err(|e| {
+        LoungeError::new(
+            REJECT_MANDATE_CHAIN,
+            format!("mandate chain replay failed: {}", e.code()),
+        )
+    })?;
+
+    // Bind BUILDER's declared `mandate_sha256` to the replayed leaf mandate.
+    let builder = records
+        .iter()
+        .find(|r| r.get("role").and_then(Value::as_str) == Some("BUILDER"))
+        .ok_or_else(|| {
+            LoungeError::new(REJECT_MISSING_ROLE, "BUILDER record missing for mandate binding")
+        })?;
+    // Verify root issuer authority is a non-empty DID.
+    if !leaf.issuer_did.starts_with("did:") || leaf.issuer_did.len() <= 4 {
+        return sod_err(
+            REJECT_MANDATE_CHAIN,
+            "mandate issuer_did must be a valid non-empty DID",
+        );
+    }
+    // Bind leaf audience_agent_did to BUILDER seat's controller_did.
+    let builder_did = builder
+        .get("controller_did")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if leaf.audience_agent_did != builder_did {
+        return sod_err(
+            REJECT_MANDATE_CHAIN,
+            "leaf mandate audience_agent_did does not match BUILDER controller_did",
+        );
+    }
+    match builder.get("mandate_sha256").and_then(Value::as_str) {
+        Some(h) if h == leaf.canonical_sha256 => Ok(leaf),
+        _ => sod_err(
+            REJECT_MANDATE_CHAIN,
+            "BUILDER record mandate_sha256 does not match replayed leaf mandate digest",
+        ),
+    }
+}
+
+/// Structural SoD commit gate (`check_sod_commit`) plus full
+/// `parent_mandate_sha256` chain replay against `pr_diff_paths`.
+/// Rejects fail-closed if any hop widens capabilities, fails to decrement
+/// `max_hop_depth`, allows deletion, violates hard-denied paths
+/// (`.github/workflows/**`, `.qorhub/**`, `AGENTS.md`), or if any PR diff
+/// path lies outside the attenuated mandate chain.
+pub fn check_sod_commit_with_mandate_chain(
+    records: &[Value],
+    policy: &Value,
+    artifact_sha256: &str,
+    mandate_chain: &[Value],
+    pr_diff_paths: &[&str],
+) -> LoungeResult<SodCommit> {
+    let out = check_sod_commit(records, policy, artifact_sha256)?;
+    verify_mandate_chain_for_sod(records, mandate_chain, pr_diff_paths)?;
+    Ok(out)
+}
+
+/// Production signed SoD commit gate (`check_sod_commit_signed`) plus full
+/// `parent_mandate_sha256` chain replay against `pr_diff_paths`.
+pub fn check_sod_commit_signed_with_mandate_chain(
+    records: &[Value],
+    policy: &Value,
+    artifact_sha256: &str,
+    keys: &KeyRing,
+    mandate_chain: &[Value],
+    pr_diff_paths: &[&str],
+) -> LoungeResult<SodCommit> {
+    let out = check_sod_commit_signed(records, policy, artifact_sha256, keys)?;
+    verify_mandate_chain_for_sod(records, mandate_chain, pr_diff_paths)?;
+    Ok(out)
+}
+
+/// Outcome of routing tainted or unwitnessed modified paths through the
+/// Wave W4 SoD gate (`TASK_STATE_AUTH_REQUIRED` vs `TASK_STATE_COMPLETED`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaintSodRouteOutcome {
+    pub state: &'static str,
+    pub quarantined: bool,
+    pub protected_hits: Vec<String>,
+}
+
+/// Routes modified paths through the SoD high-risk gate under Wave W4 taint
+/// rules: any unwitnessed file edit or any `UNTRUSTED_EXTERNAL` /
+/// `QUARANTINED_CONFLICT` taint touching a protected path deterministically
+/// pauses in `TASK_STATE_AUTH_REQUIRED`.
+pub fn route_tainted_paths_for_sod(
+    modified_paths: &[String],
+    protected_globs: &[String],
+    effective_taint_tier: &str,
+    unwitnessed_paths: &[String],
+) -> TaintSodRouteOutcome {
+    let is_tainted_tier = matches!(
+        effective_taint_tier,
+        "UNTRUSTED_EXTERNAL" | "QUARANTINED_CONFLICT"
+    );
+    let mut protected_hits = Vec::new();
+    for path in modified_paths {
+        let hit = protected_globs
+            .iter()
+            .any(|g| qor_verify_core::mandate::glob_matches_path(g, path));
+        if hit && (is_tainted_tier || unwitnessed_paths.iter().any(|u| u == path)) {
+            protected_hits.push(path.clone());
+        }
+    }
+    let quarantined = !unwitnessed_paths.is_empty() || !protected_hits.is_empty();
+    let state = if quarantined {
+        TASK_STATE_AUTH_REQUIRED
+    } else {
+        TASK_STATE_COMPLETED
+    };
+    TaintSodRouteOutcome {
+        state,
+        quarantined,
+        protected_hits,
+    }
 }

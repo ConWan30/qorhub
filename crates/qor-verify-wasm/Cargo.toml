@@ -9,6 +9,10 @@ description = "wasm-bindgen JSON bindings for the qor-verify-core kernel"
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[[bin]]
+name = "qor_verify_bundle"
+path = "src/bin/qor_verify_bundle.rs"
+
 [dependencies]
 qor-verify-core = { path = "../qor-verify-core" }
 wasm-bindgen = { version = "=0.2.105", default-features = false, features = ["std"] }

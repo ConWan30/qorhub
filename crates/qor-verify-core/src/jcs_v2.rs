@@ -646,3 +646,173 @@ fn emit_value(sc: &mut Scanner<'_>, out: &mut Out<'_>, depth: usize) -> Result<(
         _ => Err(VerifyError::JsonParseError),
     }
 }
+
+/// Required 64-bit decimal-string counter fields on `qor.lounge.inbox.v1`
+/// outbox payloads (Wave W1).
+pub const OUTBOX_COUNTER_FIELDS: &[&str] = &["host_epoch", "epoch_hop_seq", "kel_seq"];
+
+/// Parse a canonical base-10 `u64` JSON string token (`"<digits>"`).
+/// Rejects bare numbers, leading zeros (`"01"`), signs, whitespace,
+/// escapes, non-digit characters, and values above `u64::MAX`.
+pub fn parse_u64_decimal_str(raw_json_value: &[u8]) -> Result<u64, VerifyError> {
+    if raw_json_value.len() < 3
+        || raw_json_value[0] != b'"'
+        || raw_json_value[raw_json_value.len() - 1] != b'"'
+    {
+        return Err(VerifyError::SchemaError);
+    }
+    let body = &raw_json_value[1..raw_json_value.len() - 1];
+    if body.len() > 20 || (body.len() > 1 && body[0] == b'0') {
+        return Err(VerifyError::SchemaError);
+    }
+    let mut acc: u64 = 0;
+    for &b in body {
+        if !b.is_ascii_digit() {
+            return Err(VerifyError::SchemaError);
+        }
+        let d = (b - b'0') as u64;
+        acc = acc
+            .checked_mul(10)
+            .and_then(|v| v.checked_add(d))
+            .ok_or(VerifyError::IntOutOfRange)?;
+    }
+    Ok(acc)
+}
+
+fn check_ascii_keys_value(sc: &mut Scanner<'_>, depth: usize) -> Result<(), VerifyError> {
+    if depth >= MAX_DEPTH {
+        return Err(VerifyError::JsonParseError);
+    }
+    match sc.peek() {
+        Some(b'{') => {
+            if sc.object_open()? {
+                loop {
+                    let (ks, ke) = sc.scan_string_body()?;
+                    let key = &sc.raw[ks..ke];
+                    if key.is_empty()
+                        || key.iter().any(|&b| !(0x20..=0x7e).contains(&b) || b == b'\\')
+                    {
+                        return Err(VerifyError::SchemaError);
+                    }
+                    sc.expect(b':')?;
+                    check_ascii_keys_value(sc, depth + 1)?;
+                    if sc.object_end()? {
+                        break;
+                    }
+                }
+            }
+            Ok(())
+        }
+        Some(b'[') => {
+            sc.bump_open_array();
+            if sc.peek() == Some(b']') {
+                sc.bump_byte();
+                return Ok(());
+            }
+            loop {
+                check_ascii_keys_value(sc, depth + 1)?;
+                match sc.peek() {
+                    Some(b',') => sc.bump_byte(),
+                    Some(b']') => {
+                        sc.bump_byte();
+                        break;
+                    }
+                    _ => return Err(VerifyError::JsonParseError),
+                }
+            }
+            Ok(())
+        }
+        _ => sc.scan_value(depth),
+    }
+}
+
+/// Strict superset of `validate_v2`: requires every object key at every
+/// nesting depth to be a non-empty printable 7-bit ASCII schema key
+/// (`0x20..=0x7E`, no escape sequences). Used on `qor.lounge.inbox.v1`
+/// and `qor.bundle.v2` payloads.
+pub fn validate_ascii_keys_v2(raw: &[u8]) -> Result<(), VerifyError> {
+    validate_v2(raw)?;
+    let mut sc = Scanner::new(raw);
+    check_ascii_keys_value(&mut sc, 0)?;
+    if !sc.at_eof() {
+        return Err(VerifyError::JsonParseError);
+    }
+    Ok(())
+}
+
+/// Require top-level `field` to be present as a canonical decimal-string
+/// `u64` on validated canonical Qor-JCS-v2 JSON.
+pub fn require_decimal_u64_field_v2(raw: &[u8], field: &str) -> Result<u64, VerifyError> {
+    match find_field_v2(raw, field)? {
+        FieldStatus::Present(v) => parse_u64_decimal_str(v),
+        FieldStatus::Absent | FieldStatus::Null => Err(VerifyError::SchemaError),
+    }
+}
+
+/// Validate that every present top-level field named in `counter_fields`
+/// encodes its 64-bit counter as a canonical base-10 ASCII string, while
+/// enforcing 7-bit ASCII schema keys across the entire JSON document.
+/// Explicit `null` values on named counter fields are rejected.
+pub fn validate_decimal_u64_fields_v2(
+    raw: &[u8],
+    counter_fields: &[&str],
+) -> Result<(), VerifyError> {
+    validate_ascii_keys_v2(raw)?;
+    for &field in counter_fields {
+        match find_field_v2(raw, field)? {
+            FieldStatus::Present(v) => {
+                parse_u64_decimal_str(v)?;
+            }
+            FieldStatus::Absent => {}
+            FieldStatus::Null => return Err(VerifyError::SchemaError),
+        }
+    }
+    Ok(())
+}
+
+fn is_lower_hex_quoted(v: &[u8], expected_len: usize) -> bool {
+    v.len() == expected_len + 2
+        && v[0] == b'"'
+        && v[v.len() - 1] == b'"'
+        && v[1..v.len() - 1]
+            .iter()
+            .all(|&b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn is_valid_seat_quoted(v: &[u8]) -> bool {
+    if v.len() < 3 || v.len() > 130 || v[0] != b'"' || v[v.len() - 1] != b'"' {
+        return false;
+    }
+    let body = &v[1..v.len() - 1];
+    body.iter()
+        .all(|&b| (0x21..=0x7e).contains(&b) && b != b'\\' && b != b'"')
+}
+
+/// Validate a `qor.lounge.inbox.v1` outbox payload: strict Qor-JCS-v2,
+/// 7-bit ASCII keys throughout, `schema == "qor.lounge.inbox.v1"`,
+/// non-empty ASCII `seat`, dual-pinned `head_sha` (40- or 64-lowercase-hex)
+/// and `tree_sha256` (64-lowercase-hex), and required 64-bit decimal-string
+/// counters (`host_epoch`, `epoch_hop_seq`, `kel_seq`).
+pub fn validate_outbox_payload_v2(raw: &[u8]) -> Result<(), VerifyError> {
+    validate_ascii_keys_v2(raw)?;
+    match find_field_v2(raw, "schema")? {
+        FieldStatus::Present(v) if v == b"\"qor.lounge.inbox.v1\"" => {}
+        _ => return Err(VerifyError::SchemaError),
+    }
+    match find_field_v2(raw, "seat")? {
+        FieldStatus::Present(v) if is_valid_seat_quoted(v) => {}
+        _ => return Err(VerifyError::SchemaError),
+    }
+    match find_field_v2(raw, "head_sha")? {
+        FieldStatus::Present(v) if is_lower_hex_quoted(v, 40) || is_lower_hex_quoted(v, 64) => {}
+        _ => return Err(VerifyError::SchemaError),
+    }
+    match find_field_v2(raw, "tree_sha256")? {
+        FieldStatus::Present(v) if is_lower_hex_quoted(v, 64) => {}
+        _ => return Err(VerifyError::SchemaError),
+    }
+    for &field in OUTBOX_COUNTER_FIELDS {
+        require_decimal_u64_field_v2(raw, field)?;
+    }
+    Ok(())
+}

@@ -266,7 +266,7 @@ fn corpus_manifest_stable() {
     }
     assert_eq!(
         corpus_manifest().as_str(),
-        "b80d54d22cff66e29ed8e953fb238684fb49d786ed65de8a3c7084ac6d9c0f8a"
+        "a7ac06464b24e0aa85dc3ff82bfe98c3a16d2f127f6b2370004a5948ebfd5c44"
     );
 }
 
@@ -277,7 +277,7 @@ fn corpus_manifest_stable() {
 fn kel_duplicity_same_scid_seq() {
     let ev = |next_threshold: &str| -> Vec<u8> {
         format!(
-            "{{\"current_keys\":[{{\"alg\":\"ed25519-strict\",\"pub_b64u\":\"AAAA\"}}],\"current_threshold\":\"1\",\"event_type\":\"inception\",\"next_key_digests\":[\"sha256:{}\"],\"next_threshold\":\"{}\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:test:qor\",\"seq\":0}}",
+            "{{\"current_keys\":[{{\"alg\":\"ed25519-strict\",\"pub_b64u\":\"ERERERERERERERERERERERERERERERERERERERERERE\"}}],\"current_threshold\":\"1\",\"event_type\":\"inception\",\"next_key_digests\":[\"sha256:{}\"],\"next_threshold\":\"{}\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:test:qor\",\"seq\":0}}",
             "0".repeat(64), next_threshold, "0".repeat(64)
         )
         .into_bytes()
@@ -293,13 +293,13 @@ fn kel_duplicity_same_scid_seq() {
 /// prev_event_sha256 doesn't match the prior digest fails closed.
 #[test]
 fn kel_chain_linkage() {
-    let inc = br#"{"current_keys":[{"alg":"ed25519-strict","pub_b64u":"AAAA"}],"current_threshold":"1","event_type":"inception","next_key_digests":["sha256:0000000000000000000000000000000000000000000000000000000000000000"],"next_threshold":"1","prev_event_sha256":"0000000000000000000000000000000000000000000000000000000000000000","schema":"qorhub.kel.v2","scid":"did:webvh:test:qor","seq":0}"#;
+    let inc = br#"{"current_keys":[{"alg":"ed25519-strict","pub_b64u":"ERERERERERERERERERERERERERERERERERERERERERE"}],"current_threshold":"1","event_type":"inception","next_key_digests":["sha256:0000000000000000000000000000000000000000000000000000000000000000"],"next_threshold":"1","prev_event_sha256":"0000000000000000000000000000000000000000000000000000000000000000","schema":"qorhub.kel.v2","scid":"did:webvh:test:qor","seq":0}"#;
     verify_kel_chain(&[inc]).expect("single inception is a valid chain");
 
     let mut canon = [0u8; MAX_KEL_EVENT + 64];
     let inc_digest = hex_encode(&kel_event_digest(inc, &mut canon).unwrap());
     let rot = format!(
-        "{{\"current_keys\":[{{\"alg\":\"ed25519-strict\",\"pub_b64u\":\"AAAA\"}}],\"current_threshold\":\"1\",\"event_type\":\"rotation\",\"next_key_digests\":[\"sha256:{}\"],\"next_threshold\":\"1\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:test:qor\",\"seq\":1}}",
+        "{{\"current_keys\":[{{\"alg\":\"ed25519-strict\",\"pub_b64u\":\"ERERERERERERERERERERERERERERERERERERERERERE\"}}],\"current_threshold\":\"1\",\"event_type\":\"rotation\",\"next_key_digests\":[\"sha256:{}\"],\"next_threshold\":\"1\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:test:qor\",\"seq\":1}}",
         "0".repeat(64), inc_digest
     )
     .into_bytes();
@@ -307,7 +307,7 @@ fn kel_chain_linkage() {
 
     // seq gap (skips 1) fails.
     let gap = format!(
-        "{{\"current_keys\":[{{\"alg\":\"ed25519-strict\",\"pub_b64u\":\"AAAA\"}}],\"current_threshold\":\"1\",\"event_type\":\"rotation\",\"next_key_digests\":[\"sha256:{}\"],\"next_threshold\":\"1\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:test:qor\",\"seq\":5}}",
+        "{{\"current_keys\":[{{\"alg\":\"ed25519-strict\",\"pub_b64u\":\"ERERERERERERERERERERERERERERERERERERERERERE\"}}],\"current_threshold\":\"1\",\"event_type\":\"rotation\",\"next_key_digests\":[\"sha256:{}\"],\"next_threshold\":\"1\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:test:qor\",\"seq\":5}}",
         "0".repeat(64), inc_digest
     )
     .into_bytes();

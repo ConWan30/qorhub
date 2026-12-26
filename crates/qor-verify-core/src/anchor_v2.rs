@@ -1086,3 +1086,282 @@ pub fn grade_chain_with_anchor(
         hw_witnessed,
     )
 }
+
+// --- Wave W1 outbox split-view & optional C2SP checkpoint cross-check ---
+
+/// Summary of one signed `qor.lounge.inbox.v1` outbox envelope preserved
+/// for split-view detection and conflict evidence reporting.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OutboxEnvelopeSummary {
+    pub seat: String,
+    pub host_epoch: u64,
+    pub epoch_hop_seq: u64,
+    pub kel_seq: u64,
+    /// Canonical `SHA-256(canonicalize(kel_event))` bound at `kel_seq`.
+    pub kel_event_sha256: [u8; 32],
+    /// Parent `prev_pae_sha256` carried by this outbox envelope.
+    pub prev_pae_sha256: [u8; 32],
+    pub tree_sha256: [u8; 32],
+    pub pae_sha256: [u8; 32],
+    /// Raw signed envelope bytes preserved as dual-envelope conflict evidence.
+    pub envelope_bytes: Vec<u8>,
+}
+
+/// Classification of an outbox split-view conflict.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SplitViewKind {
+    /// Two envelopes share `(seat, host_epoch, epoch_hop_seq)` with
+    /// distinct `tree_sha256` or `pae_sha256`.
+    EpochHopEquivocation,
+    /// Two distinct envelopes for the same `seat` claim the same parent
+    /// `prev_pae_sha256` (outbox chain fork).
+    PrevPaeFork,
+    /// Two envelopes share `(seat, kel_seq)` with distinct
+    /// `kel_event_sha256` digests (KEL equivocation).
+    KelSeqEquivocation,
+    /// Outbox `session_v2` Merkle root disagrees with a C2SP checkpoint
+    /// at the same `(origin, tree_size)`.
+    CheckpointRootMismatch,
+}
+
+/// Maximum envelopes inspected by `check_outbox_split_view`.
+/// Matches `kel_v2::MAX_KEL_DUPLICITY_SCAN` so both Wave W1 scanners
+/// share the same fail-closed upper bound.
+pub const MAX_SPLIT_VIEW_SCAN: usize = crate::kel_v2::MAX_KEL_DUPLICITY_SCAN;
+
+/// Dual-envelope conflict evidence emitted on outbox equivocation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SplitViewConflict {
+    pub kind: SplitViewKind,
+    pub seat: String,
+    pub first: OutboxEnvelopeSummary,
+    pub second: OutboxEnvelopeSummary,
+}
+
+/// Fail-closed error from `check_outbox_split_view`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OutboxSplitViewError {
+    /// Dual-envelope equivocation evidence.
+    Conflict(alloc::boxed::Box<SplitViewConflict>),
+    /// Envelope count exceeded `MAX_SPLIT_VIEW_SCAN`.
+    ScanCapExceeded { actual: usize, limit: usize },
+}
+
+impl OutboxSplitViewError {
+    /// Exact normative `VerdictCode` for dual-envelope conflicts.
+    /// Scan-cap overflow is a kernel `BufferTooSmall` error, not a
+    /// rollback verdict.
+    pub const fn verdict_code(&self) -> Option<crate::verdict_v2::VerdictCode> {
+        match self {
+            Self::Conflict(c) => Some(c.verdict_code()),
+            Self::ScanCapExceeded { .. } => None,
+        }
+    }
+
+    /// Distinct fail-closed kernel error for this outcome.
+    pub const fn kernel_error(&self) -> VerifyError {
+        match self {
+            Self::Conflict(_) => VerifyError::PrevHashMismatch,
+            Self::ScanCapExceeded { .. } => VerifyError::BufferTooSmall,
+        }
+    }
+}
+
+impl SplitViewConflict {
+    /// Exact normative `VerdictCode` for this conflict.
+    pub const fn verdict_code(&self) -> crate::verdict_v2::VerdictCode {
+        match self.kind {
+            SplitViewKind::EpochHopEquivocation
+            | SplitViewKind::PrevPaeFork
+            | SplitViewKind::CheckpointRootMismatch => {
+                crate::verdict_v2::VerdictCode::FailRollbackDetected
+            }
+            SplitViewKind::KelSeqEquivocation => crate::verdict_v2::VerdictCode::FailKelDuplicity,
+        }
+    }
+}
+
+/// Deterministic O(n log n) split-view detector over observed outbox
+/// envelopes:
+/// - Same `(seat, host_epoch, epoch_hop_seq)` with distinct `tree_sha256`
+///   or `pae_sha256` -> `Err(Box<SplitViewConflict>)` with
+///   `SplitViewKind::EpochHopEquivocation` (`FailRollbackDetected`).
+/// - Same `(seat, prev_pae_sha256)` with distinct `pae_sha256` or
+///   `tree_sha256` -> `Err(Box<SplitViewConflict>)` with
+///   `SplitViewKind::PrevPaeFork` (`FailRollbackDetected`).
+/// - Same `(seat, kel_seq)` with distinct `kel_event_sha256` ->
+///   `Err(Box<SplitViewConflict>)` with `SplitViewKind::KelSeqEquivocation`
+///   (`FailKelDuplicity`). Valid multi-hop chains under the same active
+///   key share `(seat, kel_seq, kel_event_sha256)` and pass cleanly.
+///
+/// Both conflicting envelopes (including raw `envelope_bytes`) are
+/// preserved in the returned `SplitViewConflict`.
+///
+/// Rejects slices exceeding `MAX_SPLIT_VIEW_SCAN` with
+/// `OutboxSplitViewError::ScanCapExceeded` (fail closed).
+pub fn check_outbox_split_view(
+    envelopes: &[OutboxEnvelopeSummary],
+) -> Result<(), OutboxSplitViewError> {
+    if envelopes.len() > MAX_SPLIT_VIEW_SCAN {
+        return Err(OutboxSplitViewError::ScanCapExceeded {
+            actual: envelopes.len(),
+            limit: MAX_SPLIT_VIEW_SCAN,
+        });
+    }
+    let mut by_epoch_hop: BTreeMap<(&str, u64, u64), &OutboxEnvelopeSummary> = BTreeMap::new();
+    let mut by_prev_pae: BTreeMap<(&str, [u8; 32]), &OutboxEnvelopeSummary> = BTreeMap::new();
+    let mut by_kel_seq: BTreeMap<(&str, u64), &OutboxEnvelopeSummary> = BTreeMap::new();
+
+    for env in envelopes {
+        let epoch_key = (env.seat.as_str(), env.host_epoch, env.epoch_hop_seq);
+        if let Some(&prev) = by_epoch_hop.get(&epoch_key) {
+            if prev.tree_sha256 != env.tree_sha256 || prev.pae_sha256 != env.pae_sha256 {
+                return Err(OutboxSplitViewError::Conflict(alloc::boxed::Box::new(
+                    SplitViewConflict {
+                        kind: SplitViewKind::EpochHopEquivocation,
+                        seat: env.seat.clone(),
+                        first: prev.clone(),
+                        second: env.clone(),
+                    },
+                )));
+            }
+        } else {
+            by_epoch_hop.insert(epoch_key, env);
+        }
+
+        let parent_key = (env.seat.as_str(), env.prev_pae_sha256);
+        if let Some(&prev) = by_prev_pae.get(&parent_key) {
+            if prev.pae_sha256 != env.pae_sha256 || prev.tree_sha256 != env.tree_sha256 {
+                return Err(OutboxSplitViewError::Conflict(alloc::boxed::Box::new(
+                    SplitViewConflict {
+                        kind: SplitViewKind::PrevPaeFork,
+                        seat: env.seat.clone(),
+                        first: prev.clone(),
+                        second: env.clone(),
+                    },
+                )));
+            }
+        } else {
+            by_prev_pae.insert(parent_key, env);
+        }
+
+        let kel_key = (env.seat.as_str(), env.kel_seq);
+        if let Some(&prev) = by_kel_seq.get(&kel_key) {
+            if prev.kel_event_sha256 != env.kel_event_sha256 {
+                return Err(OutboxSplitViewError::Conflict(alloc::boxed::Box::new(
+                    SplitViewConflict {
+                        kind: SplitViewKind::KelSeqEquivocation,
+                        seat: env.seat.clone(),
+                        first: prev.clone(),
+                        second: env.clone(),
+                    },
+                )));
+            }
+        } else {
+            by_kel_seq.insert(kel_key, env);
+        }
+    }
+    Ok(())
+}
+
+/// Result of cross-checking an outbox `session_v2` Merkle root against
+/// optional Layer 3 C2SP checkpoints.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OutboxCheckpointStatus {
+    /// No C2SP checkpoints were presented; chain grades as
+    /// `CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED` when signatures pass.
+    Unanchored,
+    /// Checkpoint root matched `outbox_merkle_root` at `expected_tree_size`
+    /// and met cryptographic witness signature quorum.
+    AnchoredMatched,
+    /// Checkpoint root matched `outbox_merkle_root` structurally, but
+    /// cryptographic witness quorum was not met or no trusted witnesses were supplied.
+    RootMatchedUnwitnessed,
+}
+
+impl OutboxCheckpointStatus {
+    /// Map to `AnchorOutcome` without ever inflating unanchored or
+    /// unwitnessed checkpoints.
+    pub const fn to_anchor_outcome(self) -> AnchorOutcome {
+        match self {
+            Self::Unanchored => AnchorOutcome::Absent,
+            Self::AnchoredMatched => AnchorOutcome::Verified,
+            Self::RootMatchedUnwitnessed => AnchorOutcome::Failed,
+        }
+    }
+}
+
+/// Cross-check an outbox `session_v2` Merkle root against optional
+/// Layer 3 C2SP `tlog-checkpoint` texts:
+/// - Empty `checkpoint_texts` -> `Ok(OutboxCheckpointStatus::Unanchored)`.
+/// - Presented checkpoints require a non-empty `expected_origin` and
+///   `expected_tree_size > 0`; empty origin, origin mismatch, or a
+///   zero-size tree fail closed.
+/// - Conflicting or regressing checkpoints -> `Err(VerifyError::SchemaError)`
+///   via `check_split_view`.
+/// - Any checkpoint at `tree_size == expected_tree_size` matching
+///   `expected_origin` whose `root_hash != *outbox_merkle_root`
+///   -> `Err(VerifyError::PrevHashMismatch)` (split-view root mismatch).
+/// - Matching checkpoints are cryptographically checked against `witnesses`
+///   via `verify_checkpoint_signature`: emits `AnchoredMatched` only when
+///   at least `quorum` distinct trusted witnesses pass cryptographic
+///   signature checks (`quorum > 0`). If earlier matching checkpoints lack
+///   quorum, later matching checkpoints are still inspected before falling
+///   back to `RootMatchedUnwitnessed`.
+pub fn cross_check_outbox_checkpoint(
+    outbox_merkle_root: &[u8; 32],
+    expected_tree_size: u64,
+    checkpoint_texts: &[String],
+    expected_origin: &str,
+    witnesses: &[TrustedWitness],
+    quorum: usize,
+) -> Result<OutboxCheckpointStatus, VerifyError> {
+    if checkpoint_texts.is_empty() {
+        return Ok(OutboxCheckpointStatus::Unanchored);
+    }
+    if expected_origin.is_empty() || expected_tree_size == 0 {
+        return Err(VerifyError::SchemaError);
+    }
+    check_split_view(checkpoint_texts)?;
+    let mut matched_anchored = false;
+    let mut saw_root_match_unwitnessed = false;
+    for text in checkpoint_texts {
+        let cp = parse_checkpoint(text)?;
+        if cp.origin != expected_origin {
+            return Err(VerifyError::SchemaError);
+        }
+        if cp.tree_size == expected_tree_size {
+            if cp.root_hash != *outbox_merkle_root {
+                return Err(VerifyError::PrevHashMismatch);
+            }
+            let mut reached_quorum = false;
+            if quorum > 0 && !witnesses.is_empty() {
+                if let Ok(checked) = verify_checkpoint_witnesses(text, witnesses) {
+                    let mut distinct_valid: BTreeSet<&str> = BTreeSet::new();
+                    for sig in &checked.signatures {
+                        if let Some(w) = witnesses.iter().find(|w| w.key_name == sig.key_name) {
+                            if verify_checkpoint_signature(&checked, sig, w).is_ok() {
+                                distinct_valid.insert(w.key_name.as_str());
+                            }
+                        }
+                    }
+                    if distinct_valid.len() >= quorum {
+                        reached_quorum = true;
+                    }
+                }
+            }
+            if reached_quorum {
+                matched_anchored = true;
+            } else {
+                saw_root_match_unwitnessed = true;
+            }
+        }
+    }
+    if matched_anchored {
+        return Ok(OutboxCheckpointStatus::AnchoredMatched);
+    }
+    if saw_root_match_unwitnessed {
+        return Ok(OutboxCheckpointStatus::RootMatchedUnwitnessed);
+    }
+    Err(VerifyError::SchemaError)
+}

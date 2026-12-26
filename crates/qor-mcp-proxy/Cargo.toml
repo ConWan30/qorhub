@@ -6,6 +6,10 @@ rust-version = "1.88"
 license = "Apache-2.0"
 publish = false
 
+[[bin]]
+name = "qor-inspector-mcp"
+path = "src/bin/qor-inspector-mcp.rs"
+
 [lints.rust]
 # `tlsn_insecure` is a deliberate, named kill-switch cfg (lib.rs embeds
 # `compile_error!` under it). Declaring it here keeps the guard free of

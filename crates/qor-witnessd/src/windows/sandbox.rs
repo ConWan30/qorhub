@@ -262,6 +262,36 @@ pub struct SandboxSpec {
 }
 
 impl SandboxSpec {
+    /// SDDL rights for read+write+execute WITHOUT `DELETE` (0x00010000) or
+    /// `FILE_DELETE_CHILD` (0x00000040): `FRFWFX` = `FILE_GENERIC_READ |
+    /// FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE` (0x001201BF).
+    pub const RW_NO_DELETE_RIGHTS: &'static str = "FRFWFX";
+
+    /// Compile a validated `qor.mandate.v1` into a fail-closed Windows LPAC
+    /// `AppContainer` + `JobLimits` `SandboxSpec`.
+    ///
+    /// Rejects non-canonical globs, hard-denied paths (`.github/workflows/**`,
+    /// `.qorhub/**`, `AGENTS.md`), `allow_delete: true`, and symlinked write
+    /// roots BEFORE process spawn. Grants read-only (`GRGX`) on `workspace`
+    /// and non-delete write (`FRFWFX`, omitting `DELETE` and `FILE_DELETE_CHILD`)
+    /// ONLY on the mandate's narrowed allowed write roots.
+    ///
+    /// Note: Windows LPAC runtime execution is UNMEASURED on Linux builder boxes
+    /// and must be verified on a Windows runner.
+    pub fn from_mandate(
+        mandate: &crate::mandate::Mandate,
+        workspace: &Path,
+    ) -> Result<Self, WitnessError> {
+        let mut allowed_rw = crate::mandate::resolve_mandate_write_roots(mandate, workspace)?;
+        let primary_rw = allowed_rw.remove(0);
+        Ok(SandboxSpec {
+            workspace: primary_rw,
+            ro_paths: vec![workspace.to_path_buf()],
+            rw_paths: allowed_rw,
+            limits: JobLimits::default(),
+        })
+    }
+
     /// Grant the AppContainer SID its ACL entries (idempotent per profile).
     pub fn grant_all(&self, ac: &AppContainer) -> Result<(), WitnessError> {
         for p in self.ro_paths.iter().chain(self.rw_paths.iter()) {
@@ -275,10 +305,22 @@ impl SandboxSpec {
         for p in &self.ro_paths {
             ac.grant(p, "GRGX")?;
         }
+        // Mandate-compiled specs place the outer repo root in ro_paths as an
+        // ancestor of the narrowed write root; enforce allow_delete: false by
+        // stripping DELETE and FILE_DELETE_CHILD via FRFWFX (0x001201BF).
+        let is_mandate_narrowed = self
+            .ro_paths
+            .iter()
+            .any(|ro| self.workspace.starts_with(ro) && self.workspace != *ro);
+        let rw_rights = if is_mandate_narrowed {
+            Self::RW_NO_DELETE_RIGHTS
+        } else {
+            "FA"
+        };
         for p in &self.rw_paths {
-            ac.grant(p, "FA")?;
+            ac.grant(p, rw_rights)?;
         }
-        ac.grant(&self.workspace, "FA")
+        ac.grant(&self.workspace, rw_rights)
     }
 }
 

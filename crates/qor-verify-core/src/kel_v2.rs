@@ -14,8 +14,9 @@
 use core::str;
 
 use crate::alg::AlgorithmId;
+use crate::dsse_v2::{b64url_decode, b64url_decoded_len};
 use crate::error::VerifyError;
-use crate::jcs_v2::{canonicalize_v2_into, find_field_v2, FieldStatus, key_eq_str};
+use crate::jcs_v2::{canonicalize_v2_into, find_field_v2, FieldStatus};
 use sha2::{Digest, Sha256};
 
 pub const KEL_SCHEMA: &str = "qorhub.kel.v2";
@@ -24,7 +25,7 @@ pub const MAX_KEL_EVENT: usize = 8192;
 /// Maximum events inspected by `detect_kel_duplicity` / `verify_kel_chain`.
 pub const MAX_KEL_EVENTS: usize = 64;
 /// Maximum `scid` length retained for duplicity comparison.
-const MAX_SCID: usize = 128;
+pub const MAX_SCID: usize = 128;
 
 /// Algorithms permitted in `current_keys` (spec §6.1 registry subset).
 const KEL_ALGORITHMS: [AlgorithmId; 5] = [
@@ -114,7 +115,8 @@ fn positive_base10_str(v: &[u8]) -> Result<u64, VerifyError> {
 }
 
 /// Iterate `current_keys` object entries; each must carry a registered
-/// `alg` and non-empty `pub_b64u`. Works on a canonical array slice.
+/// `alg` and a canonical base64url public key whose decoded length matches
+/// that algorithm. Dummy or non-decodable keys fail closed.
 fn check_current_keys(arr: &[u8]) -> Result<usize, VerifyError> {
     if arr.len() < 2 || arr[0] != b'[' { return Err(VerifyError::SchemaError); }
     let mut count = 0usize;
@@ -149,16 +151,25 @@ fn check_current_keys(arr: &[u8]) -> Result<usize, VerifyError> {
         }
         if end <= start { return Err(VerifyError::SchemaError); }
         let obj = &arr[start..end];
-        let alg_ok = match field(obj, "alg")? {
+        let alg = match field(obj, "alg")? {
             FieldStatus::Present(v) => {
                 let body = json_str_body(v)?;
-                KEL_ALGORITHMS.iter().any(|a| key_eq_str(body, a.name()).unwrap_or(false))
+                let name = str::from_utf8(body).map_err(|_| VerifyError::SchemaError)?;
+                AlgorithmId::from_name(name).filter(|a| KEL_ALGORITHMS.contains(a))
             }
-            _ => false,
+            _ => None,
         };
-        if !alg_ok { return Err(VerifyError::SchemaError); }
+        let Some(alg) = alg else { return Err(VerifyError::SchemaError); };
         match field(obj, "pub_b64u")? {
-            FieldStatus::Present(v) if json_str_body(v).map(|b| !b.is_empty()).unwrap_or(false) => {}
+            FieldStatus::Present(v) => {
+                let body = json_str_body(v)?;
+                if body.is_empty() { return Err(VerifyError::SchemaError); }
+                let need = b64url_decoded_len(body).map_err(|_| VerifyError::SchemaError)?;
+                if need != alg.pk_len() { return Err(VerifyError::SchemaError); }
+                let mut pk = [0u8; 2592];
+                let n = b64url_decode(body, &mut pk).map_err(|_| VerifyError::SchemaError)?;
+                if n != alg.pk_len() { return Err(VerifyError::SchemaError); }
+            }
             _ => return Err(VerifyError::SchemaError),
         }
         count += 1;
@@ -324,4 +335,184 @@ pub fn verify_kel_chain(events: &[&[u8]]) -> Result<(), VerifyError> {
         prev_digest = digest;
     }
     Ok(())
+}
+
+/// Maximum observations accepted by `detect_outbox_kel_duplicity`.
+pub const MAX_KEL_DUPLICITY_SCAN: usize = 256;
+
+/// Fixed-size outbox observation bound to a seat's `scid`, `kel_seq`,
+/// and canonical `kel_event_sha256` digest for duplicity checks during
+/// outbox ingest.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct OutboxKelBinding {
+    pub scid: [u8; MAX_SCID],
+    scid_len: usize,
+    pub kel_seq: u64,
+    /// Canonical `SHA-256(canonicalize(kel_event))` at `kel_seq`.
+    pub kel_event_sha256: [u8; 32],
+    pub tree_sha256: [u8; 32],
+    pub pae_sha256: [u8; 32],
+}
+
+impl OutboxKelBinding {
+    /// Construct an `OutboxKelBinding` from a seat/controller `scid`
+    /// slice. Rejects empty or oversized (`> MAX_SCID`) identifiers.
+    pub fn new(
+        scid: &[u8],
+        kel_seq: u64,
+        kel_event_sha256: [u8; 32],
+        tree_sha256: [u8; 32],
+        pae_sha256: [u8; 32],
+    ) -> Result<Self, VerifyError> {
+        if scid.is_empty() || scid.len() > MAX_SCID {
+            return Err(VerifyError::SchemaError);
+        }
+        let mut buf = [0u8; MAX_SCID];
+        buf[..scid.len()].copy_from_slice(scid);
+        Ok(Self {
+            scid: buf,
+            scid_len: scid.len(),
+            kel_seq,
+            kel_event_sha256,
+            tree_sha256,
+            pae_sha256,
+        })
+    }
+
+    pub fn scid_len(&self) -> usize {
+        self.scid_len.min(MAX_SCID)
+    }
+
+    pub fn scid_bytes(&self) -> &[u8] {
+        &self.scid[..self.scid_len.min(MAX_SCID)]
+    }
+}
+
+/// Dual-envelope conflict evidence preserved when two outbox envelopes
+/// claim the same `(scid, kel_seq)` with distinct `kel_event_sha256`
+/// digests (mapped to `VerdictCode::FailKelDuplicity`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct KelDuplicityEvidence {
+    pub scid: [u8; MAX_SCID],
+    scid_len: usize,
+    pub kel_seq: u64,
+    pub first_kel_event_sha256: [u8; 32],
+    pub second_kel_event_sha256: [u8; 32],
+    pub first_tree_sha256: [u8; 32],
+    pub second_tree_sha256: [u8; 32],
+    pub first_pae_sha256: [u8; 32],
+    pub second_pae_sha256: [u8; 32],
+}
+
+impl KelDuplicityEvidence {
+    pub fn scid_len(&self) -> usize {
+        self.scid_len.min(MAX_SCID)
+    }
+
+    pub fn scid_bytes(&self) -> &[u8] {
+        &self.scid[..self.scid_len.min(MAX_SCID)]
+    }
+}
+
+/// Bind an outbox envelope's `(outbox_scid, outbox_kel_seq)` against a
+/// controller's `qorhub.kel.v2` event list (supporting Tier A inception
+/// and Tier B pre-rotation promotion). Runs `detect_kel_duplicity` and
+/// `verify_kel_chain` first, then confirms `scid` matches every event
+/// and `outbox_kel_seq <= tip_seq`. Returns the chain's tip `seq`.
+pub fn bind_outbox_kel_seq(
+    kel_events: &[&[u8]],
+    outbox_scid: &[u8],
+    outbox_kel_seq: u64,
+) -> Result<u64, VerifyError> {
+    if outbox_scid.is_empty() || outbox_scid.len() > MAX_SCID {
+        return Err(VerifyError::SchemaError);
+    }
+    if detect_kel_duplicity(kel_events)? {
+        return Err(VerifyError::PrevHashMismatch);
+    }
+    verify_kel_chain(kel_events)?;
+    let mut canon = [0u8; MAX_KEL_EVENT + 64];
+    let mut tip_seq = 0u64;
+    for ev_json in kel_events {
+        let ev = validate_kel_event(ev_json, &mut canon)?;
+        if &ev.scid[..ev.scid_len] != outbox_scid {
+            return Err(VerifyError::RoleKeyMismatch);
+        }
+        tip_seq = ev.seq;
+    }
+    if outbox_kel_seq > tip_seq {
+        return Err(VerifyError::SeqGap);
+    }
+    Ok(tip_seq)
+}
+
+/// Detect KEL equivocation across outbox observations bound to
+/// `(scid, kel_seq)`: returns `Some(KelDuplicityEvidence)` ONLY when two
+/// observations share `(scid, kel_seq)` with distinct `kel_event_sha256`
+/// digests, preserving both envelopes' digests as evidence. Multiple
+/// consecutive valid outbox messages under the same active key share
+/// `(scid, kel_seq, kel_event_sha256)` and return `Ok(None)`.
+///
+/// Rejects slices exceeding `MAX_KEL_DUPLICITY_SCAN` with `BufferTooSmall`.
+pub fn detect_outbox_kel_duplicity(
+    observations: &[OutboxKelBinding],
+) -> Result<Option<KelDuplicityEvidence>, VerifyError> {
+    if observations.len() > MAX_KEL_DUPLICITY_SCAN {
+        return Err(VerifyError::BufferTooSmall);
+    }
+    for obs in observations {
+        if obs.scid_len == 0 || obs.scid_len > MAX_SCID {
+            return Err(VerifyError::SchemaError);
+        }
+    }
+    #[cfg(feature = "alloc")]
+    {
+        let mut seen: alloc::collections::BTreeMap<(&[u8], u64), &OutboxKelBinding> =
+            alloc::collections::BTreeMap::new();
+        for b in observations {
+            let key = (b.scid_bytes(), b.kel_seq);
+            if let Some(&a) = seen.get(&key) {
+                if a.kel_event_sha256 != b.kel_event_sha256 {
+                    return Ok(Some(KelDuplicityEvidence {
+                        scid: a.scid,
+                        scid_len: a.scid_len.min(MAX_SCID),
+                        kel_seq: a.kel_seq,
+                        first_kel_event_sha256: a.kel_event_sha256,
+                        second_kel_event_sha256: b.kel_event_sha256,
+                        first_tree_sha256: a.tree_sha256,
+                        second_tree_sha256: b.tree_sha256,
+                        first_pae_sha256: a.pae_sha256,
+                        second_pae_sha256: b.pae_sha256,
+                    }));
+                }
+            } else {
+                seen.insert(key, b);
+            }
+        }
+        Ok(None)
+    }
+    #[cfg(not(feature = "alloc"))]
+    {
+        for (i, a) in observations.iter().enumerate() {
+            for b in &observations[i + 1..] {
+                if a.scid_bytes() == b.scid_bytes()
+                    && a.kel_seq == b.kel_seq
+                    && a.kel_event_sha256 != b.kel_event_sha256
+                {
+                    return Ok(Some(KelDuplicityEvidence {
+                        scid: a.scid,
+                        scid_len: a.scid_len.min(MAX_SCID),
+                        kel_seq: a.kel_seq,
+                        first_kel_event_sha256: a.kel_event_sha256,
+                        second_kel_event_sha256: b.kel_event_sha256,
+                        first_tree_sha256: a.tree_sha256,
+                        second_tree_sha256: b.tree_sha256,
+                        first_pae_sha256: a.pae_sha256,
+                        second_pae_sha256: b.pae_sha256,
+                    }));
+                }
+            }
+        }
+        Ok(None)
+    }
 }

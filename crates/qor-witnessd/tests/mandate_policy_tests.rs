@@ -216,3 +216,83 @@ fn join_readers_order_is_deterministic() {
         vec!["alice".to_string(), "bob".to_string()]
     );
 }
+
+#[test]
+fn witnessd_check_attenuation_enforces_wave_w3_core_invariants() {
+    let make_doc = |id: &str, parent_sha: Option<&str>, wg: &str, del: bool, hop: u32, usd: u64| {
+        let p_field = match parent_sha {
+            Some(h) => format!("\"{h}\""),
+            None => "null".to_string(),
+        };
+        let raw = format!(
+            r#"{{
+  "schema": "qor.mandate.v1",
+  "mandate_id": "{id}",
+  "issuer_did": "did:qor:owner",
+  "audience_agent_did": "did:qor:builder",
+  "issued_at_unix_s": "1700000000",
+  "expires_at_unix_s": "1700003600",
+  "nonce_b64u": "dGVzdC1ub25jZQ",
+  "parent_mandate_sha256": {p_field},
+  "capabilities": {{
+    "fs_write_globs": ["{wg}"],
+    "fs_deny_globs": [".github/workflows/**", ".qorhub/**", "AGENTS.md"],
+    "cmd_allow_argv": [["cargo", "test"]],
+    "mcp_pinned_tools": [],
+    "allow_delete": {del},
+    "max_hop_depth": {hop},
+    "max_usd_cents": {usd},
+    "x402_spend_limit": {{
+      "network": "eip155:8453",
+      "asset": "USDC",
+      "max_per_call_atomic": "0",
+      "max_session_atomic": "0"
+    }}
+  }},
+  "taint_sink_policy_datalog": []
+}}"#
+        );
+        parse_strict(raw.as_bytes()).unwrap()
+    };
+
+    let p_doc = make_doc("m-p", None, "crates/qor-witnessd/**", false, 2, 0);
+    let p_sha = canonical_sha256_hex(&p_doc);
+    let p = validate_mandate(&p_doc).unwrap();
+
+    // Valid narrowing passes
+    let c_ok_doc = make_doc("m-c-ok", Some(&p_sha), "crates/qor-witnessd/src/**", false, 1, 0);
+    let c_ok = validate_mandate(&c_ok_doc).unwrap();
+    assert!(check_attenuation(&p_doc, &p, &c_ok).is_ok());
+
+    // allow_delete: true rejected
+    let c_del_doc = make_doc("m-c-del", Some(&p_sha), "crates/qor-witnessd/src/**", true, 1, 0);
+    let c_del = validate_mandate(&c_del_doc).unwrap();
+    assert!(matches!(
+        check_attenuation(&p_doc, &p, &c_del),
+        Err(qor_witnessd::WitnessError::Attenuation("MANDATE_DELETE_NOT_ALLOWED"))
+    ));
+
+    // max_hop_depth not decremented rejected
+    let c_hop_doc = make_doc("m-c-hop", Some(&p_sha), "crates/qor-witnessd/src/**", false, 2, 0);
+    let c_hop = validate_mandate(&c_hop_doc).unwrap();
+    assert!(matches!(
+        check_attenuation(&p_doc, &p, &c_hop),
+        Err(qor_witnessd::WitnessError::Attenuation("MANDATE_HOP_DEPTH_NOT_DECREMENTED"))
+    ));
+
+    // max_usd_cents widened rejected
+    let c_usd_doc = make_doc("m-c-usd", Some(&p_sha), "crates/qor-witnessd/src/**", false, 1, 50);
+    let c_usd = validate_mandate(&c_usd_doc).unwrap();
+    assert!(matches!(
+        check_attenuation(&p_doc, &p, &c_usd),
+        Err(qor_witnessd::WitnessError::Attenuation("MANDATE_SPEND_LIMIT_WIDENED"))
+    ));
+
+    // Hard-denied wildcard overlap rejected
+    let c_hd_doc = make_doc("m-c-hd", Some(&p_sha), ".github/work*/deploy.yml", false, 1, 0);
+    let c_hd = validate_mandate(&c_hd_doc).unwrap();
+    assert!(matches!(
+        check_attenuation(&p_doc, &p, &c_hd),
+        Err(qor_witnessd::WitnessError::Attenuation("MANDATE_HARD_DENIED_PATH"))
+    ));
+}

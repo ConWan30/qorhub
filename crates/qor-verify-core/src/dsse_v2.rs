@@ -315,3 +315,94 @@ pub fn verify_pae_ed25519(
     let signature = Signature::from_bytes(sig);
     key.verify_strict(pae, &signature).map_err(|_| VerifyError::BadSignature)
 }
+
+/// Canonical DSSE payloadType for `qor.lounge.inbox.v1` outbox envelopes.
+pub const LOUNGE_INBOX_PAYLOAD_TYPE: &str = "application/vnd.qorhub.lounge.inbox.v1+json";
+/// Schema identifier inside `qor.lounge.inbox.v1` outbox payloads.
+pub const LOUNGE_INBOX_SCHEMA: &str = "qor.lounge.inbox.v1";
+/// Genesis `prev_pae_sha256` link value (32 zero bytes / 64 zero hex chars).
+pub const GENESIS_PREV_PAE_SHA256: [u8; 32] = [0u8; 32];
+
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        _ => None,
+    }
+}
+
+/// Parse a quoted 64-lowercase-hex JSON string (`"<64 hex>"`) into 32 bytes.
+pub fn parse_hex_sha256_field(raw_json_value: &[u8]) -> Result<[u8; 32], VerifyError> {
+    if raw_json_value.len() != 66
+        || raw_json_value[0] != b'"'
+        || raw_json_value[65] != b'"'
+    {
+        return Err(VerifyError::SchemaError);
+    }
+    let body = &raw_json_value[1..65];
+    let mut out = [0u8; 32];
+    for i in 0..32 {
+        let hi = hex_nibble(body[2 * i]).ok_or(VerifyError::SchemaError)?;
+        let lo = hex_nibble(body[2 * i + 1]).ok_or(VerifyError::SchemaError)?;
+        out[i] = (hi << 4) | lo;
+    }
+    Ok(out)
+}
+
+/// Extract optional `prev_pae_sha256` from a canonical Qor-JCS-v2 payload.
+/// Absent returns `Ok(None)` so legacy non-outbox `qor.dsse.v2` payloads
+/// stay valid; explicit `null` or malformed hex returns `SchemaError`.
+pub fn extract_prev_pae_sha256(payload: &[u8]) -> Result<Option<[u8; 32]>, VerifyError> {
+    match jcs_v2::find_field_v2(payload, "prev_pae_sha256")? {
+        jcs_v2::FieldStatus::Absent => Ok(None),
+        jcs_v2::FieldStatus::Null => Err(VerifyError::SchemaError),
+        jcs_v2::FieldStatus::Present(v) => Ok(Some(parse_hex_sha256_field(v)?)),
+    }
+}
+
+/// Check one `prev_pae_sha256` link in an outbox chain and return the
+/// current envelope's canonical `SHA-256(PAE)` link key (`pae_sha256`,
+/// never raw signature bytes).
+///
+/// - When `expected_prev_pae` is `None` (genesis): `prev_pae_sha256`
+///   must be either absent or `GENESIS_PREV_PAE_SHA256` (32 zero bytes).
+/// - When `expected_prev_pae` is `Some(want)`: `prev_pae_sha256` must
+///   be present and equal to `want`, else `PrevHashMismatch`.
+pub fn verify_prev_pae_chain_link(
+    payload_type: &[u8],
+    payload: &[u8],
+    expected_prev_pae: Option<&[u8; 32]>,
+) -> Result<[u8; 32], VerifyError> {
+    let prev = extract_prev_pae_sha256(payload)?;
+    match expected_prev_pae {
+        None => {
+            if let Some(p) = prev {
+                if p != GENESIS_PREV_PAE_SHA256 {
+                    return Err(VerifyError::PrevHashMismatch);
+                }
+            }
+        }
+        Some(want) => {
+            if prev.as_ref() != Some(want) {
+                return Err(VerifyError::PrevHashMismatch);
+            }
+        }
+    }
+    Ok(pae_sha256(payload_type, payload))
+}
+
+/// Check an ordered sequence of `(payload_type, canonical_payload)`
+/// pairs linked by `prev_pae_sha256 = pae_sha256(prev)` and return the
+/// tip envelope's `SHA-256(PAE)` digest.
+pub fn verify_pae_chain(envelopes: &[(&[u8], &[u8])]) -> Result<[u8; 32], VerifyError> {
+    if envelopes.is_empty() {
+        return Err(VerifyError::SchemaError);
+    }
+    let mut prev: Option<[u8; 32]> = None;
+    let mut tip = [0u8; 32];
+    for &(ptype, payload) in envelopes {
+        tip = verify_prev_pae_chain_link(ptype, payload, prev.as_ref())?;
+        prev = Some(tip);
+    }
+    Ok(tip)
+}

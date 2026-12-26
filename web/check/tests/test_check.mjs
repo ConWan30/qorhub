@@ -200,7 +200,7 @@ test("4c loader refuses a module without the qor-verify-wasm exports", () => {
 
 test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wording, CSP, LF only", () => {
   const banned = BAN.base;
-  const files = ["index.html", "app.js", "check-core.js", "styles.css", "samples/stage01/samples.js", "samples/v2/samples.js"];
+  const files = ["index.html", "app.js", "check-core.js", "styles.css", "samples/stage01/samples.js", "samples/v2/samples.js", "samples/v2/bundle-v2.js"];
   for (const f of files) {
     const raw = fs.readFileSync(path.join(CHECK, f));
     const text = raw.toString("utf8");
@@ -220,7 +220,7 @@ test("5 static hygiene: no network URLs or calls, no LIVE label, no banned wordi
   assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*connect-src 'none'/);
   assert.match(html, /name="viewport" content="width=device-width, initial-scale=1"/);
   const srcs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ["styles.css", "qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "samples/stage01/samples.js", "samples/v2/samples.js", "app.js"]);
+  assert.deepEqual(srcs, ["styles.css", "qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "generated/qor-verify-wasm.js", "generated/conformance-vectors.js", "check-core.js", "samples/stage01/samples.js", "samples/v2/samples.js", "samples/v2/bundle-v2.js", "app.js"]);
   const css = fs.readFileSync(path.join(CHECK, "styles.css"), "utf8");
   assert.match(css, /@media \(min-width: 820px\)/);
   assert.ok(!/#(ffd700|d4af37|c9a227)/i.test(css), "gold color");
@@ -2857,6 +2857,7 @@ test("41 T-0260 SRI: every static asset carries a correct sha384 integrity pin, 
     ["check-core.js", false],
     ["samples/stage01/samples.js", false],
     ["samples/v2/samples.js", false],
+    ["samples/v2/bundle-v2.js", false],
     ["app.js", false],
   ]);
   for (const m of html.matchAll(/(?:src|href)="([^"]+)" integrity="(sha384-[^"]+)"/g)) {

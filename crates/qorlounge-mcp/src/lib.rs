@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod outbox_bridge;
+
 use ed25519_dalek::SigningKey;
 use qorlounge_d::{
     card::{Action, Card, Reason, Room, Signed, State, Status, MAX_JSON_BYTES},

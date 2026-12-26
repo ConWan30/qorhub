@@ -6,6 +6,7 @@
 //! unprivileged uid 1000 `fanotify_init` returns `EPERM`, and this module
 //! reports that honestly instead of pretending coverage.
 
+use crate::tree_hash::{bind_witnessed_writes, WitnessedWriteTaint};
 use crate::WitnessError;
 use std::ffi::CString;
 use std::io;
@@ -120,6 +121,21 @@ impl FanotifyAudit {
             }
         }
         Ok(out)
+    }
+
+    /// Drains pending `FAN_CLOSE_WRITE` events inside `root` and binds each
+    /// written file to `high_water_taint` and the RFC 6962 `tree:products` root.
+    pub fn collect_witnessed_writes(
+        &self,
+        root: &Path,
+        high_water_taint: &str,
+    ) -> Result<(String, Vec<WitnessedWriteTaint>), WitnessError> {
+        let events = self.poll()?;
+        let written: Vec<PathBuf> = events
+            .into_iter()
+            .filter_map(|(_, p)| p.starts_with(root).then_some(p))
+            .collect();
+        bind_witnessed_writes(root, &written, high_water_taint)
     }
 }
 

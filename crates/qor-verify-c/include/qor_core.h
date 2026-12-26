@@ -151,6 +151,13 @@ qor_status_t qor_verify_sd_jwt_v2(
     size_t* out_len
 );
 
+qor_status_t qor_run_adversarial_vectors_v1(
+    const uint8_t *corpus_ptr,
+    size_t corpus_len,
+    char **out_json,
+    size_t *out_len
+);
+
 #ifdef __cplusplus
 }
 #endif

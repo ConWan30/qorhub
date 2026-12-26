@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schemas/qor.lounge.inbox.v1.schema.json",
+  "title": "qor.lounge.inbox.v1",
+  "description": "Open A2A v1.0 governance inbox payload carried inside a qor.dsse.v2 envelope (payloadType application/vnd.qorhub.lounge.inbox.v1+json).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "seat",
+    "role",
+    "scid",
+    "kel_seq",
+    "kel_event_sha256",
+    "host_epoch",
+    "epoch_hop_seq",
+    "prev_pae_sha256",
+    "head_sha",
+    "tree_sha256",
+    "taint_tier"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qor.lounge.inbox.v1"
+    },
+    "seat": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "BUILDER",
+        "WITNESS",
+        "REVIEWER",
+        "MERGE_AUTHORITY"
+      ]
+    },
+    "scid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "kel_seq": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$"
+    },
+    "kel_event_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "host_epoch": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$"
+    },
+    "epoch_hop_seq": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$"
+    },
+    "prev_pae_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "tree_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "taint_tier": {
+      "type": "string",
+      "enum": [
+        "SYSTEM_POLICY",
+        "USER_DIRECT",
+        "LOCAL_TRUSTED",
+        "UNTRUSTED_EXTERNAL",
+        "QUARANTINED_CONFLICT"
+      ]
+    },
+    "witnessed_writes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "blob_sha256",
+          "taint_tier",
+          "products_root"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "blob_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "taint_tier": {
+            "type": "string",
+            "enum": [
+              "SYSTEM_POLICY",
+              "USER_DIRECT",
+              "LOCAL_TRUSTED",
+              "UNTRUSTED_EXTERNAL",
+              "QUARANTINED_CONFLICT"
+            ]
+          },
+          "products_root": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "blob_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -12,6 +12,7 @@
 //! `qor_verify_core::anchor_v2::evaluate_anchor_policy` — the
 //! cryptographic quorum path — never the structural corpus helper.
 
+pub mod outbox_anchor;
 pub mod policy;
 pub mod rail_b_iotex;
 pub mod rekor_v2;

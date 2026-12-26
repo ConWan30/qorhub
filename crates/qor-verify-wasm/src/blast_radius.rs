@@ -718,3 +718,46 @@ pub fn blast_radius_json_value(counts: &BlastCounts, files: &[FileChange]) -> Va
             .collect(),
     )
 }
+
+#[cfg(test)]
+mod adversarial_blast_radius_tests {
+    use super::*;
+
+    #[test]
+    fn w5_sc01_adversarial_oversized_diff_fails_closed() {
+        let huge = "a".repeat(MAX_DIFF_BYTES + 1);
+        assert_eq!(scan_diff(&huge).unwrap_err(), "INPUT_TOO_LARGE");
+    }
+
+    #[test]
+    fn w5_sc01_adversarial_frozen_surface_and_sinks_counted() {
+        let diff = r#"diff --git a/crates/qor-verify-core/src/seal.rs b/crates/qor-verify-core/src/seal.rs
+index 1111111..2222222 100644
+--- a/crates/qor-verify-core/src/seal.rs
++++ b/crates/qor-verify-core/src/seal.rs
+@@ -1,0 +1,2 @@
++let _ = std::process::Command::new("sh");
++let _ = reqwest::blocking::get("https://example.invalid");
+diff --git a/.qorhub/sod-policy.json b/.qorhub/sod-policy.json
+index 1111111..2222222 100644
+--- a/.qorhub/sod-policy.json
++++ b/.qorhub/sod-policy.json
+@@ -1 +1 @@
+-{}
++{"relaxed":true}
+diff --git a/crates/qor-verify-core/tests/security_test.rs b/crates/qor-verify-core/tests/security_test.rs
+index 1111111..2222222 100644
+--- a/crates/qor-verify-core/tests/security_test.rs
++++ b/crates/qor-verify-core/tests/security_test.rs
+@@ -1 +1 @@
+-assert_eq!(1, 1);
++let _ = 1;
+"#;
+        let (counts, files) = scan_diff(diff).expect("adversarial diff parses");
+        assert_eq!(files.len(), 3);
+        assert!(counts.frozen_surface_hit >= 1, "frozen surface must be flagged");
+        assert!(counts.exec_sinks_added >= 1, "exec sink must be flagged");
+        assert!(counts.network_sinks_added >= 1, "network sink must be flagged");
+        assert!(counts.test_assertions_removed >= 1, "removed assertion must be flagged");
+    }
+}

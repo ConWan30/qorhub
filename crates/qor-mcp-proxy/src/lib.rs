@@ -17,6 +17,7 @@
 //! ([`taint`]) — reusing the pinned `qor-witnessd::mandate` engine so the
 //! lattice, join, and sink semantics exist exactly once.
 
+pub mod inspector;
 pub mod oauth21;
 pub mod proxy;
 pub mod taint;
@@ -59,6 +60,14 @@ pub enum ProxyError {
 }
 
 impl ProxyError {
+    /// Typed `qor.verdict.v2::VerdictCode` for this failure, when mapped.
+    pub fn verdict_code(&self) -> Option<qor_verify_core::VerdictCode> {
+        match self {
+            Self::Rugpull => Some(qor_verify_core::VerdictCode::FailMcpToolRugpull),
+            _ => None,
+        }
+    }
+
     /// `qor.verdict.v2`-style machine code for this failure.
     pub fn verdict(&self) -> &'static str {
         match self {

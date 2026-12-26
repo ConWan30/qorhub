@@ -387,7 +387,7 @@ mod fixture {
     pub fn kel_chain(alg: &str, pk_b64u: &str) -> Vec<Vec<u8>> {
         let next_digest = "sha256:".to_string() + &"0".repeat(64);
         let inc = format!(
-            "{{\"current_keys\":[{{\"alg\":\"{alg}\",\"pub_b64u\":\"placeholder\"}}],\"current_threshold\":\"1\",\"event_type\":\"inception\",\"next_key_digests\":[\"{next_digest}\"],\"next_threshold\":\"1\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:agent:qor01\",\"seq\":0}}",
+            "{{\"current_keys\":[{{\"alg\":\"{alg}\",\"pub_b64u\":\"{pk_b64u}\"}}],\"current_threshold\":\"1\",\"event_type\":\"inception\",\"next_key_digests\":[\"{next_digest}\"],\"next_threshold\":\"1\",\"prev_event_sha256\":\"{}\",\"schema\":\"qorhub.kel.v2\",\"scid\":\"did:webvh:agent:qor01\",\"seq\":0}}",
             "0".repeat(64)
         );
         let inc_digest = qor_verify_core::sha256_hex(

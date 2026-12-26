@@ -273,6 +273,65 @@ impl McpProxy {
             .check_mandate_pin(&self.config.server_resource_uri, tool_name, mandate_pinned_tools)
     }
 
+    /// Enforce `PinnedToolSet::verify` + `check_mandate_pin` on a live MCP
+    /// `tools/call` BEFORE execution: re-verifies the server's live
+    /// `tools/list` snapshot against the session pin so any mid-session
+    /// schema/description/annotation mutation halts fail-closed with
+    /// `ProxyError::Rugpull` (`VerdictCode::FailMcpToolRugpull`).
+    pub fn verify_live_tool_call(
+        &self,
+        live_tools_list: &Value,
+        tool_name: &str,
+        mandate_pinned_tools: &[String],
+    ) -> Result<(), ProxyError> {
+        let pinned = self
+            .pinned
+            .as_ref()
+            .ok_or(ProxyError::Schema("tools/list not pinned yet"))?;
+        pinned.verify(live_tools_list)?;
+        pinned.check_mandate_pin(
+            &self.config.server_resource_uri,
+            tool_name,
+            mandate_pinned_tools,
+        )
+    }
+
+    /// Execute `execute` for a live MCP `tools/call` ONLY after
+    /// `verify_live_tool_call` passes. If the server mutated `tools/list`
+    /// mid-session or the tool is not mandate-pinned, fails closed with
+    /// `ProxyError::Rugpull` (`FailMcpToolRugpull`) and `execute` is NEVER
+    /// invoked.
+    pub fn dispatch_live_tool_call<F, R>(
+        &self,
+        live_tools_list: &Value,
+        tool_name: &str,
+        mandate_pinned_tools: &[String],
+        execute: F,
+    ) -> Result<R, ProxyError>
+    where
+        F: FnOnce() -> Result<R, ProxyError>,
+    {
+        self.verify_live_tool_call(live_tools_list, tool_name, mandate_pinned_tools)?;
+        execute()
+    }
+
+    /// Gate one paid live `tools/call` BEFORE execution: enforces live
+    /// `tools/list` re-verification + mandate pin + `SpendGate`.
+    pub fn check_paid_live_tool_call(
+        &self,
+        live_tools_list: &Value,
+        tool_name: &str,
+        mandate_pinned_tools: &[String],
+        payment: &Value,
+        gate: &mut dyn SpendGate,
+    ) -> Result<bool, ProxyError> {
+        self.verify_live_tool_call(live_tools_list, tool_name, mandate_pinned_tools)?;
+        match gate.check_payment(payment)? {
+            true => Ok(true),
+            false => Err(ProxyError::Schema("spend gate denied payment")),
+        }
+    }
+
     /// Ingest one tool response: the supplied `qor.taint.v1` record must
     /// bind the actual response payload and the tool's *pinned*
     /// definition digest. Returns the record's session index (the

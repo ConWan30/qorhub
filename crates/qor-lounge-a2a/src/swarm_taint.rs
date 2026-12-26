@@ -11,12 +11,17 @@
 //! TAINT_LEVELS` — the same table `qor-mcp-proxy` enforces; no second
 //! lattice exists here.
 
+use crate::sod_gate::route_tainted_paths_for_sod;
 use crate::{
     err, is_b64u, is_hex64, is_nonneg_int, is_nonempty_str, KeyRing, LoungeError,
-    LoungeResult, PinnedKey, REJECT_HOP_DEPTH_REGRESSION, REJECT_SWARM_TAINT,
+    LoungeResult, PinnedKey, DECLASSIFICATION_PAYLOAD_TYPE, REJECT_DECLASSIFICATION,
+    REJECT_HOP_DEPTH_REGRESSION, REJECT_SWARM_TAINT, TASK_STATE_AUTH_REQUIRED,
+    TASK_STATE_COMPLETED,
 };
-use qor_verify_core::{canonicalize, sha256_hex, Value};
+use qor_verify_core::mandate::validate_canonical_rel_path;
+use qor_verify_core::{canonicalize, sha256_hex, Value, VerdictCode};
 use qor_witnessd::mandate::TAINT_LEVELS;
+use qor_witnessd::tree_hash::WitnessedWriteTaint;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Quarantine tier for missing/invalid/unpinned vectors (§5.2).
@@ -389,4 +394,410 @@ pub fn ingest_signed(
         }
     }
     ingest_swarm_taint(local, incoming, &pinned_ids)
+}
+
+// ---------------------------------------------------------------------------
+// Wave W4: Dual-plane taint-to-sandbox ingest & MERGE_AUTHORITY declassification
+// ---------------------------------------------------------------------------
+
+/// Default protected path globs that require `TASK_STATE_AUTH_REQUIRED`
+/// whenever touched by tainted or unwitnessed edits.
+pub const DEFAULT_PROTECTED_PATH_GLOBS: &[&str] = &[
+    ".github/workflows/**",
+    ".qorhub/**",
+    "AGENTS.md",
+    "contracts/**",
+    "crates/qor-verify-core/**",
+];
+
+/// One Git-modified file observed in the PR / commit diff.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitModifiedFile {
+    pub path: String,
+    pub blob_sha256: String,
+}
+
+/// Verified human `MERGE_AUTHORITY` declassification event (`qor.declassification.v1`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeclassificationEvent {
+    pub approver_did: String,
+    pub role: String,
+    pub path: String,
+    pub blob_sha256: String,
+    pub products_root: String,
+    pub from_tier: String,
+    pub to_tier: String,
+    pub reason: String,
+    pub signer_keyids: BTreeSet<String>,
+}
+
+fn is_lower_hex64(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Cryptographically verifies a `qor.declassification.v1` `qor.dsse.v2`
+/// envelope against pinned `MERGE_AUTHORITY` keys.
+///
+/// Signature checks on the PAE bytes precede payload JSON parsing. Fails
+/// closed on unsigned/forged envelopes, non-`MERGE_AUTHORITY` roles,
+/// quarantined `to_tier` targets, or any mismatch on `path`, `blob_sha256`,
+/// or `products_root`.
+///
+/// Replay boundary: `qor.declassification.v1` is content-addressed to
+/// `(path, blob_sha256, products_root)` rather than a commit `head_sha`;
+/// commit-level `head_sha` / `tree_sha256` dual pinning is enforced at the
+/// `qor.bundle.v2` layer.
+pub fn verify_declassification_event(
+    envelope_b64: &str,
+    merge_authority_keys: &KeyRing,
+    expected_path: &str,
+    expected_blob_sha256: &str,
+    expected_products_root: Option<&str>,
+) -> LoungeResult<DeclassificationEvent> {
+    if merge_authority_keys.is_empty() {
+        return err(
+            REJECT_DECLASSIFICATION,
+            "no pinned MERGE_AUTHORITY keys configured",
+        );
+    }
+    let (payload, signer_keyids) = crate::verify_dsse_b64(
+        envelope_b64,
+        DECLASSIFICATION_PAYLOAD_TYPE,
+        merge_authority_keys,
+        REJECT_DECLASSIFICATION,
+    )?;
+    let doc = qor_verify_core::parse_strict(&payload)
+        .map_err(|e| LoungeError::new(REJECT_DECLASSIFICATION, format!("payload json: {e:?}")))?;
+    if doc.get("schema").and_then(Value::as_str) != Some("qor.declassification.v1") {
+        return err(REJECT_DECLASSIFICATION, "schema must be qor.declassification.v1");
+    }
+    let role = doc
+        .get("role")
+        .and_then(Value::as_str)
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "role missing"))?;
+    if role != "MERGE_AUTHORITY" {
+        return err(
+            REJECT_DECLASSIFICATION,
+            "declassification requires explicit MERGE_AUTHORITY role",
+        );
+    }
+    let approver_did = doc
+        .get("approver_did")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "approver_did missing"))?;
+    let path = doc
+        .get("path")
+        .and_then(Value::as_str)
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "path missing"))?;
+    if validate_canonical_rel_path(path).is_err() || path != expected_path {
+        return err(
+            REJECT_DECLASSIFICATION,
+            "declassification path does not match modified file",
+        );
+    }
+    let blob_sha256 = doc
+        .get("blob_sha256")
+        .and_then(Value::as_str)
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "blob_sha256 missing"))?;
+    if !is_lower_hex64(blob_sha256) || blob_sha256 != expected_blob_sha256 {
+        return err(
+            REJECT_DECLASSIFICATION,
+            "declassification blob_sha256 does not match modified file",
+        );
+    }
+    let products_root = doc
+        .get("products_root")
+        .and_then(Value::as_str)
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "products_root missing"))?;
+    if !is_lower_hex64(products_root) {
+        return err(REJECT_DECLASSIFICATION, "products_root must be 64-hex lowercase");
+    }
+    if let Some(exp_pr) = expected_products_root {
+        if products_root != exp_pr {
+            return err(
+                REJECT_DECLASSIFICATION,
+                "declassification products_root does not match witnessed record",
+            );
+        }
+    }
+    let from_tier = doc
+        .get("from_tier")
+        .and_then(Value::as_str)
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "from_tier missing"))?;
+    let to_tier = doc
+        .get("to_tier")
+        .and_then(Value::as_str)
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "to_tier missing"))?;
+    if tier_rank(from_tier).is_none() || tier_rank(to_tier).is_none() {
+        return err(REJECT_DECLASSIFICATION, "unknown taint tier in declassification");
+    }
+    if matches!(to_tier, "UNTRUSTED_EXTERNAL" | "QUARANTINED_CONFLICT") {
+        return err(
+            REJECT_DECLASSIFICATION,
+            "declassification to_tier cannot be a quarantine tier",
+        );
+    }
+    let reason = doc
+        .get("reason")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| LoungeError::new(REJECT_DECLASSIFICATION, "reason missing"))?;
+    Ok(DeclassificationEvent {
+        approver_did: approver_did.to_string(),
+        role: role.to_string(),
+        path: path.to_string(),
+        blob_sha256: blob_sha256.to_string(),
+        products_root: products_root.to_string(),
+        from_tier: from_tier.to_string(),
+        to_tier: to_tier.to_string(),
+        reason: reason.to_string(),
+        signer_keyids,
+    })
+}
+
+/// Inputs for Wave W4 dual-plane cross-account taint ingest.
+pub struct DualPlaneIngestRequest<'a> {
+    pub local: &'a Value,
+    pub incoming: Option<&'a Value>,
+    pub pinned_witnesses: &'a BTreeMap<String, WitnessPin>,
+    pub git_modified_files: &'a [GitModifiedFile],
+    pub witnessed_taints: &'a [WitnessedWriteTaint],
+    pub declassifications: &'a [String],
+    pub merge_authority_keys: &'a KeyRing,
+    pub protected_path_globs: &'a [String],
+}
+
+/// Result of Wave W4 dual-plane cross-account taint ingest.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DualPlaneIngestOutcome {
+    pub disposition: &'static str,
+    pub verdict: VerdictCode,
+    pub effective_tier: String,
+    pub taint: Value,
+    pub unwitnessed_paths: Vec<String>,
+    pub requires_auth_paths: Vec<String>,
+    pub declassified_paths: Vec<String>,
+    pub task_state: &'static str,
+}
+
+fn find_valid_declassification(
+    envelopes: &[String],
+    merge_authority_keys: &KeyRing,
+    path: &str,
+    blob_sha256: &str,
+    products_root: Option<&str>,
+    expected_from_tier: &str,
+) -> Option<DeclassificationEvent> {
+    for env in envelopes {
+        if let Ok(ev) = verify_declassification_event(
+            env,
+            merge_authority_keys,
+            path,
+            blob_sha256,
+            products_root,
+        ) {
+            if ev.from_tier == expected_from_tier {
+                return Some(ev);
+            }
+        }
+    }
+    None
+}
+
+/// Wave W4 dual-plane cross-account ingest:
+/// 1. Runs cryptographic `ingest_signed` over the incoming `qor.swarm_taint.v1` vector.
+/// 2. Reconciles every Git-modified file against kernel-witnessed
+///    `(path, blob_sha256, taint_tier, products_root)` records from the verified
+///    outbound `qor.dsse.v2` envelope.
+/// 3. Preserves `max(local, incoming, witnessed)` monotonically across accounts.
+/// 4. Deterministically downgrades any unwitnessed Git-modified file to
+///    `QUARANTINE_TIER` (`UNTRUSTED_EXTERNAL`), emits `TaintedAutonomousAction`,
+///    and routes protected paths to `sod_gate` (`TASK_STATE_AUTH_REQUIRED`).
+/// 5. Allows declassification ONLY when an explicit, cryptographically verified
+///    signed `MERGE_AUTHORITY` `qor.declassification.v1` event covers the exact
+///    `(path, blob_sha256)` (and `products_root` when witnessed).
+pub fn ingest_signed_dual_plane(
+    req: &DualPlaneIngestRequest<'_>,
+) -> LoungeResult<DualPlaneIngestOutcome> {
+    let base = ingest_signed(req.local, req.incoming, req.pinned_witnesses)?;
+    for f in req.git_modified_files {
+        if validate_canonical_rel_path(&f.path).is_err() || !is_lower_hex64(&f.blob_sha256) {
+            return err(
+                REJECT_SWARM_TAINT,
+                "invalid GitModifiedFile path or blob_sha256",
+            );
+        }
+    }
+    let mut witnessed_by_path: BTreeMap<&str, &WitnessedWriteTaint> = BTreeMap::new();
+    for wt in req.witnessed_taints {
+        if wt.validate().is_err() {
+            return err(REJECT_SWARM_TAINT, "invalid WitnessedWriteTaint record");
+        }
+        if witnessed_by_path.insert(&wt.path, wt).is_some() {
+            return err(
+                REJECT_SWARM_TAINT,
+                "duplicate path in witnessed_taints records",
+            );
+        }
+    }
+
+    let base_tier = base
+        .taint
+        .get("max_tier")
+        .and_then(Value::as_str)
+        .unwrap_or(QUARANTINE_TIER);
+    let quarantine_rank = tier_rank(QUARANTINE_TIER).unwrap_or(3);
+    // Non-declassified join-semilattice floor: preserves max(local, incoming)
+    // and every non-declassified modified file so partial declassification
+    // cannot launder unrelated taint.
+    let mut non_declassified_floor = tier_rank(base_tier).unwrap_or(quarantine_rank);
+    let mut max_rank = non_declassified_floor;
+    let mut unwitnessed_paths = Vec::new();
+    let mut declassified_paths = Vec::new();
+    let mut all_tainted_declassified = !req.git_modified_files.is_empty();
+    let mut declassified_target_rank: Option<usize> = None;
+
+    for f in req.git_modified_files {
+        match witnessed_by_path.get(f.path.as_str()) {
+            Some(wt) if wt.blob_sha256 == f.blob_sha256 => {
+                let wt_rank = tier_rank(&wt.taint_tier).unwrap_or(quarantine_rank);
+                if wt_rank >= quarantine_rank {
+                    if let Some(ev) = find_valid_declassification(
+                        req.declassifications,
+                        req.merge_authority_keys,
+                        &f.path,
+                        &f.blob_sha256,
+                        Some(&wt.products_root),
+                        &wt.taint_tier,
+                    ) {
+                        let target = tier_rank(&ev.to_tier).unwrap_or(quarantine_rank);
+                        declassified_paths.push(f.path.clone());
+                        declassified_target_rank = Some(
+                            declassified_target_rank
+                                .map_or(target, |cur| cur.max(target)),
+                        );
+                    } else {
+                        all_tainted_declassified = false;
+                        max_rank = max_rank.max(wt_rank);
+                        non_declassified_floor = non_declassified_floor.max(wt_rank);
+                    }
+                } else {
+                    max_rank = max_rank.max(wt_rank);
+                    non_declassified_floor = non_declassified_floor.max(wt_rank);
+                }
+            }
+            _ => {
+                // Missing witnessed write record or blob digest mismatch.
+                if let Some(ev) = find_valid_declassification(
+                    req.declassifications,
+                    req.merge_authority_keys,
+                    &f.path,
+                    &f.blob_sha256,
+                    None,
+                    QUARANTINE_TIER,
+                ) {
+                    let target = tier_rank(&ev.to_tier).unwrap_or(quarantine_rank);
+                    declassified_paths.push(f.path.clone());
+                    declassified_target_rank = Some(
+                        declassified_target_rank
+                            .map_or(target, |cur| cur.max(target)),
+                    );
+                } else {
+                    all_tainted_declassified = false;
+                    unwitnessed_paths.push(f.path.clone());
+                    max_rank = max_rank.max(quarantine_rank);
+                    non_declassified_floor = non_declassified_floor.max(quarantine_rank);
+                }
+            }
+        }
+    }
+
+    // Preserve join-semilattice monotonicity: declassification lowers only the
+    // declassified file's contribution and never drops below non_declassified_floor.
+    let effective_rank = if !declassified_paths.is_empty()
+        && all_tainted_declassified
+        && unwitnessed_paths.is_empty()
+        && base.disposition == "JOINED"
+    {
+        non_declassified_floor.max(declassified_target_rank.unwrap_or(max_rank))
+    } else {
+        max_rank
+    };
+    let effective_tier = TAINT_LEVELS[effective_rank].to_string();
+
+    let mut taint = base.taint;
+    if let Value::Object(rows) = &mut taint {
+        for (k, v) in rows.iter_mut() {
+            match k.as_str() {
+                "max_tier" => *v = Value::String(effective_tier.clone()),
+                "allowed_readers" if !unwitnessed_paths.is_empty() => {
+                    *v = Value::Array(vec![]);
+                }
+                "reader_acl_digest" if !unwitnessed_paths.is_empty() => {
+                    *v = Value::String(reader_acl_digest(&[]));
+                }
+                "witness_sig_dsse" => {
+                    *v = Value::String(UNSIGNED_DERIVED.into());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let modified_paths: Vec<String> = req
+        .git_modified_files
+        .iter()
+        .map(|f| f.path.clone())
+        .collect();
+    let default_globs: Vec<String> = DEFAULT_PROTECTED_PATH_GLOBS
+        .iter()
+        .map(|g| (*g).to_string())
+        .collect();
+    let globs = if req.protected_path_globs.is_empty() {
+        &default_globs[..]
+    } else {
+        req.protected_path_globs
+    };
+    let sod_route = route_tainted_paths_for_sod(
+        &modified_paths,
+        globs,
+        &effective_tier,
+        &unwitnessed_paths,
+    );
+
+    let (disposition, verdict, task_state) = if !unwitnessed_paths.is_empty()
+        || base.disposition == "QUARANTINED"
+        || sod_route.quarantined
+        || effective_rank >= quarantine_rank
+    {
+        (
+            "QUARANTINED",
+            VerdictCode::TaintedAutonomousAction,
+            TASK_STATE_AUTH_REQUIRED,
+        )
+    } else if !declassified_paths.is_empty() && all_tainted_declassified {
+        (
+            "DECLASSIFIED",
+            VerdictCode::CryptographicChainValidUnanchored,
+            TASK_STATE_COMPLETED,
+        )
+    } else {
+        (
+            "JOINED",
+            VerdictCode::CryptographicChainValidUnanchored,
+            TASK_STATE_COMPLETED,
+        )
+    };
+
+    Ok(DualPlaneIngestOutcome {
+        disposition,
+        verdict,
+        effective_tier,
+        taint,
+        unwitnessed_paths,
+        requires_auth_paths: sod_route.protected_hits,
+        declassified_paths,
+        task_state,
+    })
 }

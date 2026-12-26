@@ -868,6 +868,193 @@ pub fn evaluate_all(corpus: &[u8]) -> Result<Vec<EvalOutcome>, VerifyError> {
     Ok(rows.iter().map(|r| evaluate_vector(r, &by_name)).collect())
 }
 
+
+/// Outcome for one row of the `qor.adversarial.v1` differential corpus.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AdversarialOutcome {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub verdict: String,
+    pub error: String,
+    pub expected_verdict: String,
+    pub expected_error: String,
+    pub max_cpu_us: u64,
+    pub max_mem_bytes: u64,
+    pub passed: bool,
+}
+
+fn adv_verdict_for_op_err(op: &str, err: &VerifyError) -> &'static str {
+    match op {
+        "kel_validate" | "kel_chain" | "kel_duplicity" => {
+            if matches!(
+                err,
+                VerifyError::BomForbidden
+                    | VerifyError::CrForbidden
+                    | VerifyError::DuplicateKey
+                    | VerifyError::FloatForbidden
+                    | VerifyError::IntOutOfRange
+                    | VerifyError::JsonParseError
+                    | VerifyError::NanOrInfinityForbidden
+                    | VerifyError::NegativeZeroForbidden
+                    | VerifyError::NonCanonicalBytes
+                    | VerifyError::KeyOrderInvalid
+            ) {
+                "FAIL_NON_CANONICAL_JCS"
+            } else {
+                "FAIL_KEL_DUPLICITY"
+            }
+        }
+        _ => "FAIL_NON_CANONICAL_JCS",
+    }
+}
+
+fn eval_adversarial_row(row: &crate::jcs::Value) -> Result<AdversarialOutcome, VerifyError> {
+    use crate::jcs::Value;
+    let id = row.get("id").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+    let name = row.get("name").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+    let category = row.get("category").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+    let op = row.get("op").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+    let input = row.get("input").ok_or(VerifyError::SchemaError)?;
+    let expect = row.get("expect").ok_or(VerifyError::SchemaError)?;
+    let exp_verdict = expect.get("verdict").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+    let exp_error = expect.get("error").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+    let max_cpu_us = expect.get("max_cpu_us").and_then(Value::as_int).unwrap_or(50_000).max(0) as u64;
+    let max_mem_bytes = expect.get("max_mem_bytes").and_then(Value::as_int).unwrap_or(1_048_576).max(0) as u64;
+
+    let (got_verdict, got_error): (&'static str, &'static str) = match op {
+        "jcs_validate" => {
+            let raw_hex = input.get("raw_hex").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+            let raw = hex_decode(raw_hex)?;
+            match validate_v2(&raw) {
+                Ok(()) => ("PASS", "NONE"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        "jcs_canonicalize" => {
+            let raw_hex = input.get("raw_hex").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+            let cap = input.get("out_cap").and_then(Value::as_int).ok_or(VerifyError::SchemaError)?;
+            if !(0..=65_536).contains(&cap) {
+                return Err(VerifyError::SchemaError);
+            }
+            let raw = hex_decode(raw_hex)?;
+            let mut buf = alloc::vec![0u8; cap as usize];
+            match canonicalize_v2_into(&raw, &mut buf) {
+                Ok(_) => ("PASS", "NONE"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        "b64url_decode" => {
+            let raw_hex = input.get("raw_hex").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+            let cap = input.get("out_cap").and_then(Value::as_int).ok_or(VerifyError::SchemaError)?;
+            if !(0..=65_536).contains(&cap) {
+                return Err(VerifyError::SchemaError);
+            }
+            let raw = hex_decode(raw_hex)?;
+            let mut buf = alloc::vec![0u8; cap as usize];
+            match b64url_decode(&raw, &mut buf) {
+                Ok(_) => ("PASS", "NONE"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        "pae_write" => {
+            let ptype_hex = input.get("ptype_hex").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+            let payload_hex = input.get("payload_hex").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+            let cap = input.get("out_cap").and_then(Value::as_int).ok_or(VerifyError::SchemaError)?;
+            if !(0..=65_536).contains(&cap) {
+                return Err(VerifyError::SchemaError);
+            }
+            let ptype = hex_decode(ptype_hex)?;
+            let payload = hex_decode(payload_hex)?;
+            let mut buf = alloc::vec![0u8; cap as usize];
+            match pae_write(&ptype, &payload, &mut buf) {
+                Ok(_) => ("PASS", "NONE"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        "kel_validate" => {
+            let ev_hex = input.get("event_hex").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+            let ev = hex_decode(ev_hex)?;
+            let mut canon = alloc::vec![0u8; MAX_KEL_EVENT + 64];
+            match validate_kel_event(&ev, &mut canon) {
+                Ok(_) => ("PASS", "NONE"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        "kel_chain" => {
+            let arr = input.get("events_hex").and_then(Value::as_array).ok_or(VerifyError::SchemaError)?;
+            let mut bufs: Vec<Vec<u8>> = Vec::with_capacity(arr.len());
+            for item in arr {
+                let h = item.as_str().ok_or(VerifyError::SchemaError)?;
+                bufs.push(hex_decode(h)?);
+            }
+            let slices: Vec<&[u8]> = bufs.iter().map(Vec::as_slice).collect();
+            match verify_kel_chain(&slices) {
+                Ok(_) => ("PASS", "NONE"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        "kel_duplicity" => {
+            let arr = input.get("events_hex").and_then(Value::as_array).ok_or(VerifyError::SchemaError)?;
+            let mut bufs: Vec<Vec<u8>> = Vec::with_capacity(arr.len());
+            for item in arr {
+                let h = item.as_str().ok_or(VerifyError::SchemaError)?;
+                bufs.push(hex_decode(h).map_err(|_| VerifyError::SchemaError)?);
+            }
+            let slices: Vec<&[u8]> = bufs.iter().map(Vec::as_slice).collect();
+            match detect_kel_duplicity(&slices) {
+                Ok(false) => ("PASS", "NONE"),
+                Ok(true) => ("FAIL_KEL_DUPLICITY", "PREV_HASH_MISMATCH"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        "verdict_derive" => {
+            let rec_hex = input.get("record_hex").and_then(Value::as_str).ok_or(VerifyError::SchemaError)?;
+            let rec = hex_decode(rec_hex)?;
+            let mut canon = alloc::vec![0u8; crate::verdict_v2::MAX_VERDICT_RECORD + 64];
+            match crate::verdict_v2::validate_verdict_record(&rec, &mut canon) {
+                Ok(_) => (derive_verdict(&rec, &mut canon).name(), "NONE"),
+                Err(e) => (adv_verdict_for_op_err(op, &e), e.code()),
+            }
+        }
+        _ => return Err(VerifyError::SchemaError),
+    };
+
+    let passed = got_verdict == exp_verdict && got_error == exp_error;
+    Ok(AdversarialOutcome {
+        id: id.to_string(),
+        name: name.to_string(),
+        category: category.to_string(),
+        verdict: got_verdict.to_string(),
+        error: got_error.to_string(),
+        expected_verdict: exp_verdict.to_string(),
+        expected_error: exp_error.to_string(),
+        max_cpu_us,
+        max_mem_bytes,
+        passed,
+    })
+}
+
+/// Evaluate every negative conformance vector in a `qor.adversarial.v1` corpus.
+pub fn evaluate_adversarial_all(corpus: &[u8]) -> Result<Vec<AdversarialOutcome>, VerifyError> {
+    if corpus.len() > MAX_VECTOR_BYTES {
+        return Err(VerifyError::SchemaError);
+    }
+    let root = crate::jcs::parse_strict(corpus)?;
+    if root.get("schema").and_then(crate::jcs::Value::as_str) != Some("qor.adversarial.v1") {
+        return Err(VerifyError::SchemaError);
+    }
+    let vecs = root
+        .get("vectors")
+        .and_then(crate::jcs::Value::as_array)
+        .ok_or(VerifyError::SchemaError)?;
+    let mut out = Vec::with_capacity(vecs.len());
+    for row in vecs {
+        out.push(eval_adversarial_row(row)?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod t0295_hex_decode_tests {
     use super::*;

@@ -44,6 +44,7 @@
 
 pub mod agent_card;
 pub mod extension;
+pub mod outbox;
 pub mod sod_gate;
 pub mod swarm_taint;
 
@@ -59,6 +60,9 @@ pub const LOUNGE_PAYLOAD_TYPE: &[u8] = b"application/vnd.qorhub.lounge.v1+json";
 /// DSSE `payloadType` binding a `qor.swarm_taint.v1` vector.
 pub const SWARM_TAINT_PAYLOAD_TYPE: &[u8] =
     b"application/vnd.qorhub.swarm_taint.v1+json";
+/// DSSE `payloadType` binding a `qor.declassification.v1` `MERGE_AUTHORITY` event (Wave W4).
+pub const DECLASSIFICATION_PAYLOAD_TYPE: &[u8] =
+    b"application/vnd.qorhub.declassification.v1+json";
 
 /// The four governance seats (`qor.lounge.v1` / `qor.sod_policy.v1`).
 pub const ROLES: [&str; 4] = ["BUILDER", "WITNESS", "REVIEWER", "MERGE_AUTHORITY"];
@@ -108,6 +112,10 @@ pub const REJECT_APPROVAL_SIGNATURE_LENGTH: &str = "REJECT_APPROVAL_SIGNATURE_LE
 /// Signature/key-side rejections under the crypto layer (kernel failure,
 /// unpinned keyid, payload-binding mismatch).
 pub const REJECT_SIGNATURE: &str = "REJECT_SIGNATURE_INVALID";
+/// Mandate delegation chain replay or PR diff scope enforcement rejection (Wave W3).
+pub const REJECT_MANDATE_CHAIN: &str = "REJECT_MANDATE_CHAIN";
+/// Human `MERGE_AUTHORITY` declassification verification rejection (Wave W4).
+pub const REJECT_DECLASSIFICATION: &str = "REJECT_DECLASSIFICATION";
 
 /// Fail-closed `qor.lounge`/`qor.sod_policy`/`qor.swarm_taint` rejection.
 /// `code` carries the normative machine code mirrored by the Python

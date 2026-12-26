@@ -63,6 +63,9 @@ pub struct Mandate {
     pub x402_max_per_call: u128,
     pub x402_max_session: u128,
     pub taint_sink_policy_datalog: Vec<String>,
+    pub allow_delete: bool,
+    pub max_hop_depth: Option<u32>,
+    pub max_usd_cents: u64,
 }
 
 fn req_str<'a>(v: &'a Value, key: &str) -> Result<&'a str, WitnessError> {
@@ -181,6 +184,28 @@ pub fn validate_mandate(v: &Value) -> Result<Mandate, WitnessError> {
     if expires <= issued {
         return Err(WitnessError::Schema("expires_at_unix_s <= issued_at_unix_s"));
     }
+    let allow_delete = match caps.get("allow_delete").or_else(|| v.get("allow_delete")) {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        _ => return Err(WitnessError::Schema("allow_delete not a boolean")),
+    };
+    let max_hop_depth = match caps.get("max_hop_depth").or_else(|| v.get("max_hop_depth")) {
+        None | Some(Value::Null) => None,
+        Some(Value::Int(i)) if *i >= 0 && *i <= u32::MAX as i64 => Some(*i as u32),
+        Some(Value::String(s)) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => Some(
+            s.parse::<u32>()
+                .map_err(|_| WitnessError::Schema("max_hop_depth out of range"))?,
+        ),
+        _ => return Err(WitnessError::Schema("max_hop_depth invalid")),
+    };
+    let max_usd_cents = match caps.get("max_usd_cents").or_else(|| v.get("max_usd_cents")) {
+        None | Some(Value::Null) => 0u64,
+        Some(Value::Int(i)) if *i >= 0 => *i as u64,
+        Some(Value::String(s)) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => s
+            .parse::<u64>()
+            .map_err(|_| WitnessError::Schema("max_usd_cents out of range"))?,
+        _ => return Err(WitnessError::Schema("max_usd_cents invalid")),
+    };
     Ok(Mandate {
         mandate_id: req_str(v, "mandate_id")?.to_string(),
         issuer_did: req_str(v, "issuer_did")?.to_string(),
@@ -198,6 +223,9 @@ pub fn validate_mandate(v: &Value) -> Result<Mandate, WitnessError> {
         x402_max_per_call,
         x402_max_session,
         taint_sink_policy_datalog: rules,
+        allow_delete,
+        max_hop_depth,
+        max_usd_cents,
     })
 }
 
@@ -217,37 +245,49 @@ pub fn check_attenuation(
     parent: &Mandate,
     child: &Mandate,
 ) -> Result<(), WitnessError> {
-    // 1. Chain binding: child pins the parent's canonical hash.
+    // Delegate shared Wave W3 policy & attenuation invariants (canonical globs,
+    // hard-denied governance paths, allow_delete: false, strict max_hop_depth
+    // decrement, max_usd_cents non-widening, parent_mandate_sha256 binding,
+    // identity continuity, validity window, and fs write/deny scope) to the
+    // single-source #![no_std] kernel in qor-verify-core.
     let want = canonical_sha256_hex(parent_doc);
-    match &child.parent_mandate_sha256 {
-        Some(h) if *h == want => {}
-        _ => return Err(WitnessError::Attenuation("parent_mandate_sha256 mismatch")),
-    }
-    // 2. Identity continuity: same issuer and same delegatee.
-    if child.issuer_did != parent.issuer_did {
-        return Err(WitnessError::Attenuation("issuer_did changed"));
-    }
-    if child.audience_agent_did != parent.audience_agent_did {
-        return Err(WitnessError::Attenuation("audience_agent_did changed"));
-    }
-    // 3. Validity window can only shrink: child ⊆ parent window.
-    if child.issued_at_unix_s < parent.issued_at_unix_s
-        || child.expires_at_unix_s > parent.expires_at_unix_s
-    {
-        return Err(WitnessError::Attenuation("validity window widened"));
-    }
-    // 4. Capability sets: allow-lists may only shrink, deny-lists may only
-    //    grow, numeric ceilings may only decrease.
-    let pw: BTreeSet<&String> = parent.fs_write_globs.iter().collect();
-    let cw: BTreeSet<&String> = child.fs_write_globs.iter().collect();
-    if !cw.is_subset(&pw) {
-        return Err(WitnessError::Attenuation("fs_write_globs widened"));
-    }
-    let pd: BTreeSet<&String> = parent.fs_deny_globs.iter().collect();
-    let cd: BTreeSet<&String> = child.fs_deny_globs.iter().collect();
-    if !pd.is_subset(&cd) {
-        return Err(WitnessError::Attenuation("fs_deny_globs shrank"));
-    }
+    let pw_refs: Vec<&str> = parent.fs_write_globs.iter().map(String::as_str).collect();
+    let pd_refs: Vec<&str> = parent.fs_deny_globs.iter().map(String::as_str).collect();
+    let cw_refs: Vec<&str> = child.fs_write_globs.iter().map(String::as_str).collect();
+    let cd_refs: Vec<&str> = child.fs_deny_globs.iter().map(String::as_str).collect();
+    let (p_hop, c_hop) = match (parent.max_hop_depth, child.max_hop_depth) {
+        (None, None) => (1, 0),
+        (p, c) => (p.unwrap_or(0), c.unwrap_or(0)),
+    };
+    let parent_scope = qor_verify_core::mandate::MandateScope {
+        mandate_id: &parent.mandate_id,
+        issuer_did: &parent.issuer_did,
+        audience_agent_did: &parent.audience_agent_did,
+        issued_at_unix_s: parent.issued_at_unix_s,
+        expires_at_unix_s: parent.expires_at_unix_s,
+        parent_mandate_sha256: parent.parent_mandate_sha256.as_deref(),
+        fs_write_globs: &pw_refs,
+        fs_deny_globs: &pd_refs,
+        allow_delete: parent.allow_delete,
+        max_hop_depth: p_hop,
+        max_usd_cents: parent.max_usd_cents,
+    };
+    let child_scope = qor_verify_core::mandate::MandateScope {
+        mandate_id: &child.mandate_id,
+        issuer_did: &child.issuer_did,
+        audience_agent_did: &child.audience_agent_did,
+        issued_at_unix_s: child.issued_at_unix_s,
+        expires_at_unix_s: child.expires_at_unix_s,
+        parent_mandate_sha256: child.parent_mandate_sha256.as_deref(),
+        fs_write_globs: &cw_refs,
+        fs_deny_globs: &cd_refs,
+        allow_delete: child.allow_delete,
+        max_hop_depth: c_hop,
+        max_usd_cents: child.max_usd_cents,
+    };
+    qor_verify_core::mandate::check_attenuation(&parent_scope, &child_scope, &want)
+        .map_err(|e| WitnessError::Attenuation(e.code()))?;
+    // Additional qor-witnessd capability sets: cmd, MCP pins, x402, Datalog.
     let pc: BTreeSet<Vec<String>> = parent.cmd_allow_argv.iter().cloned().collect();
     let cc: BTreeSet<Vec<String>> = child.cmd_allow_argv.iter().cloned().collect();
     if !cc.is_subset(&pc) {
@@ -632,4 +672,110 @@ pub fn validate_receipt(v: &Value) -> Result<(), WitnessError> {
         _ => return Err(WitnessError::BadReceipt("outcome/exit_code")),
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Mandate -> OS Sandbox write-root compilation (Wave W3, T-0298)
+// ---------------------------------------------------------------------------
+
+/// Validate a `Mandate`'s filesystem scope fail-closed using
+/// `qor_verify_core::mandate` and resolve its concrete, symlink-free
+/// write root directories under `workspace`.
+///
+/// Rejects before process spawn:
+/// - `allow_delete: true`
+/// - empty `fs_write_globs`
+/// - any non-canonical or ambiguous glob in `fs_write_globs` / `fs_deny_globs`
+/// - any write glob overlapping hard-denied paths (`.github/workflows/**`,
+///   `.qorhub/**`, `AGENTS.md`)
+/// - any symlink component along the resolved path under `workspace`
+/// Case-insensitive check: returns `true` if `prefix` is equal to or a parent
+/// directory ancestor of `target` (e.g., `".github"` is an ancestor of
+/// `".github/workflows"`).
+fn path_is_ancestor_or_eq_ci(prefix: &str, target: &str) -> bool {
+    if prefix.eq_ignore_ascii_case(target) {
+        return true;
+    }
+    target.len() > prefix.len()
+        && target.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+        && target.as_bytes()[prefix.len()] == b'/'
+}
+
+pub fn resolve_mandate_write_roots(
+    mandate: &Mandate,
+    workspace: &std::path::Path,
+) -> Result<Vec<std::path::PathBuf>, WitnessError> {
+    use qor_verify_core::mandate::{
+        glob_overlaps_hard_denied, glob_static_prefix, globs_intersect_ci, validate_canonical_glob,
+    };
+
+    if mandate.allow_delete {
+        return Err(WitnessError::Attenuation("allow_delete is forbidden"));
+    }
+    if mandate.fs_write_globs.is_empty() {
+        return Err(WitnessError::Attenuation("fs_write_globs is empty"));
+    }
+    for dg in &mandate.fs_deny_globs {
+        validate_canonical_glob(dg)
+            .map_err(|_| WitnessError::Attenuation("non-canonical fs_deny_glob"))?;
+    }
+    let ws_meta = std::fs::symlink_metadata(workspace)?;
+    if ws_meta.file_type().is_symlink() || !ws_meta.is_dir() {
+        return Err(WitnessError::SymlinkEscape);
+    }
+
+    const HARD_DENIED_ROOTS: [&str; 3] = [".github/workflows", ".qorhub", "AGENTS.md"];
+
+    let mut roots: Vec<std::path::PathBuf> = Vec::new();
+    for wg in &mandate.fs_write_globs {
+        validate_canonical_glob(wg)
+            .map_err(|_| WitnessError::Attenuation("non-canonical fs_write_glob"))?;
+        if glob_overlaps_hard_denied(wg) {
+            return Err(WitnessError::Attenuation(
+                "fs_write_glob overlaps hard-denied path",
+            ));
+        }
+        let prefix = glob_static_prefix(wg).ok_or(WitnessError::Attenuation(
+            "fs_write_glob has no static directory prefix",
+        ))?;
+
+        // Fail closed if the recursive OS write root `prefix` is equal to or an
+        // ancestor of any hard-denied path (e.g., `.github/*.md` -> prefix `.github`
+        // would recursively widen write access over `.github/workflows`).
+        if HARD_DENIED_ROOTS
+            .iter()
+            .any(|denied| path_is_ancestor_or_eq_ci(prefix, denied))
+        {
+            return Err(WitnessError::Attenuation(
+                "fs_write_glob prefix is ancestor of hard-denied path",
+            ));
+        }
+        // Fail closed if the recursive OS write root `prefix/**` intersects any
+        // `fs_deny_globs` entry.
+        let recursive_root_glob = format!("{prefix}/**");
+        if mandate
+            .fs_deny_globs
+            .iter()
+            .any(|dg| globs_intersect_ci(&recursive_root_glob, dg) || globs_intersect_ci(prefix, dg))
+        {
+            return Err(WitnessError::Attenuation(
+                "fs_write_glob prefix overlaps fs_deny_glob",
+            ));
+        }
+
+        // Walk each segment under workspace using symlink_metadata (O_NOFOLLOW semantics)
+        // so any symlink escaping workspace or pointing to a hard-denied target fails closed.
+        let mut cur = workspace.to_path_buf();
+        for seg in prefix.split('/') {
+            cur.push(seg);
+            let meta = std::fs::symlink_metadata(&cur)?;
+            if meta.file_type().is_symlink() {
+                return Err(WitnessError::SymlinkEscape);
+            }
+        }
+        if !roots.contains(&cur) {
+            roots.push(cur);
+        }
+    }
+    Ok(roots)
 }

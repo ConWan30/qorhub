@@ -18,6 +18,7 @@ module never hand-rolls FIPS 204/205 lattice or hash-signature math.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
@@ -42,6 +43,23 @@ ALGORITHMS = (
     "slh-dsa-sha2-192s",
     "ed25519-strict",
 )
+KEL_PK_LEN = {
+    "mldsa65-ed25519-sha512": 1984,
+    "ml-dsa-65": 1952,
+    "ml-dsa-87": 2592,
+    "slh-dsa-sha2-192s": 48,
+    "ed25519-strict": 32,
+}
+
+
+def _b64url_decode(text):
+    if not isinstance(text, str) or not text or "=" in text:
+        raise KelError("pub_b64u must be unpadded base64url")
+    pad = "=" * ((4 - (len(text) % 4)) % 4)
+    try:
+        return base64.urlsafe_b64decode(text + pad)
+    except (ValueError, TypeError) as exc:
+        raise KelError("pub_b64u is not decodable base64url") from exc
 
 VERDICT_CODES = (
     "VERIFIED_ANCHORED_PQ",
@@ -337,6 +355,9 @@ def validate_kel_event(event) -> None:
             raise KelError("current_keys entries need a registered alg")
         if not isinstance(entry.get("pub_b64u"), str) or not entry["pub_b64u"]:
             raise KelError("current_keys entries need pub_b64u")
+        decoded = _b64url_decode(entry["pub_b64u"])
+        if len(decoded) != KEL_PK_LEN[entry["alg"]]:
+            raise KelError("current_keys pub_b64u length does not match alg")
     digests = event.get("next_key_digests")
     if not isinstance(digests, list) or not digests:
         raise KelError("next_key_digests must be a non-empty array (pre-rotation)")

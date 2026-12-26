@@ -4,6 +4,7 @@ pub mod blind_review;
 pub mod bridge;
 pub mod card;
 pub mod envelope;
+pub mod git_outbox;
 pub mod ipc;
 pub mod seat;
 pub mod store;

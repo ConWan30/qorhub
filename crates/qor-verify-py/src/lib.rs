@@ -107,6 +107,11 @@ fn run_conformance_vectors_v2(py: Python<'_>, corpus_json: &str) -> PyResult<Py<
 }
 
 #[pyfunction]
+fn run_adversarial_vectors_v1(py: Python<'_>, corpus_json: &str) -> PyResult<Py<PyAny>> {
+    json_to_py(py, &qor_verify_wasm::run_adversarial_vectors_v1(corpus_json))
+}
+
+#[pyfunction]
 fn verify_sd_jwt_v2(
     py: Python<'_>,
     presentation: &str,
@@ -136,6 +141,7 @@ fn qorhub_verify_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(merkle_root_v2, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_vector_v2, m)?)?;
     m.add_function(wrap_pyfunction!(run_conformance_vectors_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(run_adversarial_vectors_v1, m)?)?;
     m.add_function(wrap_pyfunction!(verify_sd_jwt_v2, m)?)?;
     Ok(())
 }

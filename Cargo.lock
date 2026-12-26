@@ -698,7 +698,10 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.2.17",
  "libc",
+ "qor-anchor",
+ "qor-lounge-a2a",
  "qor-verify-core",
+ "qor-witnessd",
  "rusqlite",
  "serde",
  "serde_json",
@@ -712,6 +715,7 @@ name = "qorlounge-mcp"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
+ "qor-lounge-a2a",
  "qor-verify-core",
  "qorlounge-d",
  "serde",

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>QorHub /check · Differential Alignment Observatory</title>
-<link rel="stylesheet" href="styles.css" integrity="sha384-nEWUyEEXdMVtz8ocwxeTUtbdRBPhz8FzuCSvH8hAJhVcMwMnF1YFaGycEVaa2qv0">
+<link rel="stylesheet" href="styles.css" integrity="sha384-Omh5wReTJbShqrm5J2RQ/a42SZOceq03Yy2HE9l/rFCoJPT1Hnj4oyMm0Z7RWAhG">
 <link rel="icon" href="qorhub-logo.svg#svgView(viewBox(0,0,88,88))">
 </head>
 <body class="observatory">
@@ -15,6 +15,7 @@
     <h1 class="top-title"><span class="brand" role="img" aria-label="QorHub"></span><span class="slash-tag">/check</span></h1>
   </div>
   <p class="sub">Try a sample. Your files stay on this device.</p>
+  <p id="honest-limits-banner" class="honest-limits" role="note">Honest limits: this page runs offline cryptographic checks only. A passing unanchored chain returns <code>CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED</code>. It does not establish identity, time, or operational approval.</p>
 </header>
 
 <main class="grid">
@@ -129,6 +130,7 @@
           <button id="mode-tab-receipt" type="button" class="mode-tab" data-mode-value="receipt" aria-pressed="false">Qor Receipt <span>v0</span></button>
           <button id="mode-tab-bundle" type="button" class="mode-tab" data-mode-value="bundle" aria-pressed="false">Coupled Bundle <span>v1</span></button>
           <button id="mode-tab-session" type="button" class="mode-tab" data-mode-value="session" aria-pressed="false">Session <span>v2</span></button>
+          <button id="mode-tab-bundle-v2" type="button" class="mode-tab" data-mode-value="bundle-v2" aria-pressed="false">PR Bundle <span>v2</span></button>
         </div>
       </div>
       <label class="mode-select-wrap">Check mode
@@ -138,6 +140,7 @@
           <option value="receipt">Qor Receipt (v0)</option>
           <option value="bundle">Coupled Proof Bundle (v1)</option>
           <option value="session">Session / Verdict (v2)</option>
+          <option value="bundle-v2">PR Bundle (v2)</option>
         </select>
       </label>
     </div>
@@ -266,6 +269,23 @@
     <div class="track-btns">
       <button id="session-run" type="button" disabled>Stream-verify session</button>
       <button id="session-sample" type="button" class="secondary" disabled>Try 128-hop sample</button>
+    </div>
+  </section>
+  <section id="bundle-v2-panel" class="card wide" hidden aria-labelledby="bundle-v2-h">
+    <h2 id="bundle-v2-h"><label for="bundle-v2-text">PR DAG bundle (<code>qor.bundle.v2</code> JSON)</label></h2>
+    <p class="hint">Open one local file. Caller dual pins and the SoD policy stay on this device. Key pins use the #k= fragment only. Dual pins may also arrive as #head= and #tree= fragments.</p>
+    <div id="bundle-v2-drop" class="drop" tabindex="0">Drop a qor.bundle.v2 JSON file here, or <label class="pick">choose a file<input id="bundle-v2-file" type="file" accept=".json,application/json,text/plain"></label></div>
+    <textarea id="bundle-v2-text" rows="10" spellcheck="false" placeholder="…or paste qor.bundle.v2 JSON here"></textarea>
+    <label class="hint" for="bundle-v2-head">Caller head SHA (40 lowercase hex)</label>
+    <input id="bundle-v2-head" type="text" spellcheck="false" autocomplete="off" placeholder="40 lowercase hex">
+    <label class="hint" for="bundle-v2-tree">Caller tree SHA-256 (64 lowercase hex)</label>
+    <input id="bundle-v2-tree" type="text" spellcheck="false" autocomplete="off" placeholder="64 lowercase hex">
+    <label class="hint" for="bundle-v2-policy">Caller-pinned sod policy JSON</label>
+    <textarea id="bundle-v2-policy" rows="6" spellcheck="false" placeholder="Paste the pinned qor.sod_policy.v1 JSON"></textarea>
+    <p id="bundle-v2-pin" class="fp-line hint" role="status">No #k= URL-fragment key pin — the session key is whatever the file carries.</p>
+    <div class="track-btns">
+      <button id="bundle-v2-run" type="button" disabled>Check PR bundle</button>
+      <button id="bundle-v2-sample" type="button" class="secondary" disabled>Try sample bundle</button>
     </div>
   </section>
   <section id="verdict-panel" class="card" hidden aria-labelledby="verdict-h">
@@ -409,6 +429,10 @@
     <h2>What a passing coupled bundle check covers</h2>
     <p>Checks only the layers present in the bundle against your caller-pinned <code>qorhub.keys.v1</code> manifest. It is not operational approval, does not replay unbundled evidence or decide a match winner, and <code>ABSTAIN_UNCERTAIN</code> or <code>PARTIAL</code> is never a <code>PASS</code>.</p>
   </section>
+  <section id="bundle-v2-scope" class="card wide scope" hidden>
+    <h2>What a passing PR bundle check covers</h2>
+    <p>A pass means cached <code>qorhub.kel.v2</code> roots are pairwise disjoint across BUILDER, WITNESS, REVIEWER, and MERGE_AUTHORITY, dual pins match, and session seals check offline. The result is <code>CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED</code> unless stronger evidence is present. Honest limits stay next to the grade.</p>
+  </section>
   <section id="session-scope" class="card wide scope" hidden>
     <h2>What a passing session check covers</h2>
     <p>A pass means every checkpoint seal verifies: canonical JCS-v2 payload bytes, valid hybrid ML-DSA-65 + Ed25519 signatures over the session-typed DSSE PAE, hop and first_hop continuity, and both Merkle commitments matching the reconstructed RFC 6962 frontier. The result is <code>CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED</code> — offline cryptographic validity only. It does not evaluate KEL history, witness evidence, timestamps, or any external anchor, and it does not establish the identity of the key holder.</p>
@@ -419,20 +443,22 @@
     <details>
       <summary>Recorded digests</summary>
       <pre id="integrity-digests">Wasm SHA-256 (runtime-checked): see "Kernel" line below
-check-core.js SHA-384: sha384-IsdNIbL6U8pqBytqhXD6QMV9ocVgBaC8johq1/p2wnM/hhL/zjFWR4o2ZI71Ny+q
-app.js SHA-384: sha384-MkxRg13u41h42albHV8Zg2qVEzQNAIUICpOKtTUhGCNwyZYqIqi81i3n0EZWW6zG
-styles.css SHA-384: sha384-nEWUyEEXdMVtz8ocwxeTUtbdRBPhz8FzuCSvH8hAJhVcMwMnF1YFaGycEVaa2qv0
+check-core.js SHA-384: sha384-jWvpnNPpC63au3Od4macZG1cq4F9csaP73q9H51qu3Dd5WYigsyvIOHRR8zwrEsX
+app.js SHA-384: sha384-PCRilFbwY4QlMDnQYiETsjsfwuOKX676Z/cS5aNrkydF8LAswOqndReIhfUNuqQW
+styles.css SHA-384: sha384-Omh5wReTJbShqrm5J2RQ/a42SZOceq03Yy2HE9l/rFCoJPT1Hnj4oyMm0Z7RWAhG
 samples/stage01/samples.js SHA-384: sha384-DDnfBaeUn76ACjqJMwt4Ad23MxEeoTT3e0B2Bskvily2+qG0Wgc2ncU1oS8gvGQs
-samples/v2/samples.js SHA-384: sha384-PbQf1h667bOdveq5EyyfxHc+JKmLS72T9O+BXFi9/XWVI2Cl1mmK2tYADTPIXqUz</pre>
+samples/v2/samples.js SHA-384: sha384-PbQf1h667bOdveq5EyyfxHc+JKmLS72T9O+BXFi9/XWVI2Cl1mmK2tYADTPIXqUz
+samples/v2/bundle-v2.js SHA-384: sha384-HZE8rXXikmuB6/oFIsVlsIwktDUV9QC5v32bGQjylutPmKnDO/J13/atdb1WYXQZ</pre>
     </details>
   </section>
 </main>
 <footer class="foot"><p id="engine" class="engine" role="status">Kernel loading…</p>Apache-2.0 · runs offline · <code>web/check/</code></footer>
 <script src="generated/qor-verify-wasm.js"></script>
 <script src="generated/conformance-vectors.js"></script>
-<script src="check-core.js" integrity="sha384-IsdNIbL6U8pqBytqhXD6QMV9ocVgBaC8johq1/p2wnM/hhL/zjFWR4o2ZI71Ny+q"></script>
+<script src="check-core.js" integrity="sha384-jWvpnNPpC63au3Od4macZG1cq4F9csaP73q9H51qu3Dd5WYigsyvIOHRR8zwrEsX"></script>
 <script src="samples/stage01/samples.js" integrity="sha384-DDnfBaeUn76ACjqJMwt4Ad23MxEeoTT3e0B2Bskvily2+qG0Wgc2ncU1oS8gvGQs"></script>
 <script src="samples/v2/samples.js" integrity="sha384-PbQf1h667bOdveq5EyyfxHc+JKmLS72T9O+BXFi9/XWVI2Cl1mmK2tYADTPIXqUz"></script>
-<script src="app.js" integrity="sha384-MkxRg13u41h42albHV8Zg2qVEzQNAIUICpOKtTUhGCNwyZYqIqi81i3n0EZWW6zG"></script>
+<script src="samples/v2/bundle-v2.js" integrity="sha384-HZE8rXXikmuB6/oFIsVlsIwktDUV9QC5v32bGQjylutPmKnDO/J13/atdb1WYXQZ"></script>
+<script src="app.js" integrity="sha384-PCRilFbwY4QlMDnQYiETsjsfwuOKX676Z/cS5aNrkydF8LAswOqndReIhfUNuqQW"></script>
 </body>
 </html>

@@ -7,7 +7,8 @@ use qor_verify_core::jcs::{
 };
 use qor_verify_core::vectors::run_vector_document;
 use qor_verify_core::{
-    verify_bundle_v1 as verify_bundle_v1_core, verify_hash_stamp_v1 as verify_hash_stamp_v1_core,
+    bundle_v2_summary_json, verify_bundle_v1 as verify_bundle_v1_core,
+    verify_bundle_v2 as verify_bundle_v2_core, verify_hash_stamp_v1 as verify_hash_stamp_v1_core,
     verify_log_chain as verify_log_chain_core, verify_receipt_v0 as verify_receipt_v0_core,
     verify_sidecar_v1 as verify_sidecar_v1_core, ReceiptVerdict, RoleKey, VerifyError,
 };
@@ -540,6 +541,41 @@ pub fn verify_bundle_v1_pinned(bundle_json: &str, manifest_json: &str) -> String
     emit(&verify_bundle_v1_pinned_impl(bundle_json, manifest_json))
 }
 
+/// Offline `qor.bundle.v2` PR DAG check. Empty dual pins or policy fail closed.
+pub fn verify_bundle_v2_impl(
+    bundle_json: &str,
+    expected_head_sha: &str,
+    expected_tree_sha256: &str,
+    key_pin: &str,
+    policy_json: &str,
+) -> String {
+    bundle_v2_summary_json(&verify_bundle_v2_core(
+        bundle_json,
+        expected_head_sha,
+        expected_tree_sha256,
+        key_pin,
+        policy_json,
+    ))
+}
+
+/// Verify a self-contained `qor.bundle.v2` archive offline.
+#[wasm_bindgen]
+pub fn verify_bundle_v2(
+    bundle_json: &str,
+    expected_head_sha: &str,
+    expected_tree_sha256: &str,
+    key_pin: &str,
+    policy_json: &str,
+) -> String {
+    verify_bundle_v2_impl(
+        bundle_json,
+        expected_head_sha,
+        expected_tree_sha256,
+        key_pin,
+        policy_json,
+    )
+}
+
 fn blast_radius_counts_impl(diff_text: &str) -> Value {
     match blast_radius::scan_diff(diff_text) {
         Ok((counts, files)) => blast_radius::blast_radius_json_value(&counts, &files),
@@ -836,6 +872,47 @@ pub fn evaluate_vector_v2(name: &str, corpus_json: &str) -> String {
 #[wasm_bindgen]
 pub fn run_conformance_vectors_v2(corpus_json: &str) -> String {
     emit(&run_conformance_vectors_v2_impl(corpus_json))
+}
+
+pub fn run_adversarial_vectors_v1_impl(corpus_json: &str) -> Value {
+    match qor_verify_core::vectors_v2::evaluate_adversarial_all(corpus_json.as_bytes()) {
+        Ok(outcomes) => {
+            let mut rows = Vec::with_capacity(outcomes.len());
+            let mut passed = 0i64;
+            for o in outcomes {
+                if o.passed {
+                    passed += 1;
+                }
+                rows.push(obj(vec![
+                    ("id", Value::String(o.id)),
+                    ("name", Value::String(o.name)),
+                    ("category", Value::String(o.category)),
+                    ("verdict", Value::String(o.verdict)),
+                    ("error", Value::String(o.error)),
+                    ("expected_verdict", Value::String(o.expected_verdict)),
+                    ("expected_error", Value::String(o.expected_error)),
+                    ("max_cpu_us", Value::Int(o.max_cpu_us as i64)),
+                    ("max_mem_bytes", Value::Int(o.max_mem_bytes as i64)),
+                    ("passed", Value::Bool(o.passed)),
+                ]));
+            }
+            let total = rows.len() as i64;
+            obj(vec![
+                ("ok", Value::Bool(passed == total)),
+                ("schema", Value::String(String::from("qor.adversarial.v1"))),
+                ("passed", Value::Int(passed)),
+                ("total", Value::Int(total)),
+                ("results", Value::Array(rows)),
+            ])
+        }
+        Err(e) => error_value(e.code()),
+    }
+}
+
+/// Evaluate every negative conformance vector in a `qor.adversarial.v1` corpus.
+#[wasm_bindgen]
+pub fn run_adversarial_vectors_v1(corpus_json: &str) -> String {
+    emit(&run_adversarial_vectors_v1_impl(corpus_json))
 }
 
 use qor_verify_core::sd_jwt_v2::{

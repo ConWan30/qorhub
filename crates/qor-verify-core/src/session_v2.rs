@@ -21,9 +21,11 @@ use fips204::traits::{SerDes, Verifier};
 use fips204::{ml_dsa_44, ml_dsa_65, ml_dsa_87};
 
 use crate::alg::AlgorithmId;
-use crate::dsse_v2::pae_write;
+use sha2::{Digest, Sha256};
+
+use crate::dsse_v2::{pae_write, verify_prev_pae_chain_link};
 use crate::error::VerifyError;
-use crate::jcs_v2::{find_field_v2, FieldStatus};
+use crate::jcs_v2::{find_field_v2, require_decimal_u64_field_v2, validate_outbox_payload_v2, FieldStatus};
 use crate::merkle_v2::{seal_due, MerkleStack};
 use crate::pq::{key_thumbprint, m_prime, RFC10073_LABEL};
 
@@ -33,6 +35,27 @@ pub const SESSION_PAYLOAD_TYPE: &[u8] = b"application/vnd.qorhub.session.v2+json
 pub const MAX_CACHED_KEYS: usize = 4;
 /// Maximum canonical seal-record payload accepted (small control-plane JSON).
 pub const MAX_SEAL_PAYLOAD: usize = 4096;
+/// Domain separation tag for folding outbox hops into `session_v2` Merkle roots.
+pub const OUTBOX_LEAF_DOMAIN: &[u8] = b"qor.outbox.leaf.v1";
+
+/// Deterministic domain-separated leaf digest committing an outbox hop's
+/// `pae_sha256`, `(host_epoch, epoch_hop_seq)`, and `tree_sha256` into
+/// the PR-level `session_v2` RFC 6962 Merkle tree.
+pub fn outbox_fold_digest(
+    pae_sha256: &[u8; 32],
+    host_epoch: u64,
+    epoch_hop_seq: u64,
+    tree_sha256: &[u8; 32],
+) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(OUTBOX_LEAF_DOMAIN);
+    h.update([0u8]);
+    h.update(pae_sha256);
+    h.update(host_epoch.to_be_bytes());
+    h.update(epoch_hop_seq.to_be_bytes());
+    h.update(tree_sha256);
+    h.finalize().into()
+}
 
 /// Decoded/expanded verifying key held by `KeyCache` (opaque — fields
 /// are crate-private; consumers pass it back to
@@ -334,6 +357,10 @@ pub struct SessionVerifierV2 {
     sealed_upto: u64,
     seals: u64,
     last_seal_root: Option<[u8; 32]>,
+    last_outbox_pae: Option<[u8; 32]>,
+    last_host_epoch: Option<u64>,
+    last_epoch_hop_seq: Option<u64>,
+    outbox_count: u64,
     pub cache: KeyCache,
 }
 
@@ -349,12 +376,24 @@ impl SessionVerifierV2 {
             sealed_upto: 0,
             seals: 0,
             last_seal_root: None,
+            last_outbox_pae: None,
+            last_host_epoch: None,
+            last_epoch_hop_seq: None,
+            outbox_count: 0,
             cache: KeyCache::new(),
         }
     }
 
     pub fn hop_count(&self) -> u64 { self.hops }
     pub fn seal_count(&self) -> u64 { self.seals }
+    pub fn outbox_count(&self) -> u64 { self.outbox_count }
+    pub fn last_outbox_pae(&self) -> Option<[u8; 32]> { self.last_outbox_pae }
+    pub fn last_epoch_cursor(&self) -> Option<(u64, u64)> {
+        match (self.last_host_epoch, self.last_epoch_hop_seq) {
+            (Some(e), Some(s)) => Some((e, s)),
+            _ => None,
+        }
+    }
     pub fn merkle_root(&self) -> [u8; 32] { self.tree.root() }
     /// Whether a periodic seal is due at the current hop count
     /// (`closing` is caller-side at session end).
@@ -367,6 +406,69 @@ impl SessionVerifierV2 {
         self.tree.push_leaf(pae_sha256)?;
         self.hops += 1;
         Ok(seal_due(self.hops, false))
+    }
+
+    /// Fold one `qor.lounge.inbox.v1` outbox hop into the PR-level
+    /// `session_v2` Merkle root.
+    ///
+    /// Enforces:
+    /// - 7-bit ASCII schema keys & decimal-string 64-bit counters
+    ///   (`validate_outbox_payload_v2`),
+    /// - `prev_pae_sha256` chaining over `SHA-256(PAE)`,
+    /// - monotonic `(host_epoch, epoch_hop_seq)` progression (within an
+    ///   epoch `epoch_hop_seq` advances by `+1`; on a higher `host_epoch`
+    ///   `epoch_hop_seq` resets to `0`; rollbacks and gaps fail closed
+    ///   with `VerifyError::SeqGap`).
+    ///
+    /// Returns `(cur_pae_sha256, seal_due)`. Legacy `qor.session.v2`
+    /// callers that never invoke `fold_outbox_hop` are unaffected.
+    pub fn fold_outbox_hop(
+        &mut self,
+        payload_type: &[u8],
+        payload: &[u8],
+        tree_sha256: &[u8; 32],
+    ) -> Result<([u8; 32], bool), VerifyError> {
+        if payload_type != crate::dsse_v2::LOUNGE_INBOX_PAYLOAD_TYPE.as_bytes() {
+            return Err(VerifyError::SchemaError);
+        }
+        validate_outbox_payload_v2(payload)?;
+        let payload_tree = match find_field_v2(payload, "tree_sha256")? {
+            FieldStatus::Present(v) => crate::dsse_v2::parse_hex_sha256_field(v)?,
+            FieldStatus::Absent | FieldStatus::Null => return Err(VerifyError::SchemaError),
+        };
+        if payload_tree != *tree_sha256 {
+            return Err(VerifyError::PrevHashMismatch);
+        }
+        let cur_pae = verify_prev_pae_chain_link(
+            payload_type,
+            payload,
+            self.last_outbox_pae.as_ref(),
+        )?;
+        let host_epoch = require_decimal_u64_field_v2(payload, "host_epoch")?;
+        let epoch_hop_seq = require_decimal_u64_field_v2(payload, "epoch_hop_seq")?;
+        if let (Some(prev_epoch), Some(prev_seq)) =
+            (self.last_host_epoch, self.last_epoch_hop_seq)
+        {
+            let monotonic = (host_epoch == prev_epoch
+                && prev_seq.checked_add(1) == Some(epoch_hop_seq))
+                || (host_epoch > prev_epoch && epoch_hop_seq == 0);
+            if !monotonic {
+                return Err(VerifyError::SeqGap);
+            }
+        }
+        let next_hops = self.hops.checked_add(1).ok_or(VerifyError::IntOutOfRange)?;
+        let next_outbox = self
+            .outbox_count
+            .checked_add(1)
+            .ok_or(VerifyError::IntOutOfRange)?;
+        let leaf = outbox_fold_digest(&cur_pae, host_epoch, epoch_hop_seq, &payload_tree);
+        self.tree.push_leaf(&leaf)?;
+        self.hops = next_hops;
+        self.outbox_count = next_outbox;
+        self.last_outbox_pae = Some(cur_pae);
+        self.last_host_epoch = Some(host_epoch);
+        self.last_epoch_hop_seq = Some(epoch_hop_seq);
+        Ok((cur_pae, seal_due(self.hops, false)))
     }
 
     /// Verify a `qor.session.v2` seal record and its hybrid PQ signature.

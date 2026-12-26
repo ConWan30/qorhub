@@ -1,0 +1,185 @@
+{
+  "schema": "qor.lounge.inbox.v1.vectors",
+  "version": "1.0",
+  "extension_uri": "https://qorhub.dev/a2a/extensions/qorlounge-inbox/v1",
+  "count": 6,
+  "vectors": [
+    {
+      "id": "INBOX-001",
+      "name": "valid_three_hop_same_kel_seq_chain",
+      "expect_verdict": "CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED",
+      "envelopes": [
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "builder-01",
+          "role": "BUILDER",
+          "scid": "did:kel:builder01",
+          "kel_seq": "0",
+          "kel_event_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "host_epoch": "1",
+          "epoch_hop_seq": "0",
+          "prev_pae_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "tree_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "taint_tier": "USER_DIRECT"
+        },
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "builder-01",
+          "role": "BUILDER",
+          "scid": "did:kel:builder01",
+          "kel_seq": "0",
+          "kel_event_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "host_epoch": "1",
+          "epoch_hop_seq": "1",
+          "prev_pae_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "tree_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "taint_tier": "LOCAL_TRUSTED"
+        },
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "builder-01",
+          "role": "BUILDER",
+          "scid": "did:kel:builder01",
+          "kel_seq": "0",
+          "kel_event_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "host_epoch": "1",
+          "epoch_hop_seq": "2",
+          "prev_pae_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+          "tree_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+          "taint_tier": "LOCAL_TRUSTED"
+        }
+      ]
+    },
+    {
+      "id": "INBOX-002",
+      "name": "split_view_epoch_hop_equivocation",
+      "expect_verdict": "FAIL_ROLLBACK_DETECTED",
+      "envelopes": [
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "builder-01",
+          "role": "BUILDER",
+          "scid": "did:kel:builder01",
+          "kel_seq": "0",
+          "kel_event_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "host_epoch": "1",
+          "epoch_hop_seq": "1",
+          "prev_pae_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "tree_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "taint_tier": "LOCAL_TRUSTED"
+        },
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "builder-01",
+          "role": "BUILDER",
+          "scid": "did:kel:builder01",
+          "kel_seq": "0",
+          "kel_event_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "host_epoch": "1",
+          "epoch_hop_seq": "1",
+          "prev_pae_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+          "tree_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+          "taint_tier": "LOCAL_TRUSTED"
+        }
+      ]
+    },
+    {
+      "id": "INBOX-003",
+      "name": "kel_seq_equivocation_duplicity",
+      "expect_verdict": "FAIL_KEL_DUPLICITY",
+      "envelopes": [
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "builder-01",
+          "role": "BUILDER",
+          "scid": "did:kel:builder01",
+          "kel_seq": "0",
+          "kel_event_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "host_epoch": "1",
+          "epoch_hop_seq": "0",
+          "prev_pae_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "tree_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "taint_tier": "USER_DIRECT"
+        },
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "builder-01",
+          "role": "BUILDER",
+          "scid": "did:kel:builder01",
+          "kel_seq": "0",
+          "kel_event_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "host_epoch": "1",
+          "epoch_hop_seq": "1",
+          "prev_pae_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "tree_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "taint_tier": "USER_DIRECT"
+        }
+      ]
+    },
+    {
+      "id": "INBOX-004",
+      "name": "prev_pae_chain_fork",
+      "expect_verdict": "FAIL_ROLLBACK_DETECTED",
+      "envelopes": [
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "reviewer-01",
+          "role": "REVIEWER",
+          "scid": "did:kel:reviewer01",
+          "kel_seq": "0",
+          "kel_event_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+          "host_epoch": "1",
+          "epoch_hop_seq": "1",
+          "prev_pae_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "tree_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "taint_tier": "LOCAL_TRUSTED"
+        },
+        {
+          "schema": "qor.lounge.inbox.v1",
+          "seat": "reviewer-01",
+          "role": "REVIEWER",
+          "scid": "did:kel:reviewer01",
+          "kel_seq": "0",
+          "kel_event_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+          "host_epoch": "1",
+          "epoch_hop_seq": "2",
+          "prev_pae_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+          "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "tree_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "taint_tier": "LOCAL_TRUSTED"
+        }
+      ]
+    },
+    {
+      "id": "INBOX-005",
+      "name": "unwitnessed_modified_file_quarantined",
+      "expect_verdict": "TAINTED_AUTONOMOUS_ACTION",
+      "modified_files": [
+        {
+          "path": "src/unwitnessed.rs",
+          "blob_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "witnessed_writes": []
+    },
+    {
+      "id": "INBOX-006",
+      "name": "builder_reviewer_kel_root_collision",
+      "expect_verdict": "FAIL_SOD_VIOLATION",
+      "roles": {
+        "BUILDER": "did:kel:shared01",
+        "WITNESS": "did:kel:witness01",
+        "REVIEWER": "did:kel:shared01",
+        "MERGE_AUTHORITY": "did:kel:merge01"
+      }
+    }
+  ]
+}
