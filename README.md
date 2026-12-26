@@ -1,5 +1,7 @@
 # QorHub
 
+[![QorHub MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/ConWan30/qorhub/badges/score.svg)](https://glama.ai/mcp/servers/ConWan30/qorhub)
+
 QorHub is an open, offline **Post-Quantum Cryptographic Agent Security Verification Standard**. One Rust `no_std` kernel (`qor-verify-core`) checks signed agent work logs, receipts and bundles identically in a browser, in Python, in C and on constrained targets — with post-quantum hybrid signatures (IETF RFC 10073 `mldsa65-ed25519-sha512`), DSSE envelopes, hardened canonical JSON, Merkle session seals and graded machine verdicts that state exactly what was checked. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.
 
 The normative text is the [QorHub v2 Standard](docs/architecture/QORHUB_V2_STANDARD.md) (§1.1 strategic positioning, §2.4 graded verdicts and honest limits). Verification runs on your device or in your CI: no account, no upload, no hosted trust surface — the retired `qorhub.apps.grok.bot` service is no longer part of the trust story. Match records and QorTrio telemetry continue as a secondary Phase 3 physical-telemetry showcase on the same kernel.
