@@ -1,0 +1,37 @@
+{
+  "name": "qorhub-mcp",
+  "version": "2.0.0-rc.2",
+  "description": "Zero-dependency Node.js wrapper for QorHub's read-only qor-inspector-mcp stdio server with fail-closed SHA-256 release checks.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "qorhub-mcp": "./bin/qorhub-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {},
+  "scripts": {
+    "test": "node --test test/smoke.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ConWan30/qorhub.git",
+    "directory": "packages/qorhub-mcp"
+  },
+  "homepage": "https://github.com/ConWan30/qorhub#readme",
+  "bugs": {
+    "url": "https://github.com/ConWan30/qorhub/issues"
+  },
+  "keywords": [
+    "mcp",
+    "qorhub",
+    "qor-inspector-mcp",
+    "stdio",
+    "bundle"
+  ]
+}

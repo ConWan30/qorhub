@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to attach prebuilt binaries to"
+        description: "Release tag to attach prebuilt binaries and offline checker to"
         required: false
         default: "v2.0.0-rc.2"
         type: string
@@ -98,9 +98,44 @@ jobs:
           path: dist/${{ matrix.archive_name }}
           if-no-files-found: error
 
+  build-offline-checker:
+    name: Build offline qorhub-check.html
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable + wasm32 target
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: Build and verify offline qorhub-check.html
+        shell: bash
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          bash scripts/build_check_page.sh
+          node --test web/check/tests/test_check.mjs
+          node scripts/build-offline-checker.mjs --version "${TAG}" --out dist/qorhub-check.html
+          ls -lh dist/qorhub-check.html
+
+      - name: Upload offline checker artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-offline-checker
+          path: dist/qorhub-check.html
+          if-no-files-found: error
+
   publish:
     name: Publish release assets
-    needs: build
+    needs: [build, build-offline-checker]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -116,7 +151,7 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          LC_ALL=C sha256sum qor-inspector-mcp-* > SHA256SUMS.txt
+          LC_ALL=C sha256sum qor-inspector-mcp-* qorhub-check.html > SHA256SUMS.txt
           cat SHA256SUMS.txt
           ls -lh
 
