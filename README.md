@@ -61,6 +61,28 @@ Move `qor-inspector-mcp` (or `qor-inspector-mcp.exe`) onto your `PATH`, then add
 }
 ```
 
+### Offline single-file checker (`qorhub-check.html`)
+
+Download the standalone [`qorhub-check.html`](https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2/qorhub-check.html) from the [`v2.0.0-rc.2` release](https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.2), check its SHA-256 digest, and open it directly via `file://` in any browser — it bundles the WASM kernel inline with `connect-src 'none'` and makes zero network calls:
+
+```sh
+BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
+  curl -fsSLO "$BASE/qorhub-check.html" -O "$BASE/SHA256SUMS.txt" && \
+  grep "qorhub-check.html" SHA256SUMS.txt | sha256sum -c -
+```
+
+(On macOS, replace `sha256sum -c -` with `shasum -a 256 -c -`.)
+
+### Node.js `qorhub-mcp` wrapper (`packages/qorhub-mcp`)
+
+If you prefer Node.js over manual archive downloads, [`packages/qorhub-mcp`](packages/qorhub-mcp/README.md) is a zero-dependency wrapper that downloads the matching `qor-inspector-mcp` release archive, checks its SHA-256 digest fail-closed against `SHA256SUMS.txt`, caches the binary locally, and launches `qor-inspector-mcp` over stdio.
+
+From a clone of this repository (or via `npx -y qorhub-mcp` once published to npm):
+
+```sh
+npx --yes --package=./packages/qorhub-mcp qorhub-mcp --version
+```
+
 ## Pick your path
 
 - **Track A · Developers (primary)** — [Issue a work log](docs/pilot/stage02/QUICKSTART.md) and check it with the [CLI or GitHub Action](actions/qorhub-verify/README.md). This is the v2 wedge: signed agent work, checked offline against caller-pinned keys.
