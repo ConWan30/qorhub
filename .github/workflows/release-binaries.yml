@@ -9,7 +9,7 @@ on:
       tag:
         description: "Release tag to attach prebuilt binaries and offline checker to"
         required: false
-        default: "v2.0.0-rc.2"
+        default: "v2.0.0-rc.3"
         type: string
 
 permissions:
@@ -26,18 +26,24 @@ jobs:
         include:
           - runner: ubuntu-latest
             target_label: linux-x86_64
-            bin_name: qor-inspector-mcp
-            archive_name: qor-inspector-mcp-linux-x86_64.tar.gz
+            mcp_bin_name: qor-inspector-mcp
+            mcp_archive_name: qor-inspector-mcp-linux-x86_64.tar.gz
+            cli_bin_name: qorhub
+            cli_archive_name: qorhub-linux-x86_64.tar.gz
             archive_type: tar.gz
           - runner: macos-latest
             target_label: macos-arm64
-            bin_name: qor-inspector-mcp
-            archive_name: qor-inspector-mcp-macos-arm64.tar.gz
+            mcp_bin_name: qor-inspector-mcp
+            mcp_archive_name: qor-inspector-mcp-macos-arm64.tar.gz
+            cli_bin_name: qorhub
+            cli_archive_name: qorhub-macos-arm64.tar.gz
             archive_type: tar.gz
           - runner: windows-latest
             target_label: windows-x86_64
-            bin_name: qor-inspector-mcp.exe
-            archive_name: qor-inspector-mcp-windows-x86_64.zip
+            mcp_bin_name: qor-inspector-mcp.exe
+            mcp_archive_name: qor-inspector-mcp-windows-x86_64.zip
+            cli_bin_name: qorhub.exe
+            cli_archive_name: qorhub-windows-x86_64.zip
             archive_type: zip
     runs-on: ${{ matrix.runner }}
     steps:
@@ -52,50 +58,61 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Build qor-inspector-mcp
+      - name: Build qor-inspector-mcp and qorhub CLI
         shell: bash
         run: |
           set -euo pipefail
           rustc --version
-          cargo build --locked --release -p qor-mcp-proxy --bin qor-inspector-mcp
+          cargo build --locked --release -p qor-mcp-proxy --bin qor-inspector-mcp -p qorhub-cli --bin qorhub
 
-      - name: Smoke-test binary
+      - name: Smoke-test binaries
         shell: bash
         env:
-          BIN_NAME: ${{ matrix.bin_name }}
+          MCP_BIN_NAME: ${{ matrix.mcp_bin_name }}
+          CLI_BIN_NAME: ${{ matrix.cli_bin_name }}
         run: |
           set -euo pipefail
-          "./target/release/${BIN_NAME}" --version
-          "./target/release/${BIN_NAME}" --help
+          "./target/release/${MCP_BIN_NAME}" --version
+          "./target/release/${MCP_BIN_NAME}" --help
+          "./target/release/${CLI_BIN_NAME}" --version
+          "./target/release/${CLI_BIN_NAME}" --help
 
-      - name: Package tar.gz archive
+      - name: Package tar.gz archives
         if: matrix.archive_type == 'tar.gz'
         shell: bash
         env:
-          BIN_NAME: ${{ matrix.bin_name }}
-          ARCHIVE_NAME: ${{ matrix.archive_name }}
+          MCP_BIN_NAME: ${{ matrix.mcp_bin_name }}
+          MCP_ARCHIVE_NAME: ${{ matrix.mcp_archive_name }}
+          CLI_BIN_NAME: ${{ matrix.cli_bin_name }}
+          CLI_ARCHIVE_NAME: ${{ matrix.cli_archive_name }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          tar -czf "dist/${ARCHIVE_NAME}" -C target/release "${BIN_NAME}"
-          ls -lh "dist/${ARCHIVE_NAME}"
+          tar -czf "dist/${MCP_ARCHIVE_NAME}" -C target/release "${MCP_BIN_NAME}"
+          tar -czf "dist/${CLI_ARCHIVE_NAME}" -C target/release "${CLI_BIN_NAME}"
+          ls -lh "dist/${MCP_ARCHIVE_NAME}" "dist/${CLI_ARCHIVE_NAME}"
 
-      - name: Package zip archive
+      - name: Package zip archives
         if: matrix.archive_type == 'zip'
         shell: pwsh
         env:
-          BIN_NAME: ${{ matrix.bin_name }}
-          ARCHIVE_NAME: ${{ matrix.archive_name }}
+          MCP_BIN_NAME: ${{ matrix.mcp_bin_name }}
+          MCP_ARCHIVE_NAME: ${{ matrix.mcp_archive_name }}
+          CLI_BIN_NAME: ${{ matrix.cli_bin_name }}
+          CLI_ARCHIVE_NAME: ${{ matrix.cli_archive_name }}
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "target/release/$env:BIN_NAME" -DestinationPath "dist/$env:ARCHIVE_NAME" -Force
-          Get-Item "dist/$env:ARCHIVE_NAME" | Format-List Name, Length
+          Compress-Archive -Path "target/release/$env:MCP_BIN_NAME" -DestinationPath "dist/$env:MCP_ARCHIVE_NAME" -Force
+          Compress-Archive -Path "target/release/$env:CLI_BIN_NAME" -DestinationPath "dist/$env:CLI_ARCHIVE_NAME" -Force
+          Get-Item "dist/$env:MCP_ARCHIVE_NAME", "dist/$env:CLI_ARCHIVE_NAME" | Format-List Name, Length
 
-      - name: Upload release artifact
+      - name: Upload release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-${{ matrix.target_label }}
-          path: dist/${{ matrix.archive_name }}
+          path: |
+            dist/${{ matrix.mcp_archive_name }}
+            dist/${{ matrix.cli_archive_name }}
           if-no-files-found: error
 
   build-offline-checker:
@@ -151,7 +168,7 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          LC_ALL=C sha256sum qor-inspector-mcp-* qorhub-check.html > SHA256SUMS.txt
+          LC_ALL=C sha256sum qor-inspector-mcp-* qorhub-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
           ls -lh
 

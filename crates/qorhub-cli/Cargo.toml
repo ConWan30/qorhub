@@ -1,0 +1,18 @@
+[package]
+name = "qorhub-cli"
+version = "2.0.0-rc.3"
+edition.workspace = true
+license.workspace = true
+rust-version = "1.88"
+description = "Offline FIPS 204 ML-DSA-65 receipt signing and checking CLI for QorHub"
+publish = false
+
+[[bin]]
+name = "qorhub"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.23"
+fips204 = { workspace = true, features = ["ml-dsa-65", "default-rng"] }
+sha2.workspace = true
+zeroize.workspace = true

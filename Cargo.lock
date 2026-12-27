@@ -692,6 +692,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "qorhub-cli"
+version = "2.0.0-rc.3"
+dependencies = [
+ "base64",
+ "fips204",
+ "sha2 0.10.9",
+ "zeroize",
+]
+
+[[package]]
 name = "qorlounge-d"
 version = "0.1.0"
 dependencies = [
@@ -742,6 +752,9 @@ name = "rand_core"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
+dependencies = [
+ "getrandom 0.2.17",
+]
 
 [[package]]
 name = "rand_core"
