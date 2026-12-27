@@ -4,15 +4,26 @@
 
 QorHub is an open, offline **Post-Quantum Cryptographic Agent Security Verification Standard**. One Rust `no_std` kernel (`qor-verify-core`) checks signed agent work logs, receipts and bundles identically in a browser, in Python, in C and on constrained targets — with post-quantum hybrid signatures (IETF RFC 10073 `mldsa65-ed25519-sha512`), DSSE envelopes, hardened canonical JSON, Merkle session seals and graded machine verdicts that state exactly what was checked. It can’t decide who won, judge fair play, approve a change or confirm someone’s identity.
 
-The normative text is the [QorHub v2 Standard](docs/architecture/QORHUB_V2_STANDARD.md) (§1.1 strategic positioning, §2.4 graded verdicts and honest limits). Verification runs on your device or in your CI: no account, no upload, no hosted trust surface — the retired `qorhub.apps.grok.bot` service is no longer part of the trust story. Match records and QorTrio telemetry continue as a secondary Phase 3 physical-telemetry showcase on the same kernel.
+The normative text is the [QorHub v2 Standard](docs/architecture/QORHUB_V2_STANDARD.md) (§1.1 strategic positioning, §2.4 graded verdicts and honest limits). Verification runs on your device or in your CI: no account, no upload, no hosted trust surface. Match records and QorTrio telemetry continue as a secondary Phase 3 physical-telemetry showcase on the same kernel.
 
 ## Try it in 60 seconds
 
 [Start here](https://conwan30.github.io/qorhub/). Tap **Start here** to check the original sample. Look for **PASS**, then tap **Now change it**. The edited copy fails with `BAD_SIGNATURE`. No install or upload.
 
-### Install `qor-inspector-mcp` (prebuilt binaries)
+### Install `qorhub` CLI & `qor-inspector-mcp` (prebuilt binaries)
 
-Download a prebuilt read-only MCP stdio binary from the [`v2.0.0-rc.2` release](https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.2) (no Rust toolchain needed):
+Download prebuilt `qorhub` CLI or read-only `qor-inspector-mcp` stdio binaries from the [`v2.0.0-rc.3` release](https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.3) (no Rust toolchain needed). Both `qorhub` and `qor-inspector-mcp` ship for Linux (`x86_64`), macOS (`arm64`), and Windows (`x86_64`) with `SHA256SUMS.txt`.
+
+**Linux `qorhub` CLI (x86_64):**
+
+```sh
+BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.3" && \
+  curl -fsSLO "$BASE/qorhub-linux-x86_64.tar.gz" -O "$BASE/SHA256SUMS.txt" && \
+  grep "qorhub-linux-x86_64.tar.gz" SHA256SUMS.txt | sha256sum -c - && \
+  tar -xzf qorhub-linux-x86_64.tar.gz && ./qorhub --version
+```
+
+**`qor-inspector-mcp` archives:**
 
 - **Linux (x86_64)** — `qor-inspector-mcp-linux-x86_64.tar.gz`
 - **macOS (Apple Silicon / arm64)** — `qor-inspector-mcp-macos-arm64.tar.gz`
@@ -22,7 +33,7 @@ Download a prebuilt read-only MCP stdio binary from the [`v2.0.0-rc.2` release](
 **Linux (x86_64):**
 
 ```sh
-BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
+BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.3" && \
   curl -fsSLO "$BASE/qor-inspector-mcp-linux-x86_64.tar.gz" -O "$BASE/SHA256SUMS.txt" && \
   grep "qor-inspector-mcp-linux-x86_64.tar.gz" SHA256SUMS.txt | sha256sum -c - && \
   tar -xzf qor-inspector-mcp-linux-x86_64.tar.gz && ./qor-inspector-mcp --version
@@ -31,7 +42,7 @@ BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
 **macOS (arm64):**
 
 ```sh
-BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
+BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.3" && \
   curl -fsSLO "$BASE/qor-inspector-mcp-macos-arm64.tar.gz" -O "$BASE/SHA256SUMS.txt" && \
   grep "qor-inspector-mcp-macos-arm64.tar.gz" SHA256SUMS.txt | shasum -a 256 -c - && \
   tar -xzf qor-inspector-mcp-macos-arm64.tar.gz && ./qor-inspector-mcp --version
@@ -40,7 +51,7 @@ BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
 **Windows (PowerShell):**
 
 ```powershell
-$base = "https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2"
+$base = "https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.3"
 Invoke-WebRequest "$base/qor-inspector-mcp-windows-x86_64.zip" -OutFile qor-inspector-mcp-windows-x86_64.zip
 Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
 $expected = (Select-String "qor-inspector-mcp-windows-x86_64.zip" SHA256SUMS.txt).Line.Split()[0]
@@ -63,10 +74,10 @@ Move `qor-inspector-mcp` (or `qor-inspector-mcp.exe`) onto your `PATH`, then add
 
 ### Offline single-file checker (`qorhub-check.html`)
 
-Download the standalone [`qorhub-check.html`](https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2/qorhub-check.html) from the [`v2.0.0-rc.2` release](https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.2), check its SHA-256 digest, and open it directly via `file://` in any browser — it bundles the WASM kernel inline with `connect-src 'none'` and makes zero network calls:
+Download the standalone [`qorhub-check.html`](https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.3/qorhub-check.html) from the [`v2.0.0-rc.3` release](https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.3), check its SHA-256 digest, and open it directly via `file://` in any browser — it bundles the WASM kernel inline with `connect-src 'none'` and makes zero network calls:
 
 ```sh
-BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.2" && \
+BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.3" && \
   curl -fsSLO "$BASE/qorhub-check.html" -O "$BASE/SHA256SUMS.txt" && \
   grep "qorhub-check.html" SHA256SUMS.txt | sha256sum -c -
 ```
@@ -82,6 +93,13 @@ From a clone of this repository (or via `npx -y qorhub-mcp` once published to np
 ```sh
 npx --yes --package=./packages/qorhub-mcp qorhub-mcp --version
 ```
+
+### Ecosystem integrations (zero external dependencies)
+
+- **[ConWan30/qorhub-action](https://github.com/ConWan30/qorhub-action)** (`@v1`) — GitHub Action PR gate that checks ML-DSA-65 receipts and separation of duties using the prebuilt `v2.0.0-rc.3` `qorhub` CLI with SHA-256 digest checks.
+- **[ConWan30/qorhub-hooks](https://github.com/ConWan30/qorhub-hooks)** — Automatic receipt hooks for Claude Code (`Stop`) and Codex CLI (`notify`).
+- **[ConWan30/qorhub-py-agents](https://github.com/ConWan30/qorhub-py-agents)** — Stdlib-only Python SDK for LangGraph, CrewAI, and OpenAI Agents SDK handoffs.
+- **[ConWan30/qorhub-openfactory](https://github.com/ConWan30/qorhub-openfactory)** — Multi-agent receipt adapter for OpenFactory workflows.
 
 ## Pick your path
 
@@ -167,9 +185,9 @@ Package multi-layer match artifacts (`qor-receipt/v0`, optional `qortrio.sidecar
 - [actions/qorhub-verify/README.md](actions/qorhub-verify/README.md): portable offline GitHub Action and local CLI (`scripts/qorhub_check.sh`) with `--mode bundle` support.
 - [Try the verifier](https://conwan30.github.io/qorhub/check/) (or local [web/check/index.html](web/check/index.html)): zero-upload browser verifier; coupled bundle checks report caller-pinned cryptographic/coupling results (`ABSTAIN_UNCERTAIN` and `PARTIAL` stay distinct from `PASS`), do not grant operational `ACCEPT` or replace full log-rollback checks, and do not identify who operated a controller or machine.
 
-### Waves W1–W5 & Phase 2A (`v2.0.0-rc.2`)
+### Waves W1–W5 & Phase 2A (`v2.0.0-rc.3`)
 
-The `v2.0.0-rc.2` release candidate expands the offline v2 kernel, agent-to-agent transport, OS sandbox boundary, multi-backend adversarial suite, and read-only MCP inspection surface:
+The `v2.0.0-rc.3` release candidate expands the offline v2 kernel, agent-to-agent transport, OS sandbox boundary, multi-backend adversarial suite, and read-only MCP inspection surface:
 
 - **Wave W1 — Signed Git Outbox & Split-View Spine (`qor.lounge.inbox.v1`):** [crates/qor-lounge-a2a/](crates/qor-lounge-a2a/), [crates/qorlounge-d/](crates/qorlounge-d/), and [crates/qor-verify-core/](crates/qor-verify-core/) implement signed Git outbox transport (`refs/heads/qor/outbox/<seat>`), C2SP witness checks, and fail-closed split-view and rollback quarantine.
 - **Wave W2 — Base-Pinned SoD Gate & Offline `qor.bundle.v2` `/check/`:** Base-pinned separation-of-duties enforcement (`sod_gate`) and offline `qor.bundle.v2` checking in the static `web/check/` (`connect-src 'none'`) browser workbench.
