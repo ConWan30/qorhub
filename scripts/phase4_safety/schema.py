@@ -143,8 +143,9 @@ JOB_SPECS: Dict[str, Dict[str, Any]] = {
             "--test", "vectors",
             "--test", "fuzz_corpus_replay",
             "--test", "hash_stamp_v1",
+            "--test", "adversarial_v1",
         ),
-        "description": "Miri undefined-behavior check on qor-verify-core parser and corpus replay tests",
+        "description": "Miri undefined-behavior check on qor-verify-core parser, corpus replay, and adversarial v1 tests",
     },
     "miri_core_v1_artifacts": {
         "category": "miri",
@@ -155,8 +156,9 @@ JOB_SPECS: Dict[str, Dict[str, Any]] = {
             "--test", "witness_v0",
             "--test", "sidecar_v1",
             "--test", "bundle_v1",
+            "--test", "bundle_v2",
         ),
-        "description": "Miri undefined-behavior check on qor-verify-core v1 chain, witness, sidecar, and bundle tests",
+        "description": "Miri undefined-behavior check on qor-verify-core chain, witness, sidecar, and bundle tests",
     },
     "miri_core_v2_crypto": {
         "category": "miri",
@@ -189,8 +191,11 @@ JOB_SPECS: Dict[str, Dict[str, Any]] = {
         "category": "miri",
         "satisfies_continuous_fuzz": False,
         "crate": "qor-verify-core",
-        "cargo_args": ("--test", "sd_jwt_v2",),
-        "description": "Miri undefined-behavior check on qor-verify-core SD-JWT v2 tests",
+        "cargo_args": (
+            "--test", "sd_jwt_v2",
+            "--test", "wave_w1_outbox_spine",
+        ),
+        "description": "Miri undefined-behavior check on qor-verify-core SD-JWT v2 and outbox spine tests",
     },
     "miri_a2a_ext": {
         "category": "miri",
@@ -199,22 +204,29 @@ JOB_SPECS: Dict[str, Dict[str, Any]] = {
         "cargo_args": (
             "--lib",
             "--test", "extension_tests",
+            "--test", "outbox_tests",
         ),
-        "description": "Miri undefined-behavior check on qor-lounge-a2a unit and extension tests",
+        "description": "Miri undefined-behavior check on qor-lounge-a2a unit, extension, and outbox tests",
     },
     "miri_a2a_taint": {
         "category": "miri",
         "satisfies_continuous_fuzz": False,
         "crate": "qor-lounge-a2a",
-        "cargo_args": ("--test", "swarm_taint_tests",),
-        "description": "Miri undefined-behavior check on qor-lounge-a2a swarm taint tests",
+        "cargo_args": (
+            "--test", "swarm_taint_tests",
+            "--test", "w4_sc01_02_03_dual_plane_taint",
+        ),
+        "description": "Miri undefined-behavior check on qor-lounge-a2a swarm and dual-plane taint tests",
     },
     "miri_a2a_sod_gate": {
         "category": "miri",
         "satisfies_continuous_fuzz": False,
         "crate": "qor-lounge-a2a",
-        "cargo_args": ("--test", "sod_gate_tests",),
-        "description": "Miri undefined-behavior check on qor-lounge-a2a SoD gate tests",
+        "cargo_args": (
+            "--test", "sod_gate_tests",
+            "--test", "w3_sc03_sod_mandate_chain",
+        ),
+        "description": "Miri undefined-behavior check on qor-lounge-a2a SoD gate and mandate chain tests",
     },
     "asan_lsan_native_ffi": {
         "category": "sanitizer",

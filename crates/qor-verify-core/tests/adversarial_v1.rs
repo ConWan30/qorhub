@@ -61,6 +61,10 @@ fn w5_sc01_rust_adversarial_v1_corpus_passes_and_meets_budgets() {
                 o.id, o.name, o.verdict, o.error, o.expected_verdict, o.expected_error
             ));
         }
+        // Miri interprets every instruction ~100x slower than native; keep
+        // memory budget and outcome checks active under Miri without flaking
+        // on wall-clock timing.
+        #[cfg(not(miri))]
         assert!(
             cpu_us <= o.max_cpu_us,
             "{} exceeded cpu budget: {}us > {}us",
