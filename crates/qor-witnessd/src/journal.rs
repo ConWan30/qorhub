@@ -157,7 +157,8 @@ impl Journal {
         let mut f = OpenOptions::new().create(true).append(true).open(&self.path)?;
         f.write_all(&entry_line(&e))?;
         f.sync_all()?;
-        #[cfg(unix)]
+        // Miri supports syncing files but not directory descriptors.
+        #[cfg(all(unix, not(miri)))]
         if let Some(dir) = self.path.parent() {
             if let Ok(d) = File::open(dir) {
                 let _ = d.sync_all();
