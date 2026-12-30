@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qor.memory.ledger.v1.schema.json",
+  "title": "qor.memory.ledger.v1",
+  "description": "Append-only Memory Ledger entry. Raw memory is never stored on this record; content_digest commits to the private payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "ledger_id",
+    "seq",
+    "op",
+    "prev_hash",
+    "signer",
+    "timestamp",
+    "alg",
+    "alg_id",
+    "pk",
+    "sig",
+    "taint"
+  ],
+  "properties": {
+    "schema": {"const": "qor.memory.ledger.v1"},
+    "ledger_id": {"type": "string", "minLength": 1},
+    "seq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "op": {"type": "string", "enum": ["genesis", "add", "update", "revoke", "quarantine"]},
+    "prev_hash": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      ]
+    },
+    "entry_id": {"type": "string", "minLength": 1},
+    "content_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "taint": {"type": "boolean"},
+    "taint_label": {
+      "type": "string",
+      "enum": [
+        "TRUSTED_OPERATOR",
+        "USER_DIRECT",
+        "ZKTLS_AUTHENTICATED_WEB",
+        "UNTRUSTED_EXTERNAL",
+        "QUARANTINED_CONFLICT"
+      ]
+    },
+    "privacy": {"type": "string", "enum": ["private", "exportable"]},
+    "target_entry_id": {"type": "string", "minLength": 1},
+    "target_seq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "reason": {"type": "string"},
+    "signer": {"type": "string", "pattern": "^qorkey:sha256:[0-9a-f]{64}$"},
+    "timestamp": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "alg": {"type": "string", "enum": ["ml-dsa-65", "mldsa65-ed25519-sha512"]},
+    "alg_id": {"type": "integer", "enum": [258, 513]},
+    "pk": {"type": "string", "pattern": "^[0-9a-f]+$"},
+    "sig": {"type": "string", "pattern": "^[0-9a-f]+$"}
+  }
+}

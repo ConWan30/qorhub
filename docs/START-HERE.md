@@ -16,6 +16,7 @@ The sample uses an example key. For real records, get the expected key from a so
 | [Bundle](specs/QOR-BUNDLE-V1.md) | Check that several signed records belong together. |
 | Key manifest | Supply the keys you trust for each part of a bundle. |
 | Hash stamp | Compare a signed fingerprint with a particular record. |
+| [Memory Ledger](specs/v2/QOR_MEMORY_LEDGER_V1.md) | Verify private agent memory integrity from a `memory_ledger_head` digest. |
 
 ## Which tool should I use?
 

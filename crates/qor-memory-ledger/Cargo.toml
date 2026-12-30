@@ -1,0 +1,27 @@
+[package]
+name = "qor-memory-ledger"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version = "1.88"
+publish = false
+description = "Factory-neutral offline Memory Ledger v0: hash-chained, payload-private agent memory with taint, rollback, and selective export"
+
+[lib]
+name = "qor_memory_ledger"
+path = "src/lib.rs"
+
+[[bin]]
+name = "qor-memory-ledger"
+path = "src/bin/qor-memory-ledger.rs"
+
+[dependencies]
+qor-verify-core = { path = "../qor-verify-core" }
+ed25519-dalek = { workspace = true }
+fips204 = { workspace = true, features = ["ml-dsa-65", "default-rng"] }
+getrandom = "0.2"
+sha2.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+qor-verify-core = { path = "../qor-verify-core" }
