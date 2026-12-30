@@ -2,6 +2,11 @@
 
 All notable changes to QorHub are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Memory Ledger v0 (`qor.memory.ledger.v1`):** Append-only hash-chained agent memory ledger in `crates/qor-memory-ledger`, with payload-private `content_digest`s, provenance/taint at birth, fail-closed offline verification, rollback quarantine, taint-aware recall, and selective portable export. Default signatures use `mldsa65-ed25519-sha512`; `ml-dsa-65` is also accepted. Spec: `docs/specs/v2/QOR_MEMORY_LEDGER_V1.md`.
+
 ## [2.0.0-rc.2] - 2026-12-25
 
 ### Added

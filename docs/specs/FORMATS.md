@@ -15,6 +15,7 @@ Paths in the vector column are relative to [Stage 01 samples](../../web/check/sa
 | [`qorhub.keys.v1`](QOR-BUNDLE-V1.md#2-caller-pinned-key-manifest-qorhubkeysv1) | EXPERIMENTAL | `bundle-keys-manifest.json`, `bundle-manifest-fingerprint.txt` | Supplying trusted keys by role for a bundle. |
 | [`qortime.aux.hash_stamp.v1`](QOR-BUNDLE-V1.md#3-qortime-auxiliary-hash-stamp-qortimeauxhash_stampv1) | EXPERIMENTAL | Stamp inside `bundle-match-pass.json` and `bundle-match-tampered.json`, [stamp cases](../../crates/qor-verify-core/tests/hash_stamp_v1.rs) | Checking a signature over a record fingerprint. |
 | [Observatory displays, SVG and Markdown cards](../../web/check/check-core.js) · no wire schema | EXPERIMENTAL | [Page rendering cases](../../web/check/tests/test_check.mjs) | Sharing a human-readable result with its limits. |
+| [`qor.memory.ledger.v1`](v2/QOR_MEMORY_LEDGER_V1.md) | EXPERIMENTAL | [Memory Ledger tests](../../crates/qor-memory-ledger/tests/ledger.rs) | Committing private agent memory to a verifiable `memory_ledger_head`. |
 
 ## Change policy
 

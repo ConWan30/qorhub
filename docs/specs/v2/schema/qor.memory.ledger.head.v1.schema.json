@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qorhub.dev/specs/v2/schema/qor.memory.ledger.head.v1.schema.json",
+  "title": "qor.memory.ledger.head.v1",
+  "description": "Tip sidecar for a Memory Ledger. memory_ledger_head is SHA-256 of the canonical signed tip entry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "ledger_id", "seq", "memory_ledger_head", "alg", "signer"],
+  "properties": {
+    "schema": {"const": "qor.memory.ledger.head.v1"},
+    "ledger_id": {"type": "string", "minLength": 1},
+    "seq": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "memory_ledger_head": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "alg": {"type": "string", "enum": ["ml-dsa-65", "mldsa65-ed25519-sha512"]},
+    "signer": {"type": "string", "pattern": "^qorkey:sha256:[0-9a-f]{64}$"}
+  }
+}
