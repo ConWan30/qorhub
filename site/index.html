@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QorHub — Offline post-quantum verification for signed agent work</title>
+  <meta name="description" content="QorHub is an open, offline post-quantum cryptographic verification standard. It checks signed agent work logs, receipts, and bundles on your device or in CI against keys you pin yourself. No account and no upload.">
+  <meta name="theme-color" content="#08090a">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+  <link rel="canonical" href="https://conwan30.github.io/qorhub/">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="QorHub">
+  <meta property="og:title" content="QorHub — Offline post-quantum verification for signed agent work">
+  <meta property="og:description" content="Check signed agent work logs, receipts, and bundles locally against caller-pinned keys. Hybrid post-quantum signatures, DSSE envelopes, and fail-closed merge gates.">
+  <meta property="og:url" content="https://conwan30.github.io/qorhub/">
+  <meta property="og:image" content="https://conwan30.github.io/qorhub/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="QorHub — Offline post-quantum verification for signed agent work">
+  <meta name="twitter:description" content="Open, offline verification for signed agent work. No account. No upload.">
+  <meta name="twitter:image" content="https://conwan30.github.io/qorhub/assets/og.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "QorHub",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux, macOS, Windows, WebAssembly",
+    "url": "https://conwan30.github.io/qorhub/",
+    "codeRepository": "https://github.com/ConWan30/qorhub",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "description": "Open, offline post-quantum cryptographic verification standard for signed agent work logs, receipts, and bundles.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "isRelatedTo": [
+      { "@type": "SoftwareApplication", "name": "QorTime", "url": "https://qortime.com/" },
+      { "@type": "SoftwareSourceCode", "name": "qorhub-openfactory", "codeRepository": "https://github.com/ConWan30/qorhub-openfactory" }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" data-nav>
+    <div class="nav__inner">
+      <a class="brand" href="#top" aria-label="QorHub home">
+        <img src="assets/qorhub-mark.svg" width="30" height="30" alt="">
+        <span>QorHub</span>
+      </a>
+      <nav class="nav__links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#flow">How it works</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#limits">Limits</a>
+      </nav>
+      <a class="nav__cta" href="https://conwan30.github.io/qorhub/check/">Check a record</a>
+      <button class="nav__toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+    <nav class="nav__sheet" id="mobile-nav" data-nav-sheet hidden aria-label="Mobile">
+      <a href="#features">Features</a>
+      <a href="#flow">How it works</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#limits">Limits</a>
+      <a class="nav__cta" href="https://conwan30.github.io/qorhub/check/">Check a record</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="kicker"><i aria-hidden="true"></i> Open verification standard · Apache-2.0</p>
+        <h1 id="hero-title">Check signed agent work <span class="muted">before you trust it.</span></h1>
+        <p class="lede">QorHub is an open, offline post-quantum cryptographic verification standard. One Rust <code>no_std</code> kernel checks signed work logs, receipts, and bundles the same way in a browser, in Python, in C, and on constrained targets.</p>
+        <div class="ctas">
+          <a class="btn" href="#quickstart">Install and quickstart</a>
+          <a class="btn ghost" href="https://github.com/ConWan30/qorhub">View on GitHub</a>
+        </div>
+        <p class="hero-note">Already have a record? <a href="https://conwan30.github.io/qorhub/">Try the 60-second demo</a> or open the <a href="https://conwan30.github.io/qorhub/check/">browser workbench</a>.</p>
+        <div class="facts" aria-label="Operating facts from the project docs">
+          <div><b>No account</b><span>Verification stays on your device or in CI</span></div>
+          <div><b>Caller-pinned keys</b><span>You choose the public keys you trust</span></div>
+          <div><b>Graded verdicts</b><span>A pass states exactly what was checked</span></div>
+        </div>
+      </div>
+
+      <aside class="hero-card" aria-label="Example signed receipt card">
+        <div class="hero-card__head">
+          <div>
+            <h2>Example handover receipt</h2>
+            <p class="hero-card__id">qorhub-openfactory · ML-DSA-65</p>
+          </div>
+          <span class="chip chip--pass"><i aria-hidden="true"></i>CHAIN CHECK</span>
+        </div>
+        <div class="receipt-rows">
+          <div class="receipt-row"><span>Builder</span><code>signs the reviewed tree</code></div>
+          <div class="receipt-row"><span>Reviewer</span><code>must use a distinct key</code></div>
+          <div class="receipt-row"><span>Gate</span><code>fail-closed on missing proof</code></div>
+          <div class="receipt-row"><span>Verdict</span><code>CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED</code></div>
+        </div>
+        <div class="hero-card__foot">
+          <span>Illustration of documented gate fields</span>
+          <span class="chip chip--limit">SCOPE SHOWN</span>
+        </div>
+      </aside>
+    </section>
+
+    <div class="weave" aria-hidden="true"></div>
+
+    <section class="wrap section" id="features" aria-labelledby="features-title">
+      <p class="eyebrow reveal">What is implemented</p>
+      <h2 class="section-title reveal" id="features-title">Checks that stay local, explicit, and fail closed.</h2>
+      <p class="section-copy reveal">Every item below is described in the QorHub or QorHub OpenFactory repositories. Release-candidate and alpha labels stay attached where the docs use them.</p>
+      <div class="grid-3">
+        <article class="card feature-card reveal">
+          <span class="chip chip--limit">Core v2 · rc.3</span>
+          <h3>Hybrid post-quantum signatures</h3>
+          <p>The v2 kernel verifies IETF RFC 10073 <code>mldsa65-ed25519-sha512</code> hybrid signatures and FIPS 204 ML-DSA-65. Unrecognized algorithms fail closed. There is no silent downgrade.</p>
+          <p class="meta">qor-verify-core · browser, CLI, Python, C</p>
+        </article>
+        <article class="card feature-card reveal">
+          <span class="chip chip--limit">DSSE · in-toto</span>
+          <h3>Signed envelopes and attestations</h3>
+          <p>Core v2 checks DSSE envelopes with hardened canonical JSON. OpenFactory receipts can carry optional in-toto Statement v1 fields and a DSSE view while still verifying on the ML-DSA-65 path.</p>
+          <p class="meta">qor.dsse.v2 · receipt/v2</p>
+        </article>
+        <article class="card feature-card reveal">
+          <span class="chip chip--limit">Merge gate</span>
+          <h3>Separation of duties</h3>
+          <p>The OpenFactory adapter and QorHub Action check that builder and reviewer keys are distinct, that receipts match the current tree, and that a missing review blocks the merge.</p>
+          <p class="meta">qorhub-gate · qorhub-action@v1</p>
+        </article>
+        <article class="card feature-card reveal">
+          <span class="chip chip--alpha">Experimental</span>
+          <h3>Memory Ledger v0</h3>
+          <p>A factory-neutral hash-chained memory log keeps raw memory in a local private store. Signed entries carry a content digest, provenance, taint, and <code>prev_hash</code>. The tip digest can travel with a passport or receipt.</p>
+          <p class="meta">qor.memory.ledger.v1</p>
+        </article>
+        <article class="card feature-card reveal">
+          <span class="chip chip--alpha">Passport v0 · alpha</span>
+          <h3>Agent Passport</h3>
+          <p>OpenFactory Agent Passport v0 binds an agent’s ML-DSA-65 key to a principal, a root capability digest, declared model identity, and optional verifier stamps. Hybrid passport signatures are future work.</p>
+          <p class="meta">qorhub-openfactory · passport v0</p>
+        </article>
+        <article class="card feature-card reveal">
+          <span class="chip chip--alpha">Adapter · alpha</span>
+          <h3>OpenFactory integration</h3>
+          <p>The zero-fork adapter wraps OpenFactory workers, writes signed handovers to Git refs, and runs a fail-closed gate against a base-pinned policy. Live agent orchestration is still marked unverified in that repository.</p>
+          <p class="meta">ConWan30/qorhub-openfactory</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap section section--tight" id="flow" aria-labelledby="flow-title">
+      <p class="eyebrow reveal">How it works</p>
+      <h2 class="section-title reveal" id="flow-title">Builder, receipt, reviewer, gate, merge.</h2>
+      <p class="section-copy reveal">The OpenFactory demo encodes this path with scripted workers. A passing gate confirms signatures, distinct keys, and tree integrity. It does not grade review quality.</p>
+      <div class="flow reveal" aria-label="Documented agent handover flow">
+        <div class="flow__track">
+          <div class="flow__beam" aria-hidden="true"></div>
+          <article class="flow__step">
+            <p class="flow__n">01 · BUILD</p>
+            <h3>Builder</h3>
+            <p>A builder seat finishes work and signs an ML-DSA-65 receipt for the current Git snapshot.</p>
+          </article>
+          <article class="flow__step">
+            <p class="flow__n">02 · SIGN</p>
+            <h3>Signed receipt</h3>
+            <p>The receipt lives on a local Git ref outside the code diff. Changing the tree after signing requires a new receipt.</p>
+          </article>
+          <article class="flow__step">
+            <p class="flow__n">03 · REVIEW</p>
+            <h3>Reviewer</h3>
+            <p>A distinct reviewer key signs the same snapshot. The same key on both seats fails with <code>FAIL_SELF_APPROVAL_SAME_SIGNER</code>.</p>
+          </article>
+          <article class="flow__step">
+            <p class="flow__n">04 · GATE</p>
+            <h3>Gate</h3>
+            <p><code>qorhub-gate</code> checks signatures, handover digests, authorized seats, and policy. Missing proof blocks.</p>
+          </article>
+          <article class="flow__step">
+            <p class="flow__n">05 · MERGE</p>
+            <h3>Merge</h3>
+            <p>A pass can make a change ready for merge. The workflow alone cannot enforce branch protection.</p>
+          </article>
+        </div>
+        <p class="flow-note">Demo outcomes from the OpenFactory README: missing review blocks; a distinct reviewer can pass; a later edit fails tree-drift checks; shared keys fail closed.</p>
+      </div>
+    </section>
+
+    <section class="wrap section" id="how" aria-labelledby="how-title">
+      <p class="eyebrow reveal">Verification path</p>
+      <h2 class="section-title reveal" id="how-title">Issue locally. Check anywhere the kernel runs.</h2>
+      <div class="steps">
+        <article class="step reveal">
+          <p class="n">01</p>
+          <div>
+            <h3>Pin the keys you trust</h3>
+            <p>Generate seat or log keys offline. Share public-key fingerprints through a separate trusted channel. Private keys stay out of the repository.</p>
+          </div>
+        </article>
+        <article class="step reveal">
+          <p class="n">02</p>
+          <div>
+            <h3>Sign the work</h3>
+            <p>Builders and reviewers sign hops, receipts, or OpenFactory handovers. Optional Memory Ledger entries keep raw memory private and publish only a tip digest.</p>
+          </div>
+        </article>
+        <article class="step reveal">
+          <p class="n">03</p>
+          <div>
+            <h3>Check with the same kernel</h3>
+            <p>Use the browser workbench, the <code>qorhub</code> CLI, the GitHub Action, or the read-only inspector MCP server. The kernel reports a graded verdict for the bytes it actually checked.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <div class="weave" aria-hidden="true"></div>
+
+    <section class="wrap section" id="quickstart" aria-labelledby="quickstart-title">
+      <p class="eyebrow reveal">Quickstart</p>
+      <h2 class="section-title reveal" id="quickstart-title">Start from the published docs.</h2>
+      <p class="section-copy reveal">These commands are copied from the QorHub and OpenFactory READMEs. Prebuilt binaries are published on the <a href="https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.3">v2.0.0-rc.3</a> release.</p>
+      <div class="install">
+        <article class="reveal">
+          <header>
+            <h3>60-second browser demo</h3>
+            <span class="chip chip--limit">NO INSTALL</span>
+          </header>
+          <pre>Open https://conwan30.github.io/qorhub/
+Tap Start here and look for PASS.
+Tap Now change it. The edited copy fails with BAD_SIGNATURE.</pre>
+          <p>No account, no upload, no install. Sample keys are for practice only.</p>
+        </article>
+        <article class="reveal">
+          <header>
+            <h3>Linux qorhub CLI · x86_64</h3>
+            <span class="chip chip--limit">v2.0.0-rc.3</span>
+          </header>
+          <pre>BASE="https://github.com/ConWan30/qorhub/releases/download/v2.0.0-rc.3" &amp;&amp; \
+  curl -fsSLO "$BASE/qorhub-linux-x86_64.tar.gz" -O "$BASE/SHA256SUMS.txt" &amp;&amp; \
+  grep "qorhub-linux-x86_64.tar.gz" SHA256SUMS.txt | sha256sum -c - &amp;&amp; \
+  tar -xzf qorhub-linux-x86_64.tar.gz &amp;&amp; ./qorhub --version</pre>
+          <p>macOS arm64 and Windows x86_64 archives, plus the read-only <code>qor-inspector-mcp</code> server, are listed in the QorHub README.</p>
+        </article>
+        <article class="reveal">
+          <header>
+            <h3>OpenFactory adapter demo</h3>
+            <span class="chip chip--alpha">EXPERIMENTAL</span>
+          </header>
+          <pre>git clone --branch v0.1.0-alpha.1 https://github.com/ConWan30/qorhub-openfactory.git
+cd qorhub-openfactory
+npm run demo</pre>
+          <p>Requires Git, Node.js 18+, and QorHub 2.0.0-rc.3 on PATH or in <code>QORHUB_BIN</code>. The current adapter README labels the release experimental v0.2.0-alpha.1.</p>
+        </article>
+      </div>
+      <div class="links-row reveal">
+        <a href="https://github.com/ConWan30/qorhub">QorHub GitHub</a>
+        <a href="https://github.com/ConWan30/qorhub-openfactory">OpenFactory adapter</a>
+        <a href="https://github.com/ConWan30/qorhub/blob/main/docs/pilot/stage02/QUICKSTART.md">Stage 02 quickstart</a>
+        <a href="https://conwan30.github.io/qorhub/check/">Browser workbench</a>
+      </div>
+    </section>
+
+    <section class="wrap section" id="limits" aria-labelledby="limits-title">
+      <p class="eyebrow reveal">Honest limits</p>
+      <h2 class="section-title reveal" id="limits-title">A valid signature checks signed bytes.</h2>
+      <div class="limits reveal">
+        <p>QorHub cannot decide who won, judge fair play, approve a change, or confirm someone’s identity. A passing check states what matched.</p>
+        <ul>
+          <li>The browser workbench checks the cryptographic chain. Full log replay is required for an operational <code>ACCEPT</code>.</li>
+          <li>An OpenFactory pass can be <code>CRYPTOGRAPHIC_CHAIN_VALID_UNANCHORED</code>. That verdict does not by itself anchor receipts to an external transparency log.</li>
+          <li>Two keys may belong to one operator. A signed verdict cannot establish review quality or independent control of the keys.</li>
+          <li>Declared model family and taint labels are signed claims. They do not remotely attest live model weights.</li>
+          <li>Memory Ledger v0 and Agent Passport v0 are experimental. Passport v0 uses ML-DSA-65 only.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap section" id="family" aria-labelledby="family-title">
+      <p class="eyebrow reveal">Related work</p>
+      <h2 class="section-title reveal" id="family-title">Sibling tools and cited papers.</h2>
+      <div class="grid-2">
+        <article class="card reveal">
+          <h3>QorTime</h3>
+          <p>QorTime makes match records. Anyone can use QorHub to check them. The QorTime site covers capture, hash stamps, and browser receipt checks.</p>
+          <p class="meta"><a href="https://conwan30.github.io/qortime">conwan30.github.io/qortime</a> · <a href="https://qortime.com/">qortime.com</a></p>
+        </article>
+        <article class="card reveal">
+          <h3>VAPI paper</h3>
+          <p>The Zenodo record is the VAPI whitepaper on verifiable controller-input provenance for competitive gaming. It is related family research, not the QorHub normative standard.</p>
+          <p class="meta"><a href="https://doi.org/10.5281/zenodo.18966169">doi.org/10.5281/zenodo.18966169</a></p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer__top">
+        <a class="brand" href="#top">
+          <img src="assets/qorhub-mark.svg" width="28" height="28" alt="">
+          <span>QorHub</span>
+        </a>
+        <nav aria-label="Footer">
+          <a href="https://github.com/ConWan30/qorhub">GitHub</a>
+          <a href="https://github.com/ConWan30/qorhub-openfactory">OpenFactory</a>
+          <a href="https://conwan30.github.io/qorhub/check/">Workbench</a>
+          <a href="https://qortime.com/">QorTime</a>
+          <a href="llms.txt">llms.txt</a>
+        </nav>
+      </div>
+      <div class="footer__bottom">
+        <p>Apache-2.0 · Offline verification · This marketing page is unpublished pending owner review.</p>
+        <p>A pass is not an approval, a ruling, or an identity check.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="vendor/motion.js" defer></script>
+  <script src="js/site.js" defer></script>
+</body>
+</html>
