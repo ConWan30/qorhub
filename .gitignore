@@ -5,3 +5,6 @@ target/
 
 # Staged /check build output (scripts/build_check_page.sh)
 web/check/generated/
+
+# Combined GitHub Pages artifact (scripts/stage_pages.sh)
+_site/

@@ -5,7 +5,15 @@
     <changefreq>weekly</changefreq>
   </url>
   <url>
+    <loc>https://conwan30.github.io/qorhub/demo/</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
     <loc>https://conwan30.github.io/qorhub/check/</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://conwan30.github.io/qorhub/demo/check/</loc>
     <changefreq>weekly</changefreq>
   </url>
 </urlset>

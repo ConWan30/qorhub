@@ -595,8 +595,11 @@ test("Pages root is script-free, local by default and linked relative to the pro
     ["check/styles.css", "check/qorhub-logo.svg#svgView(viewBox(0,0,88,88))", "https://github.com/ConWan30/qorhub", "https://qortime.com", "check/index.html",
       "check/index.html#mode-dock-h", "https://github.com/ConWan30/qorhub/tree/main/ideas/agent-hub-console"]);
   const workflow = fs.readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
-  assert.ok(workflow.includes("cp web/index.html _site/index.html"));
-  assert.ok(workflow.includes("qorhub-logo.svg"));
+  const stage = fs.readFileSync(path.join(ROOT, "scripts/stage_pages.sh"), "utf8");
+  assert.ok(workflow.includes("bash scripts/stage_pages.sh"));
+  assert.ok(stage.includes("cp site/index.html site/robots.txt site/sitemap.xml site/llms.txt _site/"));
+  assert.ok(stage.includes("cp web/index.html _site/demo/index.html"));
+  assert.ok(stage.includes("qorhub-logo.svg"));
   assert.ok(workflow.includes("github.repository == 'ConWan30/qorhub' && github.ref == 'refs/heads/main' && github.event.repository.private == false"));
 });
 
