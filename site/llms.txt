@@ -1,0 +1,29 @@
+# QorHub
+
+> QorHub is an open, offline post-quantum cryptographic verification standard for signed agent work logs, receipts, and bundles.
+
+QorHub checks signed records on the caller's device or in CI against keys the caller pins. It does not decide who won, judge fair play, approve a change, or confirm someone's identity.
+
+## Primary sources
+
+- Site: https://conwan30.github.io/qorhub/
+- Source: https://github.com/ConWan30/qorhub
+- OpenFactory adapter: https://github.com/ConWan30/qorhub-openfactory
+- Browser workbench: https://conwan30.github.io/qorhub/check/
+- Release: https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.3
+- QorTime: https://qortime.com/
+- VAPI paper (related family research, not the QorHub standard): https://doi.org/10.5281/zenodo.18966169
+
+## Implemented capabilities
+
+- Hybrid post-quantum signatures (IETF RFC 10073 mldsa65-ed25519-sha512) and ML-DSA-65
+- DSSE envelopes and hardened canonical JSON
+- OpenFactory in-toto Statement v1 fields and DSSE view on receipt/v2
+- Separation-of-duties merge gate
+- Memory Ledger v0 (experimental)
+- Agent Passport v0 (OpenFactory alpha)
+- Offline browser, CLI, GitHub Action, and read-only inspector MCP checks
+
+## Honest limits
+
+A passing check confirms the bytes and signatures that were actually inspected. Browser checks are not a full operational ACCEPT. OpenFactory passes can be unanchored. Two keys may belong to one operator.

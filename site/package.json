@@ -1,0 +1,10 @@
+{
+  "name": "qorhub-site",
+  "private": true,
+  "description": "Static QorHub marketing page. Preview only; do not publish without owner approval.",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/check.mjs && node scripts/raster-og.mjs",
+    "preview": "python3 -m http.server 4173 --directory ."
+  }
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#08090a"/>
+  <circle cx="980" cy="80" r="220" fill="#4f7cff" opacity=".12"/>
+  <circle cx="180" cy="540" r="180" fill="#2ef2ff" opacity=".08"/>
+  <g transform="translate(80 86)">
+    <rect width="72" height="72" rx="18" fill="#0e1528"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M44 32V26L32 19 20 26V44L32 51 38 47.5" stroke="#4f7cff" stroke-width="4.2"/>
+      <path d="M32 35 48 44M32 35 39 31" stroke="#2ef2ff" stroke-width="3.6"/>
+      <circle cx="32" cy="35" r="3.2" fill="#2ef2ff"/>
+    </g>
+  </g>
+  <text x="172" y="132" fill="#f7f8f8" font-family="Segoe UI, system-ui, sans-serif" font-size="36" font-weight="700">QorHub</text>
+  <text x="80" y="280" fill="#f7f8f8" font-family="Segoe UI, system-ui, sans-serif" font-size="64" font-weight="800">Check signed agent work</text>
+  <text x="80" y="356" fill="#8a8f98" font-family="Segoe UI, system-ui, sans-serif" font-size="64" font-weight="800">before you trust it.</text>
+  <text x="80" y="440" fill="#d0d6e0" font-family="Segoe UI, system-ui, sans-serif" font-size="26">Offline post-quantum verification for receipts, work logs, and merge gates.</text>
+  <text x="80" y="540" fill="#8aa8ff" font-family="ui-monospace, Menlo, monospace" font-size="20">Apache-2.0 · no account · no upload</text>
+</svg>
