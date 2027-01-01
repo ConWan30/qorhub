@@ -2,16 +2,27 @@
 
 Static landing page for QorHub. It follows the QorTime visual language (dark ground, blue/cyan accents, glass cards, system type) and uses the vendored [Motion](https://motion.dev) library for entrance, scroll, and hover animation.
 
-This folder is **not** wired into GitHub Pages. The current Pages workflow still publishes `web/`. Do not deploy or merge this site until the owner has reviewed screenshots and approved publication.
+GitHub Pages publishes this folder as the site root at [https://conwan30.github.io/qorhub/](https://conwan30.github.io/qorhub/). The previous 60-second demo stays at [/demo/](https://conwan30.github.io/qorhub/demo/). The browser workbench stays at [/check/](https://conwan30.github.io/qorhub/check/) and is also copied to [/demo/check/](https://conwan30.github.io/qorhub/demo/check/).
 
-## Preview
+## Preview the marketing page alone
 
 ```sh
 cd site
 python3 -m http.server 4173
 ```
 
-Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/).
+Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). Demo and workbench links on this standalone preview resolve only after the combined Pages artifact is staged.
+
+## Preview the combined Pages artifact
+
+```sh
+rustup target add wasm32-unknown-unknown
+bash scripts/build_check_page.sh
+bash scripts/stage_pages.sh
+python3 -m http.server 4173 --directory _site
+```
+
+Then open `/`, `/demo/`, and `/check/`.
 
 ## Check / build
 

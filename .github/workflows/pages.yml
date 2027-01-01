@@ -24,13 +24,8 @@ jobs:
           rustup target add wasm32-unknown-unknown
           bash scripts/build_check_page.sh
           node --test web/check/tests/test_check.mjs
-      - name: Stage the landing page, verifier and public samples
-        run: |
-          mkdir -p _site/check/generated _site/check/samples
-          cp web/index.html _site/index.html
-          cp web/check/{index.html,styles.css,app.js,check-core.js,qorhub-logo.svg} _site/check/
-          cp web/check/generated/{qor-verify-wasm.js,conformance-vectors.js} _site/check/generated/
-          cp -R web/check/samples/stage01 _site/check/samples/
+      - name: Stage the marketing site, demo, and workbench
+        run: bash scripts/stage_pages.sh
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

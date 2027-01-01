@@ -9,6 +9,7 @@ QorHub checks signed records on the caller's device or in CI against keys the ca
 - Site: https://conwan30.github.io/qorhub/
 - Source: https://github.com/ConWan30/qorhub
 - OpenFactory adapter: https://github.com/ConWan30/qorhub-openfactory
+- 60-second demo: https://conwan30.github.io/qorhub/demo/
 - Browser workbench: https://conwan30.github.io/qorhub/check/
 - Release: https://github.com/ConWan30/qorhub/releases/tag/v2.0.0-rc.3
 - QorTime: https://qortime.com/
